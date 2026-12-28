@@ -1,5 +1,6 @@
 package io.github.finngrndl.aquarecover
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
@@ -12,10 +13,13 @@ import java.io.File
 import java.io.FileOutputStream
 
 class MainActivity : FlutterActivity() {
+    private var syncFile: SyncFileBridge? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         VideoExportBridge.register(this, flutterEngine.dartExecutor.binaryMessenger)
         TimelineExportBridge.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        syncFile = SyncFileBridge.register(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, RAW_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "decodeRawToPng", "decodeImageToPng" -> {
@@ -40,6 +44,19 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    @Deprecated("The replacement needs ComponentActivity, which FlutterActivity is not.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (syncFile?.onActivityResult(requestCode, resultCode, data) == true) return
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onDestroy() {
+        syncFile?.dispose()
+        syncFile = null
+        super.onDestroy()
     }
 
     @RequiresApi(Build.VERSION_CODES.P)
