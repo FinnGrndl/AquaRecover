@@ -248,6 +248,31 @@ void main() {
       expect(_json(syncDiveLogs(b, file)), _json(file));
     });
 
+    test('joined imports without a time keep their notes on every device', () {
+      for (final time in [null, 3]) {
+        for (final notesOnA in [true, false]) {
+          for (final aFirst in [true, false]) {
+            var a = DiveLog(
+              dives: [_dive('a', changed: time, notes: notesOnA ? 'n' : '')],
+            );
+            var b = DiveLog(
+              dives: [_dive('b', changed: time, notes: notesOnA ? '' : 'n')],
+            );
+            var file = const DiveLog();
+            for (var i = 0; i < 6; i++) {
+              if (i.isEven == aFirst) {
+                file = a = syncDiveLogs(a, file);
+              } else {
+                file = b = syncDiveLogs(b, file);
+              }
+            }
+            expect(_json(a), _json(b));
+            expect(a.dives.single.notes, 'n');
+          }
+        }
+      }
+    });
+
     test('photos follow when another device joined the dives', () {
       const photo = DiveMedia(assetId: 'p', isVideo: false);
       final a = DiveLog(dives: [_dive('a', changed: 1)]);
