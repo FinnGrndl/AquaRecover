@@ -141,6 +141,9 @@ class TimelineController extends ChangeNotifier {
   static const _epsilon = 1e-6;
 
   final TimelineProjectStore? _store;
+
+  /// Told when an automatic save failed.
+  void Function(Object error)? onSaveError;
   final Duration autosaveDelay;
   final TitleMeasure _titleMeasure;
   TimelineProject _project;
@@ -1221,6 +1224,7 @@ class TimelineController extends ChangeNotifier {
       sourceStart: clip.sourceStart,
       sourceEnd: clip.sourceStart + clip.sourceSpan,
       sourceDuration: clip.sourceDuration,
+      speed: clip.playbackSpeed,
       volume: clip.gain > 0 ? clip.volume : 1,
     );
     final item = draft.copyWith(
@@ -1423,22 +1427,23 @@ class TimelineController extends ChangeNotifier {
   ) {
     const min = TimelineAudioClip.minSeconds;
     final start = math.max(0.0, a.start);
+    final speed = a.playbackSpeed;
     final end = a.sourceStart + a.sourceSpan;
     if (edge == TrimEdge.start) {
       final d = math.min(
-        math.max(delta, math.max(-start, -a.sourceStart)),
+        math.max(delta, math.max(-start, -a.sourceStart / speed)),
         a.duration - min,
       );
       return a.copyWith(
         start: start + d,
-        sourceStart: a.sourceStart + d,
+        sourceStart: a.sourceStart + d * speed,
         sourceEnd: end,
       );
     }
     final limit = a.sourceDuration ?? end;
     return a.copyWith(
-      sourceEnd: (end + delta)
-          .clamp(a.sourceStart + min, math.max(end, limit))
+      sourceEnd: (end + delta * speed)
+          .clamp(a.sourceStart + min * speed, math.max(end, limit))
           .toDouble(),
     );
   }
@@ -1669,7 +1674,35 @@ class TimelineController extends ChangeNotifier {
     final store = _store;
     if (store == null) return;
     _saveTimer?.cancel();
-    _saveTimer = Timer(autosaveDelay, () => unawaited(store.save(_project)));
+    _saveTimer = Timer(autosaveDelay, () => unawaited(_save(store)));
+  }
+
+  /// Saves in the background and hands a failure to [onSaveError].
+  Future<void> _save(TimelineProjectStore store) async {
+    try {
+      await store.save(_project);
+    } on Object catch (error) {
+      onSaveError?.call(error);
+    }
+  }
+
+  /// Points every use of a file at its new path, also in the undo history,
+  /// after the files were moved or copied. This is not an edit of its own.
+  void replacePaths(Map<String, String> paths) {
+    if (paths.isEmpty) return;
+    TimelineProject moved(TimelineProject project) =>
+        project.mapPaths((path) => paths[path] ?? path);
+    final base = _gestureBase;
+    final unchanged = identical(base, _project);
+    _project = moved(_project);
+    if (base != null) _gestureBase = unchanged ? _project : moved(base);
+    for (final history in [_undo, _redo]) {
+      for (var i = 0; i < history.length; i++) {
+        history[i] = moved(history[i]);
+      }
+    }
+    _scheduleSave();
+    notifyListeners();
   }
 
   /// Writes pending changes now, for example before leaving the page.
@@ -1686,7 +1719,7 @@ class TimelineController extends ChangeNotifier {
     final store = _store;
     if (_saveTimer?.isActive ?? false) {
       _saveTimer!.cancel();
-      if (store != null) unawaited(store.save(_project));
+      if (store != null) unawaited(_save(store));
     }
     super.dispose();
   }

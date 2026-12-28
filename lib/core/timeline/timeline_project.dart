@@ -418,6 +418,38 @@ class TimelineProject {
     showReadings: showReadings ?? this.showReadings,
   );
 
+  /// Every file the project needs: photos, videos, sounds, and `.cube` looks.
+  Set<String> get mediaPaths {
+    final paths = <String>{};
+    mapPaths((path) {
+      paths.add(path);
+      return path;
+    });
+    return paths;
+  }
+
+  /// The project with every file path replaced by [map]'s result.
+  TimelineProject mapPaths(String Function(String path) map) {
+    LutProfile look(LutProfile look) =>
+        look.path == null ? look : look.copyWith(path: map(look.path!));
+    return copyWith(
+      clips: [
+        for (final clip in clips)
+          clip.copyWith(path: map(clip.path), look: look(clip.look)),
+      ],
+      overlays: [
+        for (final o in overlays)
+          o.copyWith(
+            path: o.path == null ? null : map(o.path!),
+            look: look(o.look),
+          ),
+      ],
+      audioClips: [
+        for (final audio in audioClips) audio.copyWith(path: map(audio.path)),
+      ],
+    );
+  }
+
   Map<String, Object?> toJson() => {
     'format': 'aquarecover.timeline',
     'version': formatVersion,

@@ -152,8 +152,67 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
     _controller = TimelineController(widget.project, store: widget.store);
     _renderer = widget.renderService ?? TimelineRenderService();
     _ticker = createTicker(_onTick);
-    if (widget.initialMedia.isNotEmpty) {
-      unawaited(_addPaths(widget.initialMedia));
+    _controller.onSaveError = (_) {
+      if (mounted) _say(context.l10n.changesNotSaved);
+    };
+    unawaited(_open());
+  }
+
+  /// Secures the media the project came with, reports what is gone, and adds
+  /// what was picked before the editor opened.
+  Future<void> _open() async {
+    final project = widget.project;
+    final store = widget.store;
+    if (store != null && project.mediaPaths.isNotEmpty) {
+      // A cleanup that fails only leaves files behind.
+      await store.pruneMedia(project).catchError((Object _) {});
+      if (!mounted) return;
+      // The queue or logbook may still use these files, so they are copied.
+      await _keepMedia(project.mediaPaths);
+      if (!mounted) return;
+      final missing = await store.missingMedia(_controller.project);
+      if (!mounted) return;
+      if (missing.isNotEmpty) {
+        await _showError(
+          context.l10n.mediaMissing,
+          context.l10n.mediaMissingBody(missing.length),
+        );
+      }
+    }
+    if (mounted && widget.initialMedia.isNotEmpty) {
+      await _addPaths(widget.initialMedia);
+    }
+  }
+
+  /// Copies files the system may delete into the project and points the
+  /// timeline at the copies. With [move], picker files are moved instead.
+  /// Returns [paths] as they are after that.
+  Future<List<String>> _keepMedia(
+    Iterable<String> paths, {
+    bool move = false,
+  }) async {
+    final store = widget.store;
+    if (store == null) return paths.toList();
+    // Moving is instant; a copy of large videos is worth a word.
+    final notice = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) _say(context.l10n.copyingMedia);
+    });
+    try {
+      final kept = await store.keepMedia(
+        _controller.project.id,
+        paths,
+        move: move,
+      );
+      if (mounted) _controller.replacePaths(kept);
+      return [for (final path in paths) kept[path] ?? path];
+    } on Object catch (error) {
+      // They can still be edited and exported now.
+      if (mounted) {
+        await _showError(context.l10n.mediaNotKept, _friendly(error));
+      }
+      return paths.toList();
+    } finally {
+      notice.cancel();
     }
   }
 
@@ -245,7 +304,8 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
     await _addPaths(paths);
   }
 
-  Future<void> _addPaths(List<String> paths) async {
+  Future<void> _addPaths(List<String> picked) async {
+    final paths = await _keepMedia(picked, move: true);
     final durations = <String, double>{};
     for (final path in paths) {
       final seconds = await probeVideoDuration(path);
@@ -272,7 +332,7 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
         widget.overlayPicker ?? widget.mediaPicker ?? pickTimelineMedia;
     final paths = await picker();
     if (paths.isEmpty || !mounted) return;
-    final path = paths.first;
+    var path = paths.first;
     MediaKind? kind;
     try {
       kind = MediaClassifier.classify(path);
@@ -286,6 +346,7 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
       );
       return;
     }
+    path = (await _keepMedia([path], move: true)).single;
     final info = await (widget.overlayProbe ?? probeOverlayMedia)(path);
     if (!mounted) return;
     _controller.addOverlay(
@@ -301,7 +362,7 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
     _stop();
     final paths = await (widget.audioPicker ?? pickTimelineAudio)();
     if (paths.isEmpty || !mounted) return;
-    final path = paths.first;
+    final path = (await _keepMedia([paths.first], move: true)).single;
     final seconds = await (widget.audioProbe ?? probeAudioDuration)(path);
     if (!mounted) return;
     _controller.addAudio(
@@ -316,9 +377,10 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
     _stop();
     final paths = await (widget.mediaPicker ?? pickTimelineMedia)();
     if (paths.isEmpty || !mounted) return;
-    final seconds = await probeVideoDuration(paths.first);
+    final path = (await _keepMedia([paths.first], move: true)).single;
+    final seconds = await probeVideoDuration(path);
     if (!mounted) return;
-    if (!_controller.replaceSelectedClip(paths.first, videoDuration: seconds)) {
+    if (!_controller.replaceSelectedClip(path, videoDuration: seconds)) {
       await _showError(
         context.l10n.cannotReplaceClip,
         context.l10n.cannotReplaceClipBody,
@@ -347,10 +409,7 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
 
   Future<String> _outputPathFor(TimelineProject project) async {
     final dir = await (widget.exportDirectory ?? OutputPaths.outputDirectory)();
-    final stem = project.name
-        .replaceAll(RegExp(r'[^A-Za-z0-9 _-]+'), '')
-        .trim()
-        .replaceAll(RegExp(r'\s+'), ' ');
+    final stem = OutputPaths.fileStem(project.name);
     final stamp = DateTime.now()
         .toIso8601String()
         .replaceAll(RegExp(r'[:.]'), '-')
@@ -389,7 +448,7 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
       unawaited(HapticFeedback.mediumImpact());
       _say(l10n.movieSaved);
     } on TimelineRenderCancelled {
-      _say(l10n.renderCancelled);
+      if (mounted) _say(l10n.renderCancelled);
     } on Object catch (error) {
       if (!mounted) return;
       // The Export panel behind the alert drops the failed render's
@@ -407,7 +466,7 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
     final l10n = context.l10n;
     try {
       await const PhotoLibraryService().saveExport(path, MediaKind.video);
-      _say(l10n.savedToPhotos);
+      if (mounted) _say(l10n.savedToPhotos);
     } on Object catch (error) {
       if (mounted) await _showError(l10n.notSavedToPhotos, _friendly(error));
     }
@@ -820,32 +879,42 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
     // Read here: inside the page scaffold, which resizes for the keyboard,
     // the keyboard's inset is already removed.
     _keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
-    return TimelineTheme(
-      child: CupertinoPageScaffold(
-        backgroundColor: TimelineColors.background,
-        child: AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle.light,
-          child: OceanBackdrop(
-            child: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.3,
-              child: EditorShortcuts(
-                canUndo: () => _controller.canUndo && !_rendering,
-                onUndo: _controller.undo,
-                canRedo: () => _controller.canRedo && !_rendering,
-                onRedo: _controller.redo,
-                onPlayPause: _togglePlay,
-                // Escape closes the open panel, then clears the selection.
-                canEscape: () => _tool != null || !_controller.selection.isNone,
-                onEscape: () {
-                  if (_tool != null) {
-                    setState(() => _tool = null);
-                  } else {
-                    _back();
-                  }
-                },
-                child: ListenableBuilder(
-                  listenable: _controller,
-                  builder: (context, _) => LayoutBuilder(builder: _layout),
+    return PopScope(
+      // Leaving would abandon a running export.
+      canPop: !_rendering,
+      onPopInvokedWithResult: (didPop, _) {
+        // Registered before the movie list reads its files again, so the list
+        // and a quick reopening both see the last edit.
+        if (didPop) unawaited(_controller.flush().catchError((Object _) {}));
+      },
+      child: TimelineTheme(
+        child: CupertinoPageScaffold(
+          backgroundColor: TimelineColors.background,
+          child: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle.light,
+            child: OceanBackdrop(
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.3,
+                child: EditorShortcuts(
+                  canUndo: () => _controller.canUndo && !_rendering,
+                  onUndo: _controller.undo,
+                  canRedo: () => _controller.canRedo && !_rendering,
+                  onRedo: _controller.redo,
+                  onPlayPause: _togglePlay,
+                  // Escape closes the open panel, then clears the selection.
+                  canEscape: () =>
+                      _tool != null || !_controller.selection.isNone,
+                  onEscape: () {
+                    if (_tool != null) {
+                      setState(() => _tool = null);
+                    } else {
+                      _back();
+                    }
+                  },
+                  child: ListenableBuilder(
+                    listenable: _controller,
+                    builder: (context, _) => LayoutBuilder(builder: _layout),
+                  ),
                 ),
               ),
             ),

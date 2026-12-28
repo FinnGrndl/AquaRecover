@@ -78,7 +78,11 @@ class _TimelineProjectsPageState extends State<TimelineProjectsPage> {
   Future<void> _reload() async {
     try {
       final projects = await _store.list();
-      if (mounted) setState(() => _projects = projects);
+      if (!mounted) return;
+      setState(() {
+        _projects = projects;
+        _error = null;
+      });
     } on Object catch (error) {
       if (mounted) setState(() => _error = error);
     }

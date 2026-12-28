@@ -2322,6 +2322,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get renderCancelled => 'Render cancelled.';
 
   @override
+  String get mediaMissing => 'Media not found';
+
+  @override
+  String get copyingMedia => 'Copying media into the movie…';
+
+  @override
+  String get mediaNotKept => 'Media could not be copied';
+
+  @override
+  String get changesNotSaved => 'Changes could not be saved.';
+
+  @override
+  String mediaMissingBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos, videos or sounds of this movie no longer exist.',
+      one: 'One photo, video or sound of this movie no longer exists.',
+    );
+    return '$_temp0 Select the clip, then use More and Replace to choose a new file.';
+  }
+
+  @override
   String get savedToPhotos => 'Saved to Photos.';
 
   @override

@@ -70,9 +70,12 @@ class FfmpegVideoBackend {
   Future<double?> durationSeconds(String inputPath) async =>
       (await probe(inputPath)).duration;
 
-  /// Duration and whether the file has an audio stream, from ffmpeg's input
-  /// banner. Works without `ffprobe`, which many Windows installs lack.
-  Future<({double? duration, bool hasAudio})> probe(String inputPath) async {
+  /// Duration, shape (width / height as shown), and whether the file has an
+  /// audio stream, from ffmpeg's input banner. Works without `ffprobe`, which
+  /// many Windows installs lack.
+  Future<({double? duration, double? aspect, bool hasAudio})> probe(
+    String inputPath,
+  ) async {
     final result = await Process.run(
       ffmpeg,
       ['-hide_banner', '-nostdin', '-i', inputPath],
@@ -82,6 +85,7 @@ class FfmpegVideoBackend {
     final banner = result.stderr as String;
     return (
       duration: parseDuration(banner),
+      aspect: parseAspect(banner),
       hasAudio: RegExp(r'Stream #\d+:\d+.*: Audio:').hasMatch(banner),
     );
   }
@@ -113,6 +117,20 @@ class FfmpegVideoBackend {
       throw StateError('FFmpeg could not decode ${p.basename(imagePath)}.');
     }
     return Uint8List.fromList(bytes);
+  }
+
+  /// Width / height of the first video stream, upright for clips a phone
+  /// recorded sideways.
+  static double? parseAspect(String banner) {
+    final stream = RegExp(
+      r'Video:.*?\b(\d{2,5})x(\d{2,5})\b',
+    ).firstMatch(banner);
+    if (stream == null) return null;
+    final width = int.parse(stream.group(1)!);
+    final height = int.parse(stream.group(2)!);
+    final turn = RegExp(r'rotation of (-?\d+)').firstMatch(banner);
+    final sideways = turn != null && int.parse(turn.group(1)!) % 180 != 0;
+    return sideways ? height / width : width / height;
   }
 
   static double? parseDuration(String banner) {
