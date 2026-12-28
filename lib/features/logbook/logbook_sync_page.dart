@@ -138,6 +138,17 @@ class _LogbookSyncPageState extends State<LogbookSyncPage> {
           ),
         ),
       ],
+      if (error case SyncFormatException(newerVersion: false)) ...[
+        const SizedBox(height: 12),
+        _buttons([
+          LogbookActionButton(
+            key: const Key('sync_rewrite'),
+            icon: CupertinoIcons.wrench,
+            label: l10n.syncRewrite,
+            onPressed: _busy || sync.running ? null : _rewrite,
+          ),
+        ]),
+      ],
       const SizedBox(height: 12),
       _buttons([
         LogbookActionButton(
@@ -184,6 +195,28 @@ class _LogbookSyncPageState extends State<LogbookSyncPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _rewrite() async {
+    final confirmed = await showAppDialog<bool>(
+      context: context,
+      builder: (dialog) => CupertinoAlertDialog(
+        title: Text(context.l10n.syncRewriteTitle),
+        content: Text(context.l10n.syncRewriteBody),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: Text(context.l10n.cancel),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: Text(context.l10n.syncRewrite),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) await _run(widget.sync.rewriteFile);
   }
 
   Future<void> _disconnect() async {

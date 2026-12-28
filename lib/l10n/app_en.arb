@@ -1137,6 +1137,18 @@
   "lastSync": "Last sync",
   "syncing": "Syncing…",
   "syncNow": "Sync now",
+  "syncRewrite": "Write the file again",
+  "@syncRewrite": {
+    "placeholders": {}
+  },
+  "syncRewriteTitle": "Replace the damaged file?",
+  "@syncRewriteTitle": {
+    "placeholders": {}
+  },
+  "syncRewriteBody": "The file is written again from the logbook on this device. Dives that only other devices have are added the next time those devices sync.",
+  "@syncRewriteBody": {
+    "placeholders": {}
+  },
   "syncDisconnect": "Stop syncing",
   "syncDisconnectTitle": "Stop syncing on this device?",
   "syncDisconnectBody": "Your logbook stays on this device, and the file stays in your cloud storage.",

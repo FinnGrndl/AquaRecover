@@ -1818,6 +1818,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get syncNow => 'Jetzt abgleichen';
 
   @override
+  String get syncRewrite => 'Datei neu schreiben';
+
+  @override
+  String get syncRewriteTitle => 'Beschädigte Datei ersetzen?';
+
+  @override
+  String get syncRewriteBody =>
+      'Die Datei wird aus dem Logbuch dieses Geräts neu geschrieben. Tauchgänge, die nur andere Geräte haben, kommen mit deren nächstem Abgleich dazu.';
+
+  @override
   String get syncDisconnect => 'Sync beenden';
 
   @override

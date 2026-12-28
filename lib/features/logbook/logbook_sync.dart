@@ -99,6 +99,21 @@ class LogbookSync extends ChangeNotifier {
     _notify();
   }
 
+  /// Replaces a file that is still damaged with this device's logbook. Dives only other
+  /// devices have come back with their next sync.
+  Future<void> rewriteFile() async {
+    await _running;
+    final file = _settings?.file;
+    if (file == null) return;
+    try {
+      decodeSyncFile(await _access.read(file));
+    } on SyncFormatException catch (error) {
+      if (error.newerVersion) rethrow;
+      await _access.write(file, encodeSyncFile(_controller.log));
+    }
+    await sync();
+  }
+
   /// Merges the file with the logbook and writes back what is new. Calls
   /// during a sync wait for that one. Errors end up in [error].
   Future<void> sync() => _running ??= _sync().whenComplete(() {

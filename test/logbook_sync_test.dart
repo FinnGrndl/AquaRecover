@@ -218,6 +218,76 @@ void main() {
       expect(_json(syncDiveLogs(b, merged)), _json(merged));
     });
 
+    test('joined imports keep what each device wrote', () {
+      final a = DiveLog(
+        dives: [
+          _dive(
+            'a',
+            changed: 1,
+            notes: 'Turtle',
+          ).copyWith(buddy: 'Anna', rating: 4, sightings: ['Turtle']),
+        ],
+      );
+      final b = DiveLog(
+        dives: [
+          _dive(
+            'b',
+            changed: 2,
+            notes: 'Cold',
+          ).copyWith(weight: 6, sightings: ['Octopus']),
+        ],
+      );
+      final file = syncDiveLogs(a, b);
+      expect(_json(syncDiveLogs(b, a)), _json(file));
+      final dive = file.dives.single;
+      expect(dive.notes, allOf(contains('Turtle'), contains('Cold')));
+      expect((dive.buddy, dive.rating, dive.weight), ('Anna', 4, 6));
+      expect(dive.sightings, unorderedEquals(['Turtle', 'Octopus']));
+      // Neither device brings its half back.
+      expect(_json(syncDiveLogs(a, file)), _json(file));
+      expect(_json(syncDiveLogs(b, file)), _json(file));
+    });
+
+    test('photos follow when another device joined the dives', () {
+      const photo = DiveMedia(assetId: 'p', isVideo: false);
+      final a = DiveLog(dives: [_dive('a', changed: 1)]);
+      final b = DiveLog(
+        dives: [
+          _dive('b', changed: 2, media: const [photo]),
+        ],
+      );
+      // The other device sees both first; its file drops 'b'.
+      final file = decodeSyncFile(
+        encodeSyncFile(syncDiveLogs(a, decodeSyncFile(encodeSyncFile(b)))),
+      );
+      final merged = syncDiveLogs(b, file);
+      expect(merged.dives.single.id, 'a');
+      expect(merged.dives.single.media.single.assetId, 'p');
+      // It stays there with the next sync, once.
+      expect(syncDiveLogs(merged, file).dives.single.media, hasLength(1));
+    });
+
+    test('a renamed site keeps its name and its position', () {
+      final a = DiveLog(
+        sites: [
+          DiveSite(
+            id: 's',
+            name: 'Reef',
+            latitude: 1,
+            longitude: 2,
+            updatedAt: _at(1),
+          ),
+        ],
+      );
+      final b = DiveLog(
+        sites: [DiveSite(id: 's', name: 'House reef', updatedAt: _at(2))],
+      );
+      for (final log in [syncDiveLogs(a, b), syncDiveLogs(b, a)]) {
+        final site = log.sites.single;
+        expect((site.name, site.latitude), ('House reef', 1.0));
+      }
+    });
+
     test('two dives at the same minute on one device are both kept', () {
       final log = DiveLog(dives: [_dive('d1'), _dive('d2')]);
       expect(syncDiveLogs(log, const DiveLog()).dives, hasLength(2));
@@ -266,10 +336,21 @@ void main() {
         final ab = syncDiveLogs(a, b);
         expect(_json(syncDiveLogs(b, a)), _json(ab));
         expect(_json(syncDiveLogs(ab, b)), _json(ab));
+        // The dives do not depend on who syncs first. A site's position can,
+        // when its latest version has none, but all devices end up the same.
+        String dives(DiveLog log) =>
+            jsonEncode([for (final d in log.dives) d.toJson()]);
         expect(
-          _json(syncDiveLogs(ab, c)),
-          _json(syncDiveLogs(a, syncDiveLogs(b, c))),
+          dives(syncDiveLogs(ab, c)),
+          dives(syncDiveLogs(a, syncDiveLogs(b, c))),
         );
+        final devices = [a, b, c];
+        var file = const DiveLog();
+        for (var i = 0; i < 6; i++) {
+          final merged = syncDiveLogs(devices[i % 3], file);
+          devices[i % 3] = file = merged;
+        }
+        expect({for (final d in devices) _json(d)}, {_json(file)});
       }
     });
   });
@@ -339,6 +420,17 @@ void main() {
       // It also comes back on a device that still knows the deletion.
       expect(syncDiveLogs(now, log).dives, hasLength(2));
     });
+  });
+
+  test('a backup from before the join does not undo later edits', () {
+    final backup = DiveLog(dives: [_dive('b', notes: 'old', changed: 1)]);
+    final now = DiveLog(
+      dives: [_dive('a', notes: 'new', changed: 5)],
+      deleted: {'b': _at(1)},
+    );
+    final (log, count) = restoreDiveLog(now, backup, _at(10));
+    expect(count, 0);
+    expect(log.dives.single.notes, 'new');
   });
 
   group('between devices', () {
@@ -458,6 +550,28 @@ void main() {
         throwsA(isA<SyncFormatException>()),
       );
       expect(mac.sync.connected, isFalse);
+    });
+
+    test('a damaged file can be written again', () async {
+      final cloud = _Cloud();
+      final phone = _Device(cloud, DiveLog(dives: [_dive('d1')]));
+      final mac = _Device(cloud, DiveLog(dives: [_dive('d2', day: 2)]));
+      await phone.start();
+      await mac.start();
+      await phone.sync.createFile();
+      await mac.sync.openFile();
+      cloud.bytes = utf8.encode('broken');
+      await phone.sync.sync();
+      await phone.sync.rewriteFile();
+      expect(phone.sync.error, isNull);
+      await mac.sync.sync();
+      expect(decodeSyncFile(cloud.bytes!).dives, hasLength(2));
+      // A file that works again is not replaced.
+      final phone2 = _Device(cloud, DiveLog(dives: [_dive('d3', day: 3)]));
+      await phone2.start();
+      await phone2.sync.openFile();
+      await phone2.sync.rewriteFile();
+      expect(decodeSyncFile(cloud.bytes!).dives, hasLength(3));
     });
 
     test('leaving the logbook right after an edit still writes it', () async {
@@ -593,6 +707,16 @@ void main() {
       await tap('sync_create');
       expect(cloud.bytes, isNotNull);
       expect(find.text('Logbook.aqsync'), findsOneWidget);
+      cloud.bytes = utf8.encode('broken');
+      await tap('sync_now');
+      await tap('sync_rewrite');
+      expect(tester.takeException(), isNull);
+      await tester.tap(
+        find.widgetWithText(CupertinoDialogAction, 'Datei neu schreiben'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('sync_error')), findsNothing);
+      expect(decodeSyncFile(cloud.bytes!).dives, hasLength(1));
       cloud.offline = true;
       await tap('sync_now');
       expect(find.byKey(const Key('sync_error')), findsOneWidget);
