@@ -16,12 +16,14 @@ abstract final class AtomicFileWriter {
     String key,
     Future<File> Function() resolve,
     String contents,
-  ) => run(key, () async {
-    final file = await resolve();
+  ) => run(key, () async => replace(await resolve(), contents));
+
+  /// Replaces [file] in one step. Call it inside [run].
+  static Future<void> replace(File file, String contents) async {
     final temp = File('${file.path}.tmp');
     await temp.writeAsString(contents, flush: true);
     await temp.rename(file.path);
-  });
+  }
 
   /// Runs [action], such as a delete, in turn with the writes under [key].
   static Future<void> run(String key, Future<void> Function() action) {
