@@ -348,12 +348,12 @@ class VideoRestorationService {
     required void Function() checkNotCancelled,
   }) async {
     final ffmpeg = FfmpegVideoBackend(FfmpegVideoBackend.locate()!);
-    final frames = await ffmpeg.sampleFrames(inputPath, trim: trim);
-    checkNotCancelled();
-    final cube = await VideoLutBaker.bakeFromEncodedFrames(
-      frames,
+    final baked = await ffmpeg.bakeTrack(
+      inputPath,
       settings,
+      trim: trim,
       lutProfile: lutProfile,
+      checkNotCancelled: checkNotCancelled,
     );
     checkNotCancelled();
     Process? running;
@@ -361,7 +361,8 @@ class VideoRestorationService {
       await ffmpeg.export(
         inputPath: inputPath,
         outputPath: outputPath,
-        cube: cube,
+        track: baked.track,
+        duration: baked.duration,
         trim: trim,
         exportOptions: exportOptions,
         onStarted: (process) => _runningProcesses.add(running = process),

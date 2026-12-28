@@ -19,7 +19,6 @@ import '../core/processing/lut_service.dart';
 import '../core/processing/scene_analyzer.dart';
 import '../core/processing/still_render_pipeline.dart';
 import '../core/processing/underwater_processor.dart';
-import '../core/processing/video_lut_baker.dart';
 import 'media_host.dart';
 import 'mcp_server.dart';
 
@@ -512,7 +511,7 @@ class AquaRecoverTools {
           : VideoOutputFormat.mp4,
       keepAudio: keepAudio,
     );
-    // The colour table the app bakes on Windows and Android, so the video
+    // The colour tables the app bakes on Windows and Android, so the video
     // matches preview_restoration.
     context.progress(0, message: 'Analysing ${p.basename(path)}');
     final backend = FfmpegVideoBackend(ffmpeg);
@@ -523,9 +522,10 @@ class AquaRecoverTools {
       '${p.basenameWithoutExtension(output)}.part$extension',
     );
     try {
-      final cube = await VideoLutBaker.bakeFromEncodedFrames(
-        await backend.sampleFrames(path, trim: trim),
+      final baked = await backend.bakeTrack(
+        path,
         look.settings,
+        trim: trim,
         lutProfile: look.lut,
       );
       context.progress(0, message: 'Encoding ${p.basename(path)}');
@@ -533,7 +533,8 @@ class AquaRecoverTools {
       await backend.export(
         inputPath: path,
         outputPath: partial,
-        cube: cube,
+        track: baked.track,
+        duration: baked.duration,
         trim: trim,
         exportOptions: exportOptions,
         onStarted: (_) {},
