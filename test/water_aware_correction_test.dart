@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:aqua_recover/core/models/restoration_settings.dart';
 import 'package:aqua_recover/core/processing/underwater_processor.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -117,5 +120,46 @@ void main() {
           .getPixel(56, 56);
       expect(p.r, greaterThan(p.g));
     });
+  });
+
+  // tool/apple_colour_check compares the Core Image kernels with this file.
+  test('reference colours shared with the Apple renderer are current', () {
+    final reference =
+        jsonDecode(File('test/fixtures/water_colours.json').readAsStringSync())
+            as Map<String, Object?>;
+    final shades = [
+      for (final shade in reference['shades']! as List)
+        (shade as List).cast<int>(),
+    ];
+    final band = reference['bandHeight']! as int;
+    final width = reference['width']! as int;
+    final presets = reference['presets']! as Map<String, Object?>;
+    final source = _paint(
+      width,
+      band * shades.length,
+      (x, y) => shades[y ~/ band],
+    );
+    for (final MapEntry(key: name, :value) in presets.entries) {
+      final entry = value! as Map<String, Object?>;
+      final settings = RestorationPreset.values.byName(name).settings;
+      final json = settings.toJson();
+      expect(entry['settings'], {
+        for (final MapEntry(:key, :value) in json.entries)
+          if (value is num && key != 'presetStrength') key: value,
+      }, reason: '$name settings');
+      final output = _processor.restoreImage(source, settings);
+      final expected = entry['expected']! as List;
+      for (var i = 0; i < shades.length; i++) {
+        final p = output.getPixel(width ~/ 2, i * band + band ~/ 2);
+        final actual = [p.r, p.g, p.b];
+        for (var c = 0; c < 3; c++) {
+          expect(
+            actual[c],
+            closeTo((expected[i] as List)[c] as num, 3),
+            reason: '$name ${shades[i]} became $actual',
+          );
+        }
+      }
+    }
   });
 }
