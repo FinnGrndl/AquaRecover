@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:aqua_recover/core/logbook/dive_log.dart';
+import 'package:aqua_recover/core/logbook/dive_log_importer.dart';
 import 'package:aqua_recover/core/logbook/dive_log_store.dart';
 import 'package:aqua_recover/core/logbook/media_matching.dart';
 import 'package:aqua_recover/features/logbook/dive_edit_page.dart';

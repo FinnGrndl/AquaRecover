@@ -860,7 +860,7 @@
   "dives": "Dives",
   "map": "Map",
   "noDivesYet": "No dives yet",
-  "noDivesYetBody": "Import a UDDF log from your dive computer or Subsurface, or add a dive by hand. Your logbook stays on this device.",
+  "noDivesYetBody": "Import a log from your dive computer, Garmin Connect or Subsurface, or add a dive by hand. Your logbook stays on this device.",
   "importLog": "Import log",
   "linkedMediaCount": "{count, plural, =1{1 linked media item} other{{count} linked media}}",
   "@linkedMediaCount": {
@@ -880,7 +880,6 @@
       }
     }
   },
-  "importUddfLog": "Import UDDF log",
   "linkPhotosByTime": "Link photos by capture time",
   "exportGpx": "Export GPX",
   "exportUddf": "Export UDDF",
@@ -895,7 +894,15 @@
     }
   },
   "cannotImportFile": "Can’t import this file",
-  "notADiveLog": "The file is not a UDDF dive log.",
+  "notADiveLog": "The file holds no dives AquaRecover can read. UDDF, Subsurface and Garmin FIT files work, also inside a ZIP.",
+  "logFilesSkipped": "{count, plural, =1{1 file had no dives.} other{{count} files had no dives.}}",
+  "@logFilesSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "noDiveTimes": "No dive times",
   "noDiveTimesBody": "Dives need a start time and duration to match photos.",
   "photosLinked": "Photos linked",

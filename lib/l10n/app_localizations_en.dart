@@ -1386,7 +1386,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noDivesYetBody =>
-      'Import a UDDF log from your dive computer or Subsurface, or add a dive by hand. Your logbook stays on this device.';
+      'Import a log from your dive computer, Garmin Connect or Subsurface, or add a dive by hand. Your logbook stays on this device.';
 
   @override
   String get importLog => 'Import log';
@@ -1421,9 +1421,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get importUddfLog => 'Import UDDF log';
-
-  @override
   String get linkPhotosByTime => 'Link photos by capture time';
 
   @override
@@ -1454,7 +1451,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cannotImportFile => 'Can’t import this file';
 
   @override
-  String get notADiveLog => 'The file is not a UDDF dive log.';
+  String get notADiveLog =>
+      'The file holds no dives AquaRecover can read. UDDF, Subsurface and Garmin FIT files work, also inside a ZIP.';
+
+  @override
+  String logFilesSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files had no dives.',
+      one: '1 file had no dives.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get noDiveTimes => 'No dive times';

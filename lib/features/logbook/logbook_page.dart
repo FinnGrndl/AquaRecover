@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../core/logbook/dive_export.dart';
 import '../../core/logbook/dive_log.dart';
+import '../../core/logbook/dive_log_importer.dart';
 import '../../core/logbook/dive_log_store.dart';
 import '../../core/logbook/uddf.dart';
 import '../../l10n/l10n.dart';
@@ -453,7 +454,7 @@ class _LogbookPageState extends State<LogbookPage> {
           actions: [
             CupertinoActionSheetAction(
               onPressed: () => run(_import),
-              child: Text(l10n.importUddfLog),
+              child: Text(l10n.importLog),
             ),
             if (hasDives) ...[
               if (_media.hasPhotoLibrary)
@@ -492,15 +493,19 @@ class _LogbookPageState extends State<LogbookPage> {
   Future<void> _import() async {
     final l10n = context.l10n;
     try {
-      final text = await _media.pickLogText();
-      if (text == null) return;
-      final added = await _controller.importLog(parseUddf(text));
-      await _alert(l10n.logImported, l10n.logImportedBody(added));
-    } on UddfFormatException catch (e) {
+      final picked = await _media.pickLog();
+      if (picked == null) return;
+      final (log, skipped) = picked;
+      final added = await _controller.importLog(log);
       await _alert(
-        l10n.cannotImportFile,
-        localizedKnownMessage(l10n, e.message) ?? e.message,
+        l10n.logImported,
+        [
+          l10n.logImportedBody(added),
+          if (skipped > 0) l10n.logFilesSkipped(skipped),
+        ].join('\n'),
       );
+    } on DiveLogFormatException {
+      await _alert(l10n.cannotImportFile, l10n.notADiveLog);
     } on Object catch (e) {
       await _alert(l10n.cannotImportFile, localizedErrorMessage(l10n, e));
     }

@@ -2351,7 +2351,7 @@ abstract class AppLocalizations {
   /// No description provided for @noDivesYetBody.
   ///
   /// In en, this message translates to:
-  /// **'Import a UDDF log from your dive computer or Subsurface, or add a dive by hand. Your logbook stays on this device.'**
+  /// **'Import a log from your dive computer, Garmin Connect or Subsurface, or add a dive by hand. Your logbook stays on this device.'**
   String get noDivesYetBody;
 
   /// No description provided for @importLog.
@@ -2383,12 +2383,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 dive} other{{count} dives}}'**
   String diveCount(int count);
-
-  /// No description provided for @importUddfLog.
-  ///
-  /// In en, this message translates to:
-  /// **'Import UDDF log'**
-  String get importUddfLog;
 
   /// No description provided for @linkPhotosByTime.
   ///
@@ -2435,8 +2429,14 @@ abstract class AppLocalizations {
   /// No description provided for @notADiveLog.
   ///
   /// In en, this message translates to:
-  /// **'The file is not a UDDF dive log.'**
+  /// **'The file holds no dives AquaRecover can read. UDDF, Subsurface and Garmin FIT files work, also inside a ZIP.'**
   String get notADiveLog;
+
+  /// No description provided for @logFilesSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file had no dives.} other{{count} files had no dives.}}'**
+  String logFilesSkipped(int count);
 
   /// No description provided for @noDiveTimes.
   ///

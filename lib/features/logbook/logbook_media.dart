@@ -1,11 +1,12 @@
-import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../../core/logbook/dive_log.dart';
+import '../../core/logbook/dive_log_importer.dart';
 import '../../core/logbook/media_matching.dart';
 import '../../core/media/capture_metadata.dart';
 import '../../core/media/media_classifier.dart';
@@ -123,37 +124,26 @@ class LogbookMedia {
     return uri != null;
   }
 
-  /// Lets the person choose a UDDF file and returns its text.
-  Future<String?> pickLogText() async {
+  /// Lets the person choose dive log files and reads them. Returns the dives
+  /// and how many files had none, or `null` when cancelled.
+  Future<(DiveLog, int skipped)?> pickLog() async {
+    // Phones know no file type for most of these endings and would grey the
+    // files out, so everything can be chosen there and the content decides.
+    final phone = Platform.isAndroid || Platform.isIOS;
     final files = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['uddf', 'xml'],
+      type: phone ? FileType.any : FileType.custom,
+      allowedExtensions: phone
+          ? null
+          : const ['uddf', 'xml', 'ssrf', 'fit', 'zip'],
     );
-    if (files.isEmpty) return null;
-    final path = files.first.path;
-    if (path == null) return null;
-    return decodeLogText(await File(path).readAsBytes());
-  }
-}
-
-/// The text of a dive log file: UTF-8 with or without a byte order mark,
-/// UTF-16 with one, else Latin-1, which older logbook programs write.
-String decodeLogText(Uint8List bytes) {
-  if (bytes.length >= 2) {
-    final mark = bytes[0] << 8 | bytes[1];
-    if (mark == 0xfeff || mark == 0xfffe) {
-      final data = ByteData.sublistView(bytes);
-      final endian = mark == 0xfeff ? Endian.big : Endian.little;
-      return String.fromCharCodes([
-        for (var i = 2; i + 1 < bytes.length; i += 2) data.getUint16(i, endian),
-      ]);
-    }
-  }
-  try {
-    // The decoder drops a UTF-8 byte order mark itself.
-    return utf8.decode(bytes);
-  } on FormatException {
-    return latin1.decode(bytes);
+    final paths = [for (final file in files) ?file.path];
+    if (paths.isEmpty) return null;
+    // A season of dives has a few hundred thousand readings.
+    return Isolate.run(
+      () => parseDiveLogs([
+        for (final path in paths) File(path).readAsBytesSync(),
+      ]),
+    );
   }
 }
 
