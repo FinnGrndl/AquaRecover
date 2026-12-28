@@ -1154,6 +1154,10 @@ class _CorrectionPlan {
   final double centerY;
   final double maxRadius;
 
+  /// Very dark scenes have a narrow tonal range. Stretching it all the way
+  /// blows out the water and multiplies sensor noise.
+  static const _maxStretchGain = 2.4;
+
   /// Corrects rows `[yStart, yEnd)`. [s] holds source rows from [sRow] on and
   /// must include row `yStart - 1` when `yStart > 0`, because the structure
   /// weight compares each pixel with its upper neighbour. [out] receives
@@ -1220,7 +1224,7 @@ class _CorrectionPlan {
           );
           final lumaScale = UnderwaterProcessor._mix(
             1.0,
-            lumaAfter / lumaBefore,
+            math.min(lumaAfter / lumaBefore, _maxStretchGain),
             contrastStretch,
           );
           r *= lumaScale;

@@ -30,4 +30,24 @@ void main() {
       expect(step, lessThan(14), reason: 'red jumps at column $x');
     }
   });
+
+  test('a very dark scene is lifted without blowing out the water', () {
+    // Shades of a manta photo taken in near darkness.
+    const shades = [
+      [0, 15, 41],
+      [1, 19, 44],
+      [3, 32, 56],
+      [2, 44, 79],
+      [1, 50, 99],
+    ];
+    final source = _paint(60, 60, (x, y) => shades[y ~/ 12]);
+    final output = _processor.restoreImage(
+      source,
+      RestorationPreset.deep.settings,
+    );
+    final surface = output.getPixel(30, 54);
+    printOnFailure('$surface');
+    expect(surface.g, lessThan(215));
+    expect(surface.b, greaterThan(140));
+  });
 }
