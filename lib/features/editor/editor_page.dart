@@ -28,6 +28,7 @@ import '../../core/models/media_kind.dart';
 import '../../core/models/raw_video_descriptor.dart';
 import '../../core/models/restoration_settings.dart';
 import '../../core/models/video_edit_settings.dart';
+import '../../core/models/video_trim_input.dart';
 import '../../core/photo/photo_library_service.dart';
 import '../../core/persistence/folder_export_service.dart';
 import '../../core/persistence/sidecar_service.dart';
@@ -63,6 +64,7 @@ import 'widgets/raw_video_dialog.dart';
 import 'widgets/setting_slider.dart';
 import 'widgets/video_frame_preview_tile.dart';
 import '../timeline/movie_from_queue.dart';
+import '../timeline/timeline_media_picker.dart';
 import '../timeline/timeline_projects_page.dart';
 import '../../shared/widgets/scrollbar_list_view.dart';
 import '../../shared/widgets/app_dialog.dart';
@@ -81,6 +83,7 @@ class EditorPage extends StatefulWidget {
     this.libraryOnStart = false,
     this.inspectionService = const MediaInspectionService(),
     this.imageService = const ImageRestorationService(),
+    this.videoService = const VideoRestorationService(),
     this.photoMediaPicker,
     this.onShowTutorial,
     this.sceneSuggestions,
@@ -95,6 +98,7 @@ class EditorPage extends StatefulWidget {
   final bool libraryOnStart;
   final MediaInspectionService inspectionService;
   final ImageRestorationService imageService;
+  final VideoRestorationService videoService;
   final PhotoMediaPicker? photoMediaPicker;
   final VoidCallback? onShowTutorial;
 
@@ -114,7 +118,7 @@ class _EditorPageState extends State<EditorPage> {
       widget.sceneSuggestions ?? SceneSuggestionService();
   String? _suggestionPath;
   SceneAnalysis? _suggestion;
-  final _videoService = const VideoRestorationService();
+  late final VideoRestorationService _videoService = widget.videoService;
   final _rawService = RawProcessingService();
   final _photoLibraryService = const PhotoLibraryService();
   final _folderExportService = const FolderExportService();
@@ -130,14 +134,20 @@ class _EditorPageState extends State<EditorPage> {
   Map<String, MediaEditState> _editStates = {};
   int _selectedIndex = 0;
   EditorWorkflowStep _step = EditorWorkflowStep.import;
-  RawVideoDescriptor _rawDescriptor = RawVideoDescriptor.default4k;
+
+  /// Trim and RAW layout belong to one queue item each, keyed by job id.
+  final Map<String, VideoTrimInput> _trims = {};
+  final Map<String, RawVideoDescriptor> _rawDescriptors = {};
+
+  /// Offered for RAW videos that have no layout of their own yet, because
+  /// files of one shoot usually share it.
+  RawVideoDescriptor _lastRawDescriptor = RawVideoDescriptor.default4k;
   RestorationSettings _settings = RestorationPreset.auto.settings;
   ImageTransformSettings _transformSettings = const ImageTransformSettings();
   ExportPreset _exportPreset = ExportPreset.archive;
   ExportOptions _exportOptions = ExportPreset.archive.options;
   String? _exportDirectoryPath;
   LutProfile _lutProfile = LutProfile.none;
-  bool _trimEnabled = false;
   EditorToolGroup _selectedToolGroup = EditorToolGroup.presets;
   String _selectedAdjustmentId = 'recovery';
   bool _toolPanelOpen = true;
@@ -147,6 +157,10 @@ class _EditorPageState extends State<EditorPage> {
   bool _busy = false;
   bool _exportStartPending = false;
   bool _cancelRequested = false;
+
+  /// Whether a run over several queue items is going on. It can always stop
+  /// between two items, even when the current one cannot.
+  bool _batchRunning = false;
   bool _sharing = false;
   String? _status;
 
@@ -191,6 +205,41 @@ class _EditorPageState extends State<EditorPage> {
     _settings = state.settings;
     _transformSettings = state.transform;
     _lutProfile = state.lutProfile;
+    final trim = _trimFor(_jobs[index].id);
+    if (_trimStartController.text != trim.startText) {
+      _trimStartController.text = trim.startText;
+    }
+    if (_trimEndController.text != trim.endText) {
+      _trimEndController.text = trim.endText;
+    }
+  }
+
+  VideoTrimInput _trimFor(String jobId) =>
+      _trims[jobId] ?? const VideoTrimInput();
+
+  void _updateSelectedTrim(VideoTrimInput Function(VideoTrimInput old) update) {
+    final job = _selectedJob;
+    if (job == null) return;
+    setState(() => _trims[job.id] = update(_trimFor(job.id)));
+  }
+
+  RawVideoDescriptor _rawDescriptorFor(String jobId) =>
+      _rawDescriptors[jobId] ?? _lastRawDescriptor;
+
+  void _setRawDescriptor(String jobId, RawVideoDescriptor descriptor) {
+    _rawDescriptors[jobId] = descriptor;
+    _lastRawDescriptor = descriptor;
+  }
+
+  /// Drops everything kept per queue item for [id].
+  void _forgetJobState(String id) {
+    _editStates.remove(id);
+    _histories.remove(id);
+    _trims.remove(id);
+    _rawDescriptors.remove(id);
+    _videoPreviewPositions.remove(id);
+    _videoDurations.remove(id);
+    _videoPreviewUnavailable.remove(id);
   }
 
   void _setRestorationSettings(RestorationSettings settings) {
@@ -274,8 +323,9 @@ class _EditorPageState extends State<EditorPage> {
   }
 
   bool get _canCancelCurrentWork {
-    if (!_busy ||
-        !VideoRestorationService.canCancelRunningJobsOnCurrentPlatform) {
+    if (!_busy || _cancelRequested) return false;
+    if (_batchRunning) return true;
+    if (!_videoService.canCancel) {
       return false;
     }
     return _jobs.any(
@@ -1324,9 +1374,7 @@ class _EditorPageState extends State<EditorPage> {
   }
 
   Widget _exportTopBar(MediaJob job) {
-    final videoUnavailable =
-        job.kind.isVideo &&
-        !VideoRestorationService.isBackendAvailableOnCurrentPlatform;
+    final videoUnavailable = job.kind.isVideo && !_videoService.isAvailable;
     final l10n = context.l10n;
     final actionLabel = _exportOperationActive
         ? l10n.exportingEllipsis
@@ -1335,8 +1383,11 @@ class _EditorPageState extends State<EditorPage> {
         : l10n.exportAction;
     final exportEnabled = !_exportOperationActive && !videoUnavailable;
     return _navigationToolbar(
-      leadingLabel: l10n.edit,
-      onLeadingPressed: _exportOperationActive
+      // While an export runs, the only way back is to stop it.
+      leadingLabel: _canCancelCurrentWork ? l10n.cancel : l10n.edit,
+      onLeadingPressed: _canCancelCurrentWork
+          ? _cancelProcessing
+          : _exportOperationActive
           ? null
           : () => setState(() => _step = EditorWorkflowStep.edit),
       title: l10n.exportTitle,
@@ -1745,13 +1796,12 @@ class _EditorPageState extends State<EditorPage> {
   Widget _exportStep(BuildContext panelContext, {bool showActions = true}) {
     final job = _selectedJob;
     if (job == null) return _noSelectionState();
-    final videoUnavailable =
-        job.kind.isVideo &&
-        !VideoRestorationService.isBackendAvailableOnCurrentPlatform;
+    final videoUnavailable = job.kind.isVideo && !_videoService.isAvailable;
     final l10n = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_busy) ...[_statusPanel(), const SizedBox(height: 16)],
         _selectedMediaHeader(panelContext, job),
         const SizedBox(height: 16),
         Text(
@@ -2015,9 +2065,7 @@ class _EditorPageState extends State<EditorPage> {
     final pending = _jobs.length - failed - processing;
     final selected = _selectedJob;
     final videoUnavailable =
-        selected != null &&
-        selected.kind.isVideo &&
-        !VideoRestorationService.isBackendAvailableOnCurrentPlatform;
+        selected != null && selected.kind.isVideo && !_videoService.isAvailable;
     final canExportSelected =
         selected != null &&
         !_exportOperationActive &&
@@ -2194,6 +2242,8 @@ class _EditorPageState extends State<EditorPage> {
     final job = _selectedJob;
     final duration = job == null ? null : _videoDurations[job.id];
     final position = job == null ? null : _videoPreviewPositions[job.id];
+    final trim = _trimFor(job?.id ?? '');
+    final rawDescriptor = _rawDescriptorFor(job?.id ?? '');
     final previewEnd = duration == null
         ? null
         : VideoFramePreviewTile.clampPosition(duration, duration);
@@ -2248,8 +2298,8 @@ class _EditorPageState extends State<EditorPage> {
           const SizedBox(height: 8),
         _switchRow(
           title: l10n.trimVideo,
-          value: _trimEnabled,
-          onChanged: (v) => setState(() => _trimEnabled = v),
+          value: trim.enabled,
+          onChanged: (v) => _updateSelectedTrim((t) => t.copyWith(enabled: v)),
           styleContext: panelContext,
         ),
         Row(
@@ -2258,7 +2308,9 @@ class _EditorPageState extends State<EditorPage> {
               child: _numberField(
                 label: l10n.startSeconds,
                 controller: _trimStartController,
-                enabled: _trimEnabled,
+                onChanged: (v) =>
+                    _updateSelectedTrim((t) => t.copyWith(startText: v)),
+                enabled: trim.enabled,
                 styleContext: panelContext,
               ),
             ),
@@ -2267,7 +2319,9 @@ class _EditorPageState extends State<EditorPage> {
               child: _numberField(
                 label: l10n.endSeconds,
                 controller: _trimEndController,
-                enabled: _trimEnabled,
+                onChanged: (v) =>
+                    _updateSelectedTrim((t) => t.copyWith(endText: v)),
+                enabled: trim.enabled,
                 placeholder: l10n.optional,
                 styleContext: panelContext,
               ),
@@ -2283,18 +2337,18 @@ class _EditorPageState extends State<EditorPage> {
                 : () async {
                     final descriptor = await RawVideoDialog.show(
                       context,
-                      initial: _rawDescriptor,
+                      initial: rawDescriptor,
                     );
                     if (descriptor != null && mounted) {
-                      setState(() => _rawDescriptor = descriptor);
+                      setState(() => _setRawDescriptor(job!.id, descriptor));
                     }
                   },
             child: Text(
               l10n.rawVideoSummary(
-                _rawDescriptor.width,
-                _rawDescriptor.height,
-                l10n.decimal(_rawDescriptor.frameRate, digits: 2),
-                _rawDescriptor.pixelFormat,
+                rawDescriptor.width,
+                rawDescriptor.height,
+                l10n.decimal(rawDescriptor.frameRate, digits: 2),
+                rawDescriptor.pixelFormat,
               ),
             ),
           ),
@@ -2983,7 +3037,7 @@ class _EditorPageState extends State<EditorPage> {
               onPressed: _cancelProcessing,
               child: Text(l10n.cancel),
             )
-          else if (_busy)
+          else if (_exportStartPending && !_cancelRequested)
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Text(
@@ -3004,6 +3058,7 @@ class _EditorPageState extends State<EditorPage> {
       allowedExtensions: MediaClassifier.allExtensions,
     );
     final paths = files.map((file) => file.path).whereType<String>().toList();
+    if (!mounted) return;
     if (paths.isEmpty) {
       setState(() => _status = context.l10n.statusNoFileSelected);
       return;
@@ -3122,9 +3177,8 @@ class _EditorPageState extends State<EditorPage> {
       allowedExtensions: const ['cube'],
     );
     final path = file?.path;
-    if (path == null) return;
+    if (path == null || !mounted) return;
     _setLutProfile(LutProfile.customCube(path, name: p.basename(path)));
-    if (!mounted) return;
     setState(() {
       _status = context.l10n.loadedLut(p.basename(path));
     });
@@ -3259,6 +3313,7 @@ class _EditorPageState extends State<EditorPage> {
       if (mounted) {
         setState(() {
           _exportStartPending = false;
+          _batchRunning = false;
           _busy = false;
         });
       }
@@ -3293,6 +3348,7 @@ class _EditorPageState extends State<EditorPage> {
     if (_jobs.isEmpty || _busy) return;
     setState(() {
       _busy = true;
+      _batchRunning = true;
       _cancelRequested = false;
       _status = context.l10n.exportingAllMedia;
     });
@@ -3337,8 +3393,7 @@ class _EditorPageState extends State<EditorPage> {
     if (index < 0) return false;
     if (!partOfBatch && _busy) return false;
     var job = _jobs[index];
-    if (job.kind.isVideo &&
-        !VideoRestorationService.isBackendAvailableOnCurrentPlatform) {
+    if (job.kind.isVideo && !_videoService.isAvailable) {
       final message = _videoUnavailableMessage;
       setState(() {
         _storeSelectedEditState();
@@ -3362,14 +3417,14 @@ class _EditorPageState extends State<EditorPage> {
     RawVideoDescriptor? rawDescriptor;
     if (job.kind == MediaKind.rawVideo) {
       if (partOfBatch) {
-        rawDescriptor = _rawDescriptor;
+        rawDescriptor = _rawDescriptorFor(id);
       } else {
         final descriptor = await RawVideoDialog.show(
           context,
-          initial: _rawDescriptor,
+          initial: _rawDescriptorFor(id),
         );
         if (descriptor == null || !mounted) return false;
-        _rawDescriptor = descriptor;
+        _setRawDescriptor(id, descriptor);
         rawDescriptor = descriptor;
       }
     }
@@ -3398,10 +3453,12 @@ class _EditorPageState extends State<EditorPage> {
     String? generatedOutput;
     final l10n = context.l10n;
     try {
-      final trim = _currentTrimSettings();
       index = _jobs.indexWhere((item) => item.id == id);
       if (index < 0) return false;
       job = _jobs[index];
+      final trim = job.kind.isVideo
+          ? _trimSettingsFor(id)
+          : const VideoEditSettings();
       final output = switch (job.kind) {
         MediaKind.photo => await _restorePhoto(job.inputPath),
         MediaKind.rawPhoto => await _rawService.restoreRawImage(
@@ -3482,6 +3539,21 @@ class _EditorPageState extends State<EditorPage> {
         );
       });
       return true;
+    } on VideoExportCancelled {
+      // Cancelling is not a failure: the item goes back to waiting.
+      if (!mounted) return false;
+      setState(() {
+        _updateJobById(
+          id,
+          (old) => old.copyWith(
+            status: JobStatus.pending,
+            progress: 0,
+            clearError: true,
+          ),
+        );
+        _status = context.l10n.exportCancelled;
+      });
+      return false;
     } on Object catch (error) {
       if (!_exportOptions.keepLocalCopy && generatedOutput != null) {
         await _deleteGeneratedOutput(generatedOutput);
@@ -3538,25 +3610,20 @@ class _EditorPageState extends State<EditorPage> {
     }
   }
 
-  VideoEditSettings _currentTrimSettings() {
-    final startText = _trimStartController.text.trim();
-    final endText = _trimEndController.text.trim();
-    final start = startText.isEmpty ? 0.0 : double.tryParse(startText);
-    final end = endText.isEmpty ? null : double.tryParse(endText);
+  VideoEditSettings _trimSettingsFor(String jobId) {
+    final input = _trimFor(jobId);
+    if (!input.enabled) return const VideoEditSettings();
     final l10n = context.l10n;
-    if (start == null) {
-      throw FormatException(l10n.trimStartNotNumber);
-    }
-    if (endText.isNotEmpty && end == null) {
+    final start = input.startSeconds;
+    if (start == null) throw FormatException(l10n.trimStartNotNumber);
+    if (input.hasEnd && input.endSeconds == null) {
       throw FormatException(l10n.trimEndNotNumber);
     }
-    final settings = VideoEditSettings(
-      enabled: _trimEnabled,
+    return VideoEditSettings(
+      enabled: true,
       startSeconds: start,
-      endSeconds: end,
-    );
-    settings.validate();
-    return settings;
+      endSeconds: input.endSeconds,
+    )..validate();
   }
 
   void _updateJob(int index, MediaJob Function(MediaJob old) update) {
@@ -3577,11 +3644,7 @@ class _EditorPageState extends State<EditorPage> {
       selectedIndex: _selectedIndex,
       id: id,
     );
-    _editStates.remove(id);
-    _histories.remove(id);
-    _videoPreviewPositions.remove(id);
-    _videoDurations.remove(id);
-    _videoPreviewUnavailable.remove(id);
+    _forgetJobState(id);
     _jobs = result.jobs;
     _selectedIndex = result.selectedIndex;
     if (_jobs.isNotEmpty) _loadEditStateForIndex(_selectedIndex);
@@ -3667,10 +3730,7 @@ class _EditorPageState extends State<EditorPage> {
     final remaining = result.jobs;
     setState(() {
       _storeSelectedEditState();
-      _editStates.remove(id);
-      _histories.remove(id);
-      _videoPreviewPositions.remove(id);
-      _videoDurations.remove(id);
+      _forgetJobState(id);
       _jobs = remaining;
       _selectedIndex = result.selectedIndex;
       if (remaining.isNotEmpty) _loadEditStateForIndex(_selectedIndex);
@@ -3811,10 +3871,27 @@ class _EditorPageState extends State<EditorPage> {
   Future<void> _makeMovieFromQueue() async {
     final selected = _selectedJob;
     if (selected != null) _editStates[selected.id] = _currentEditState;
+    // Lengths are known only for videos that were shown before.
+    for (final job in _jobs) {
+      if (job.kind != MediaKind.video || _videoDurations[job.id] != null) {
+        continue;
+      }
+      final seconds = await probeVideoDuration(job.inputPath);
+      if (!mounted) return;
+      if (seconds != null) {
+        _videoDurations[job.id] = Duration(
+          microseconds: (seconds * 1e6).round(),
+        );
+      }
+    }
     final project = movieFromQueue(
       _jobs,
       editStates: _editStates,
       videoDurations: _videoDurations,
+      trims: {
+        for (final entry in _trims.entries)
+          entry.key: ?entry.value.validSettings,
+      },
       id: TimelineProjectsPage.newProjectId(),
       name: TimelineProjectsPage.defaultName(DateTime.now(), context.l10n),
     );
@@ -4082,6 +4159,7 @@ class _EditorPageState extends State<EditorPage> {
     required String label,
     required TextEditingController controller,
     required bool enabled,
+    required ValueChanged<String> onChanged,
     String? placeholder,
     BuildContext? styleContext,
   }) {
@@ -4094,6 +4172,7 @@ class _EditorPageState extends State<EditorPage> {
         CupertinoTextField(
           enabled: enabled && !_busy,
           controller: controller,
+          onChanged: onChanged,
           placeholder: placeholder,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),

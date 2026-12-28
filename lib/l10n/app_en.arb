@@ -441,6 +441,7 @@
   },
   "exportingAllMedia": "Exporting all selected media...",
   "queueCancelled": "Queue cancelled.",
+  "exportCancelled": "Export cancelled.",
   "batchFinished": "Batch export finished: {count} exported and removed",
   "@batchFinished": {
     "placeholders": {

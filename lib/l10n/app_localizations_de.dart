@@ -852,6 +852,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get queueCancelled => 'Warteschlange abgebrochen.';
 
   @override
+  String get exportCancelled => 'Export abgebrochen.';
+
+  @override
   String batchFinished(int count) {
     return 'Stapelexport beendet: $count exportiert und entfernt';
   }
