@@ -930,6 +930,108 @@ class _PowerCurve {
   }
 }
 
+/// Keeps the correction from inventing hues that light absorption cannot
+/// explain.
+///
+/// Water removes red first. Restoring it is guesswork wherever almost none is
+/// left, and strong settings used to turn open water purple, shadows red, and
+/// sunlight yellow. The guard compares each corrected pixel with its source:
+///
+/// * a red-starved pixel may become neutral, but not redder than green;
+/// * a red-starved pixel that is also bluer than the scene is open water and
+///   keeps a blue or cyan hue;
+/// * a blue-leaning pixel does not flip to yellow.
+///
+/// It is a pure function of the source and corrected colour, so photos and the
+/// baked video tables share it. `AquaMediaPipeline.swift` mirrors the maths.
+class _WaterGuard {
+  const _WaterGuard({
+    required this.strength,
+    required this.waterBlueStart,
+    required this.sceneStarvation,
+  });
+
+  factory _WaterGuard.from(RestorationSettings settings, _ImageStats stats) {
+    // A deliberate hue rotation must stay visible, so the guard steps back.
+    final hueRelease = 1.0 - _clampD(settings.hue.abs() * 6.0, 0.0, 1.0);
+    final blueGreenRatio = stats.meanB / math.max(1.0, stats.meanG);
+    return _WaterGuard(
+      strength: _clampD(settings.recovery / 0.5, 0.0, 1.0) * hueRelease,
+      waterBlueStart: _clampD(blueGreenRatio * 0.98, 1.0, 1.14),
+      sceneStarvation: stats.redStarvation,
+    );
+  }
+
+  final double strength;
+
+  /// Blue/green ratio from which red-starved pixels start to count as water.
+  final double waterBlueStart;
+
+  /// See [_ImageStats.redStarvation].
+  final double sceneStarvation;
+
+  /// Writes the guarded colour to [out]. [texture] is 0 in smooth regions and
+  /// 1 on detailed subjects, which may turn more neutral than open water.
+  void apply(
+    double sourceR,
+    double sourceG,
+    double sourceB,
+    double r,
+    double g,
+    double b,
+    double texture,
+    Float64List out,
+  ) {
+    final blueGreen = math.max(sourceG, sourceB);
+    if (strength > 0.0 && blueGreen > 1.0) {
+      final starvation = (blueGreen - sourceR) / blueGreen;
+      if (starvation > 0.25) {
+        final starved = _smoothstep(0.35, 0.75, starvation);
+        final water =
+            _smoothstep(
+              waterBlueStart,
+              waterBlueStart + 0.30,
+              sourceB / math.max(1.0, sourceG),
+            ) *
+            _smoothstep(0.55, 0.90, starvation) *
+            (1.0 - texture * 0.55);
+        // Skin, coral, and other warm subjects keep more red than the scene.
+        final warm = _clampD((sceneStarvation - starvation) / 0.25, 0.0, 1.0);
+        final luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        final redCeiling =
+            math.max(g, 0.0) *
+                UnderwaterProcessor._mix(
+                  1.05 + texture * 0.08 + warm * 0.40,
+                  0.54,
+                  water,
+                ) +
+            2.0;
+        if (r > redCeiling) {
+          r = UnderwaterProcessor._mix(r, redCeiling, starved * strength);
+        }
+        if (sourceB > sourceG) {
+          final bright = _smoothstep(110.0, 220.0, luma);
+          final blueFloor =
+              g * UnderwaterProcessor._mix(0.88, 1.0, math.max(bright, water));
+          if (b < blueFloor) {
+            b = UnderwaterProcessor._mix(b, blueFloor, starved * strength);
+          }
+        }
+        final guardedLuma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        if (guardedLuma > 1.0 && luma > 1.0) {
+          final scale = _clampD(luma / guardedLuma, 0.8, 1.35);
+          r *= scale;
+          g *= scale;
+          b *= scale;
+        }
+      }
+    }
+    out[0] = r;
+    out[1] = g;
+    out[2] = b;
+  }
+}
+
 /// Every scene- and settings-derived constant of the global correction pass.
 ///
 /// The plan is computed once per image and is sendable to worker isolates, so
@@ -977,6 +1079,7 @@ class _CorrectionPlan {
     required this.centerY,
     required this.maxRadius,
     required this.sceneStarvation,
+    required this.guard,
   });
 
   factory _CorrectionPlan.from(
@@ -1116,6 +1219,7 @@ class _CorrectionPlan {
       centerY: centerY,
       maxRadius: maxRadius,
       sceneStarvation: stats.redStarvation,
+      guard: _WaterGuard.from(settings, stats),
     );
   }
 
@@ -1166,6 +1270,7 @@ class _CorrectionPlan {
 
   /// See [_ImageStats.redStarvation].
   final double sceneStarvation;
+  final _WaterGuard guard;
 
   /// Corrects rows `[yStart, yEnd)`. [s] holds source rows from [sRow] on and
   /// must include row `yStart - 1` when `yStart > 0`, because the structure
@@ -1180,6 +1285,7 @@ class _CorrectionPlan {
     int yEnd,
   ) {
     final hue = this.hue;
+    final guarded = Float64List(3);
     for (var y = yStart; y < yEnd; y++) {
       for (var x = 0; x < width; x++) {
         final index = ((y - sRow) * width + x) * 4;
@@ -1459,6 +1565,10 @@ class _CorrectionPlan {
             r = UnderwaterProcessor._mix(r, redCeiling, openWater * 0.78);
           }
         }
+        guard.apply(originalR, originalG, originalB, r, g, b, 0.0, guarded);
+        r = guarded[0];
+        g = guarded[1];
+        b = guarded[2];
         if (vignette > 0.0001) {
           final dx = x - centerX;
           final dy = y - centerY;
@@ -1509,6 +1619,7 @@ class _FusionPlan {
     required this.redRetinex,
     required this.greenRetinex,
     required this.blueRetinex,
+    required this.guard,
   });
 
   factory _FusionPlan.from(
@@ -1543,6 +1654,7 @@ class _FusionPlan {
       redRetinex: redRetinex,
       greenRetinex: greenRetinex,
       blueRetinex: blueRetinex,
+      guard: _WaterGuard.from(settings, stats),
     );
   }
 
@@ -1558,6 +1670,7 @@ class _FusionPlan {
   final _PowerCurve redRetinex;
   final _PowerCurve greenRetinex;
   final _PowerCurve blueRetinex;
+  final _WaterGuard guard;
 
   /// Fuses rows `[yStart, yEnd)` in place. [src] holds original rows from
   /// [srcRow] on and [dst] holds corrected rows from [dstRow] on.
@@ -1572,6 +1685,7 @@ class _FusionPlan {
     int yStart,
     int yEnd,
   ) {
+    final guarded = Float64List(3);
     for (var y = yStart; y < yEnd; y++) {
       final guideRow = guideY[y] * guide.width;
       for (var x = 0; x < width; x++) {
@@ -1755,9 +1869,10 @@ class _FusionPlan {
             b *= scale;
           }
         }
-        dst[index] = UnderwaterProcessor._byte(r);
-        dst[index + 1] = UnderwaterProcessor._byte(g);
-        dst[index + 2] = UnderwaterProcessor._byte(b);
+        guard.apply(originalR, originalG, originalB, r, g, b, texture, guarded);
+        dst[index] = UnderwaterProcessor._byte(guarded[0]);
+        dst[index + 1] = UnderwaterProcessor._byte(guarded[1]);
+        dst[index + 2] = UnderwaterProcessor._byte(guarded[2]);
       }
     }
   }

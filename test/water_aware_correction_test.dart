@@ -66,4 +66,56 @@ void main() {
     expect(subject.r / subject.g, lessThan(1.25));
     expect(subject.b / subject.g, greaterThan(.82));
   });
+
+  group('open water keeps its hue', () {
+    // Shades measured in blue-water dive photos, from the dark bottom of the
+    // frame to the bright surface.
+    const shades = [
+      [3, 26, 64],
+      [3, 44, 105],
+      [1, 70, 90],
+      [3, 68, 142],
+      [7, 93, 149],
+      [0, 164, 207],
+    ];
+    img.Image scene() => _paint(60, 60, (x, y) => shades[y ~/ 10]);
+
+    for (final preset in RestorationPreset.values) {
+      if (preset == RestorationPreset.none) continue;
+      test(preset.name, () {
+        final photo = _processor.restoreImage(scene(), preset.settings);
+        for (var i = 0; i < shades.length; i++) {
+          final p = photo.getPixel(30, i * 10 + 5);
+          final reason = '${shades[i]} became ${p.r}, ${p.g}, ${p.b}';
+          expect(p.r, lessThanOrEqualTo(p.g * 1.05 + 4), reason: reason);
+          expect(p.b, greaterThanOrEqualTo(p.g * .88), reason: reason);
+        }
+      });
+    }
+
+    test('in the colour table used for video', () {
+      const size = 17;
+      final cube = _processor.bakeColorLattice(
+        scene(),
+        RestorationPreset.deep.settings,
+        size: size,
+      );
+      // Node 0/6/10 is about 0, 96, 159: open blue water.
+      const i = (10 * size * size + 6 * size) * 3;
+      expect(cube[i], lessThanOrEqualTo(cube[i + 1] * 1.05 + 4));
+      expect(cube[i + 2], greaterThan(cube[i + 1]));
+    });
+
+    test('while a warm subject still recovers its red', () {
+      final source = _paint(
+        64,
+        64,
+        (x, y) => x > 44 && y > 44 ? [70, 110, 100] : [5, 100, 130],
+      );
+      final p = _processor
+          .restoreImage(source, RestorationPreset.auto.settings)
+          .getPixel(56, 56);
+      expect(p.r, greaterThan(p.g));
+    });
+  });
 }
