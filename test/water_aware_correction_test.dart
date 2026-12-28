@@ -1,0 +1,33 @@
+import 'package:aqua_recover/core/models/restoration_settings.dart';
+import 'package:aqua_recover/core/processing/underwater_processor.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+
+const _processor = UnderwaterProcessor();
+
+img.Image _paint(int width, int height, List<int> Function(int x, int y) rgb) {
+  final image = img.Image(width: width, height: height, numChannels: 4);
+  for (var y = 0; y < height; y++) {
+    for (var x = 0; x < width; x++) {
+      final c = rgb(x, y);
+      image.setPixelRgba(x, y, c[0], c[1], c[2], 255);
+    }
+  }
+  return image;
+}
+
+void main() {
+  test('water that drifts from cyan to blue has no hard colour step', () {
+    // Blue/green runs from 1.0 to 1.3 in steps of about 0.005.
+    final source = _paint(64, 32, (x, y) => [6, 160, 160 + (x * 48 ~/ 63)]);
+    final output = _processor.restoreImage(
+      source,
+      RestorationPreset.auto.settings.copyWith(clarity: 0, sharpness: 0),
+    );
+    for (var x = 1; x < 64; x++) {
+      final step = (output.getPixel(x, 16).r - output.getPixel(x - 1, 16).r)
+          .abs();
+      expect(step, lessThan(14), reason: 'red jumps at column $x');
+    }
+  });
+}

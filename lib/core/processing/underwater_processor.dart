@@ -586,6 +586,12 @@ class UnderwaterProcessor {
 double _clampD(double value, double lower, double upper) =>
     value < lower ? lower : (value > upper ? upper : value);
 
+/// Eases from 0 at [from] to 1 at [to].
+double _smoothstep(double from, double to, double value) {
+  final t = _clampD((value - from) / (to - from), 0.0, 1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
+
 class _FusionGuide {
   const _FusionGuide({
     required this.width,
@@ -1330,7 +1336,15 @@ class _CorrectionPlan {
           g -= dim;
           b -= dim * 0.86;
         }
-        if (originalB > originalG * 1.12) {
+        // Blue water and green-tinted surfaces are treated differently. The
+        // two blend into each other, because a hard limit leaves speckles and
+        // contour lines wherever smooth water crosses it.
+        final blueSide = _smoothstep(
+          1.02,
+          1.22,
+          originalB / math.max(1.0, originalG),
+        );
+        if (blueSide > 0.001) {
           final structure = UnderwaterProcessor._localStructureWeight(
             s,
             width,
@@ -1346,11 +1360,13 @@ class _CorrectionPlan {
               0.0,
               1.0,
             );
-            final materialWeight = _clampD(
-              (structure * redDeficit * (1.0 - openWater * 0.32)),
-              0.0,
-              0.55,
-            );
+            final materialWeight =
+                _clampD(
+                  (structure * redDeficit * (1.0 - openWater * 0.32)),
+                  0.0,
+                  0.55,
+                ) *
+                blueSide;
             final warmRedTarget = math.min(g, b) * 0.82;
             final blueTarget = g * 1.12;
             if (r < warmRedTarget) {
@@ -1369,7 +1385,7 @@ class _CorrectionPlan {
             }
           }
         }
-        if (originalB <= originalG * 1.12) {
+        if (blueSide < 0.999) {
           final surfaceRedTarget = math.min(g, b) * 0.94;
           if (r < surfaceRedTarget) {
             final inputRedLoss = _clampD(
@@ -1377,11 +1393,13 @@ class _CorrectionPlan {
               0.0,
               1.0,
             );
-            final neutralWeight = _clampD(
-              ((0.18 + inputRedLoss * 0.62) * (1.0 - openWater * 0.25)),
-              0.0,
-              0.82,
-            );
+            final neutralWeight =
+                _clampD(
+                  ((0.18 + inputRedLoss * 0.62) * (1.0 - openWater * 0.25)),
+                  0.0,
+                  0.82,
+                ) *
+                (1.0 - blueSide);
             r = UnderwaterProcessor._mix(r, surfaceRedTarget, neutralWeight);
           }
         }
