@@ -226,7 +226,7 @@ class PreviewScene {
           grainRect: Offset.zero & rect.size,
         );
     }
-    return Positioned.fromRect(
+    final placed = Positioned.fromRect(
       key: ValueKey('preview-layer-${layer.id}'),
       rect: PreviewGeometry.layerRect(item.key, paint.scale),
       child: Transform.rotate(
@@ -234,14 +234,29 @@ class PreviewScene {
         child: child,
       ),
     );
+    final edge = TimelineRenderPlan.evaluateEdge(layer, item.localTime);
+    if (edge == null) return placed;
+    return Positioned.fill(
+      key: ValueKey('preview-edge-${layer.id}'),
+      child: ClipRect(
+        clipper: _LeftOf(edge * paint.scale),
+        child: Stack(children: [placed]),
+      ),
+    );
   }
 
   Widget _videoLayer(PlanLayer layer, double opacity) {
-    final player = videos.playerFor(layer.id);
+    // A layer owned by a main clip shows that clip's own frames, so the two
+    // never drift apart and need one decoder.
+    final id = layer.ownerClipId ?? layer.id;
+    final player = videos.playerFor(id);
+    if (player == null && layer.ownerClipId != null) {
+      return const SizedBox.shrink();
+    }
     return Opacity(
       opacity: opacity,
       child: player == null
-          ? _poster(opening: videos.isOpening(layer.id), main: false)
+          ? _poster(opening: videos.isOpening(id), main: false)
           : player.buildView(),
     );
   }
@@ -372,6 +387,20 @@ class _Look {
   const _Look(this.filter);
 
   final ColorFilter? filter;
+}
+
+/// Clips to the part of the canvas left of [x].
+class _LeftOf extends CustomClipper<Rect> {
+  const _LeftOf(this.x);
+
+  final double x;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(0, 0, x.clamp(0.0, size.width).toDouble(), size.height);
+
+  @override
+  bool shouldReclip(_LeftOf oldClipper) => oldClipper.x != x;
 }
 
 class _Extent {

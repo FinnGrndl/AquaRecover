@@ -3,8 +3,12 @@ package io.github.finngrndl.aquarecover
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.media.ExifInterface
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -408,6 +412,7 @@ class TimelineExportBridge private constructor(
                 Presentation.createForWidthAndHeight(textureWidth, textureHeight, Presentation.LAYOUT_STRETCH_TO_FIT),
             )
             effects.addAll(filterEffects(layer.filters))
+            if (layer.edge.isNotEmpty()) effects.add(EdgeEffect(layer))
             val path = layer.path ?: continue
             builder.addItem(
                 EditedMediaItem.Builder(clippedMediaItem(path, toUs(layer.sourceStart), spanUs))
@@ -637,8 +642,12 @@ private fun evaluateKeys(keys: List<DoubleArray>, t: Double): DoubleArray {
 private fun Map<*, *>.number(key: String, fallback: Double = 0.0): Double =
     (this[key] as? Number)?.toDouble()?.takeIf { it.isFinite() } ?: fallback
 
-private fun Map<*, *>.keyRows(fields: Array<String>, defaults: DoubleArray): List<DoubleArray> =
-    (this["keys"] as? List<*>).orEmpty()
+private fun Map<*, *>.keyRows(
+    fields: Array<String>,
+    defaults: DoubleArray,
+    name: String = "keys",
+): List<DoubleArray> =
+    (this[name] as? List<*>).orEmpty()
         .mapNotNull { raw ->
             val key = raw as? Map<*, *> ?: return@mapNotNull null
             DoubleArray(fields.size) { key.number(fields[it], defaults[it]) }
@@ -729,7 +738,8 @@ private class PlanClip(
 
 /**
  * A layer above the main track; [keys] rows are `[t, x, y, w, h, rotation, opacity]` with the
- * rect's top-left corner, clockwise degrees and t local to [start].
+ * rect's top-left corner, clockwise degrees and t local to [start]. [edge] rows are `[t, x]`: only
+ * canvas pixels left of x show the layer; empty shows all of it.
  */
 private class PlanLayer(
     val kind: String,
@@ -741,6 +751,7 @@ private class PlanLayer(
     val sourceDuration: Double,
     val speed: Double,
     val keys: List<DoubleArray>,
+    val edge: List<DoubleArray>,
     val filters: PlanFilters,
     val table: ColorTable?,
 ) {
@@ -753,6 +764,8 @@ private class PlanLayer(
         start < other.start + other.duration && other.start < start + duration
 
     fun keyAt(timeUs: Long): DoubleArray = evaluateKeys(keys, (timeUs - startUs) / 1e6)
+
+    fun edgeAt(timeUs: Long): Double = evaluateKeys(edge, (timeUs - startUs) / 1e6)[1]
 
     companion object {
         /** Null for a layer with nothing to draw. */
@@ -785,6 +798,7 @@ private class PlanLayer(
                 sourceDuration = map.number("sourceDuration", duration * speed),
                 speed = speed,
                 keys = keys,
+                edge = map.keyRows(arrayOf("t", "x"), doubleArrayOf(0.0, 0.0), "edge"),
                 filters = PlanFilters.parse(map["filters"]),
                 table = ColorTable.parse(map),
             )
@@ -981,12 +995,56 @@ private class LayerOverlay(
 ) : BitmapOverlay() {
     private var bitmap: Bitmap? = null
 
+    /** The part of [bitmap] left of the layer's edge, redrawn when the edge moves. */
+    private var cut: Bitmap? = null
+    private var cutEdge = Double.NaN
+
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
         if (presentationTimeUs < layer.startUs || presentationTimeUs >= layer.endUs) {
-            if (presentationTimeUs >= layer.endUs) bitmap = null
+            if (presentationTimeUs >= layer.endUs) {
+                bitmap = null
+                cut = null
+                cutEdge = Double.NaN
+            }
             return TRANSPARENT_PIXEL
         }
-        bitmap?.let { return it }
+        val whole = bitmap ?: load(presentationTimeUs)
+        return if (layer.edge.isEmpty()) whole else cutOff(whole, presentationTimeUs)
+    }
+
+    /**
+     * [whole] with everything right of the edge cleared. The original of a comparison is an opaque
+     * photo, for which straight and premultiplied alpha are the same, so it can be drawn as is.
+     */
+    private fun cutOff(whole: Bitmap, presentationTimeUs: Long): Bitmap {
+        val edge = layer.edgeAt(presentationTimeUs)
+        cut?.let { if (edge == cutEdge) return it }
+        val target = cut ?: Bitmap.createBitmap(whole.width, whole.height, Bitmap.Config.ARGB_8888)
+        val key = layer.keyAt(presentationTimeUs)
+        val canvas = Canvas(target)
+        canvas.drawColor(0, PorterDuff.Mode.CLEAR)
+        whole.isPremultiplied = true
+        canvas.drawBitmap(whole, 0f, 0f, null)
+        // Canvas pixels to bitmap pixels: undo the placement of the rect.
+        canvas.concat(
+            Matrix().apply {
+                setTranslate(-(key[1] + key[3] / 2).toFloat(), -(key[2] + key[4] / 2).toFloat())
+                postRotate(-key[5].toFloat())
+                postScale(
+                    (whole.width / max(1.0, key[3])).toFloat(),
+                    (whole.height / max(1.0, key[4])).toFloat(),
+                )
+                postTranslate(whole.width / 2f, whole.height / 2f)
+            },
+        )
+        val far = 4f * max(canvasWidth, canvasHeight)
+        canvas.drawRect(edge.toFloat(), -far, edge.toFloat() + far, far, CLEAR_PAINT)
+        cut = target
+        cutEdge = edge
+        return target
+    }
+
+    private fun load(presentationTimeUs: Long): Bitmap {
         val loaded = try {
             loadLayerBitmap(layer)
         } catch (error: Exception) {
@@ -1012,6 +1070,11 @@ private class LayerOverlay(
 
     companion object {
         private val TRANSPARENT_PIXEL: Bitmap by lazy { Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888) }
+
+        private val CLEAR_PAINT = Paint().apply {
+            isAntiAlias = false
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+        }
     }
 }
 
@@ -1254,6 +1317,27 @@ private class OpaqueEffect : GlEffect {
         FrameShaderProgram(OPAQUE_SHADER, useHdr) { _, _ -> }
 }
 
+/**
+ * Makes the texture of a video layer transparent right of the layer's edge. A texture point lies at
+ * canvas x `cx + (u - 0.5) · w · cos + (v - 0.5) · h · sin` with v up and the clockwise rotation.
+ */
+@OptIn(UnstableApi::class)
+private class EdgeEffect(private val layer: PlanLayer) : GlEffect {
+    override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram =
+        FrameShaderProgram(EDGE_SHADER, useHdr) { program, presentationTimeUs ->
+            val key = layer.keyAt(presentationTimeUs)
+            val angle = Math.toRadians(key[5])
+            program.setFloatsUniform(
+                "uAxis",
+                floatArrayOf((key[3] * cos(angle)).toFloat(), (key[4] * sin(angle)).toFloat()),
+            )
+            program.setFloatUniform(
+                "uEdge",
+                (layer.edgeAt(presentationTimeUs) - key[1] - key[3] / 2).toFloat(),
+            )
+        }
+}
+
 /** A full-frame program; the effect's uniforms are set per frame by [setUniforms]. */
 @OptIn(UnstableApi::class)
 private class FrameShaderProgram(
@@ -1469,6 +1553,24 @@ private val GRAIN_SHADER = """
       float noise = hash(vec3(p, uSeed)) + hash(vec3(p, uSeed + 101.0))
           + hash(vec3(p, uSeed + 211.0)) - 1.5;
       gl_FragColor = vec4(clamp(color.rgb + 2.0 * uAmount * noise * color.a, 0.0, 1.0), color.a);
+    }
+""".trimIndent()
+
+private val EDGE_SHADER = """
+    #version 100
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    uniform sampler2D uTexSampler;
+    uniform vec2 uAxis;
+    uniform float uEdge;
+    varying vec2 vTexCoord;
+    void main() {
+      vec4 color = texture2D(uTexSampler, vTexCoord);
+      float x = dot(vTexCoord - 0.5, uAxis);
+      gl_FragColor = vec4(color.rgb, x < uEdge ? color.a : 0.0);
     }
 """.trimIndent()
 

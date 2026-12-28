@@ -694,7 +694,13 @@ private final class LayerFrameSource {
         image = source.transformed(by: stretch.concatenating(placement))
       }
     }
-    image = image.cropped(to: canvas)
+    var visible = canvas
+    if let edge = evaluateKeys(spec.edge, at: time) {
+      // Only canvas pixels left of the moving edge show the layer.
+      visible.size.width = min(canvas.width, CGFloat(edge.x))
+      guard visible.width >= 0.5 else { return nil }
+    }
+    image = image.cropped(to: visible)
     image = TimelineFilterOps.grain(image, amount: spec.filters.grain, frameIndex: frameIndex, salt: salt)
     return TimelineFilterOps.opacity(image, opacity)
   }
@@ -1168,6 +1174,7 @@ private struct TimelineLayerSpec {
     speed = timelinePositive(values["speed"], fallback: 1)
     sourceDuration = max(0, timelineDouble(values["sourceDuration"], fallback: duration * speed))
     keys = timelineKeys(values["keys"]) { TimelineLayerKey($0) }
+    edge = timelineKeys(values["edge"]) { TimelineEdgeKey($0) }
     maxWidth = keys.map(\.w).max() ?? 0
     maxHeight = keys.map(\.h).max() ?? 0
     grade = values["grade"] as? [String: Any]
@@ -1190,6 +1197,8 @@ private struct TimelineLayerSpec {
   let speed: Double
   /// Sorted; at least one in a valid plan.
   let keys: [TimelineLayerKey]
+  /// Canvas x beyond which the layer is cut off; empty shows all of it.
+  let edge: [TimelineEdgeKey]
   /// The largest rect the layer is drawn at, in output pixels.
   let maxWidth: Double
   let maxHeight: Double
@@ -1372,6 +1381,28 @@ private struct TimelineLayerKey: TimelineKeyframe {
       rotation: lerp(a.rotation, b.rotation),
       opacity: lerp(a.opacity, b.opacity)
     )
+  }
+}
+
+/// The right edge of a before/after comparison (`EdgeKey`).
+private struct TimelineEdgeKey: TimelineKeyframe {
+  init(t: Double, x: Double) {
+    self.t = t
+    self.x = x
+  }
+
+  init(_ values: [String: Any]) {
+    self.init(
+      t: timelineDouble(values["t"], fallback: 0),
+      x: timelineDouble(values["x"], fallback: 0)
+    )
+  }
+
+  let t: Double
+  let x: Double
+
+  static func mix(_ a: Self, _ b: Self, _ fraction: Double) -> Self {
+    Self(t: a.t + (b.t - a.t) * fraction, x: a.x + (b.x - a.x) * fraction)
   }
 }
 

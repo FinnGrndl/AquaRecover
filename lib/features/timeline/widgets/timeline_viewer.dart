@@ -138,6 +138,8 @@ class _TimelineViewerState extends State<TimelineViewer> {
     }
     for (final layer in _frame.layers.reversed) {
       if (layer.layer.kind != PlanLayerKind.video) continue;
+      // The original of a comparison plays from its clip's player.
+      if (layer.layer.ownerClipId != null) continue;
       if (layer.layer.source case FileSource(:final path)) {
         requests.add(
           VideoRequest(
