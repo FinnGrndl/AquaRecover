@@ -133,6 +133,30 @@ Swipe left on a movie in the list to delete it.
 movie and keeps the grade and look each item already has. Projects save
 automatically, support undo and redo, and reference media in place.
 
+Movies made from a logged dive show depth and water temperature at the bottom
+left while each clip plays. The **Depth** tool hides them.
+
+## Keep a dive log
+
+The book button on the start screen opens the **Dive logbook**:
+
+- **Import** dives from UDDF, Garmin FIT, and Subsurface files, or a ZIP with
+  several of them, or enter them by hand. Importing the same dives again adds
+  nothing twice.
+- **Each dive** holds its profile, temperature, site, buddy, tank, gas, air
+  consumption, visibility, weight, rating, sightings, and notes.
+- **Photos and videos** taken during a dive are found by their capture time and
+  shown with their depth. One tap restores them in the editor or turns them
+  into a movie.
+- **Statistics** count dives, time, records, sites, and sightings, and search
+  finds dives by site, buddy, notes, or animal.
+- **Share dive** makes an image with a photo, the key figures, and the profile.
+  It leaves out the position, the buddy, and the notes.
+- **Sync** keeps several devices in step through one file in a cloud storage
+  you already use, such as iCloud Drive or Google Drive. AquaRecover has no
+  account and no server. Backups and exports to UDDF, GPX, and GeoJSON are
+  saved where you choose.
+
 ## What happens to a pixel
 
 The default processor is deterministic and inspectable. It does not use a
@@ -344,8 +368,10 @@ Claude Code.
 The repository contains no login, advertising framework, telemetry client,
 upload endpoint, or cloud backend. Selected media is decoded and rendered on
 the device. The dive logbook map loads tiles from OpenStreetMap, which sees the
-device's IP address and the map area being viewed. If an item exists only in iCloud, the operating system may download
-it before providing AquaRecover with a local file.
+device's IP address and the map area being viewed. Logbook sync is optional and
+only reads and writes a file you chose; your storage service transfers it. If an
+item exists only in iCloud, the operating system may download it before
+providing AquaRecover with a local file.
 
 Exports remove metadata by default. Turning off Strip metadata keeps the
 capture date, camera and location in exported photos; saving to Photos always
