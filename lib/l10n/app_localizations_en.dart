@@ -845,6 +845,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get queueCancelled => 'Queue cancelled.';
 
   @override
+  String get exportCancelled => 'Export cancelled.';
+
+  @override
   String batchFinished(int count) {
     return 'Batch export finished: $count exported and removed';
   }

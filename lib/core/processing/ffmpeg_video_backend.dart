@@ -18,6 +18,31 @@ class FfmpegVideoBackend {
 
   final String ffmpeg;
 
+  /// Decodes ffmpeg's log. File names and tags in it can carry any bytes, so
+  /// a strict decoder would fail a good export over a comment field.
+  static const logCodec = Utf8Codec(allowMalformed: true);
+
+  /// H.264 in 4:2:0 needs even sides; an odd one loses its last pixel row.
+  static const evenSizeFilter = 'crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0';
+
+  /// Ends the filter graph after the colour table: without an explicit matrix ffmpeg converts RGB with BT.601, which players
+  /// then read as BT.709 and show shifted colours.
+  static const outputFilter =
+      '$evenSizeFilter,'
+      'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p';
+
+  /// Tags the file with the matrix [outputFilter] used.
+  static const outputColorArguments = [
+    '-colorspace',
+    'bt709',
+    '-color_primaries',
+    'bt709',
+    '-color_trc',
+    'bt709',
+    '-color_range',
+    'tv',
+  ];
+
   static String? _cachedPath;
   static bool _searched = false;
 
@@ -76,8 +101,8 @@ class FfmpegVideoBackend {
     final result = await Process.run(
       ffmpeg,
       ['-hide_banner', '-nostdin', '-i', inputPath],
-      stdoutEncoding: utf8,
-      stderrEncoding: utf8,
+      stdoutEncoding: logCodec,
+      stderrEncoding: logCodec,
     );
     final banner = result.stderr as String;
     return (
@@ -189,15 +214,14 @@ class FfmpegVideoBackend {
     if (exportOptions.keepAudio) ...['-map', '0:a?'],
     if (exportOptions.stripMetadata) ...['-map_metadata', '-1'],
     '-vf',
-    'lut3d=file=restore.cube:interp=tetrahedral',
+    'lut3d=file=restore.cube:interp=tetrahedral,$outputFilter',
     '-c:v',
     'libx264',
     '-preset',
     'medium',
     '-crf',
     '18',
-    '-pix_fmt',
-    'yuv420p',
+    ...outputColorArguments,
     if (exportOptions.keepAudio) ...['-c:a', 'aac', '-b:a', '192k'] else '-an',
     ...trim.toFfmpegOutputArgs(),
     '-movflags',
@@ -228,7 +252,7 @@ class FfmpegVideoBackend {
       );
       onStarted(process);
       final stdout = process.stdout.drain<void>();
-      final stderr = process.stderr.transform(utf8.decoder).join();
+      final stderr = process.stderr.transform(logCodec.decoder).join();
       final exitCode = await process.exitCode;
       await stdout;
       if (exitCode != 0) {

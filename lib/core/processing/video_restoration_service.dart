@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -80,6 +80,10 @@ class VideoRestorationService {
   static bool get canCancelRunningJobsOnCurrentPlatform =>
       currentBackend != VideoBackend.none;
 
+  /// What this service can do here; tests override these.
+  bool get isAvailable => isBackendAvailableOnCurrentPlatform;
+  bool get canCancel => canCancelRunningJobsOnCurrentPlatform;
+
   static String get backendUnavailableReason {
     if (!isBackendSupportedOnCurrentPlatform) return unavailableMessage;
     if (Platform.isIOS) return iosMissingBackendMessage;
@@ -149,6 +153,7 @@ class VideoRestorationService {
     await File(outputPath).parent.create(recursive: true);
     final filters = settings
         .ffmpegFilters(extraFilters: LutService.videoFiltersFor(lutProfile))
+        .followedBy(const [FfmpegVideoBackend.evenSizeFilter])
         .join(',');
     final args = <String>['-hide_banner', '-nostdin', '-y'];
     args.addAll(rawDescriptor.toFfmpegInputArgs());
@@ -171,22 +176,26 @@ class VideoRestorationService {
     args.addAll(trim.toFfmpegOutputArgs());
     args.addAll(['-movflags', '+faststart', outputPath]);
 
-    final process = await Process.start(ffmpeg, args);
-    _runningProcesses.add(process);
-    try {
-      final stdout = process.stdout.transform(utf8.decoder).join();
-      final stderr = process.stderr.transform(utf8.decoder).join();
-      final exitCode = await process.exitCode;
-      final log = '${await stdout} ${await stderr}'.trim();
-      if (exitCode != 0) {
-        throw StateError(
-          'Video restoration failed with FFmpeg exit $exitCode. ${FfmpegVideoBackend.redactLog(log, inputPath, outputPath)}',
-        );
+    return _writeOutput(outputPath, (checkNotCancelled) async {
+      final process = await Process.start(ffmpeg, args);
+      _runningProcesses.add(process);
+      try {
+        const decoder = FfmpegVideoBackend.logCodec;
+        final stdout = process.stdout.transform(decoder.decoder).join();
+        final stderr = process.stderr.transform(decoder.decoder).join();
+        final exitCode = await process.exitCode;
+        final log = '${await stdout} ${await stderr}'.trim();
+        checkNotCancelled();
+        if (exitCode != 0) {
+          throw StateError(
+            'Video restoration failed with FFmpeg exit $exitCode. ${FfmpegVideoBackend.redactLog(log, inputPath, outputPath)}',
+          );
+        }
+      } finally {
+        _runningProcesses.remove(process);
       }
-    } finally {
-      _runningProcesses.remove(process);
-    }
-    return outputPath;
+      return outputPath;
+    });
   }
 
   Future<String> _restoreVideoNatively(
@@ -209,21 +218,25 @@ class VideoRestorationService {
     );
     await File(outputPath).parent.create(recursive: true);
     try {
-      final exported = await _nativeChannel.invokeMethod<String>(
-        'restoreVideo',
-        nativeArguments(
-          inputPath: inputPath,
-          outputPath: outputPath,
-          settings: settings,
-          trim: trim,
-          exportOptions: exportOptions,
-          lutProfile: lutProfile,
-        ),
-      );
-      if (exported == null || exported.isEmpty) {
-        throw StateError('Native video export did not return an output path.');
-      }
-      return exported;
+      return await _writeOutput(outputPath, (_) async {
+        final exported = await _nativeChannel.invokeMethod<String>(
+          'restoreVideo',
+          nativeArguments(
+            inputPath: inputPath,
+            outputPath: outputPath,
+            settings: settings,
+            trim: trim,
+            exportOptions: exportOptions,
+            lutProfile: lutProfile,
+          ),
+        );
+        if (exported == null || exported.isEmpty) {
+          throw StateError(
+            'Native video export did not return an output path.',
+          );
+        }
+        return exported;
+      });
     } on MissingPluginException {
       throw StateError(backendUnavailableReason);
     } on PlatformException catch (error) {
@@ -278,40 +291,99 @@ class VideoRestorationService {
     );
     await File(outputPath).parent.create(recursive: true);
 
+    return _writeOutput(
+      outputPath,
+      (checkNotCancelled) => backend == VideoBackend.ffmpegLut
+          ? _exportWithFfmpeg(
+              inputPath,
+              outputPath,
+              settings,
+              trim: trim,
+              exportOptions: exportOptions,
+              lutProfile: lutProfile,
+              checkNotCancelled: checkNotCancelled,
+            )
+          : _exportWithMedia3(
+              inputPath,
+              outputPath,
+              settings,
+              trim: trim,
+              exportOptions: exportOptions,
+              lutProfile: lutProfile,
+              checkNotCancelled: checkNotCancelled,
+            ),
+    );
+  }
+
+  /// Runs [write], which creates the file at [outputPath], and removes what
+  /// a failed or cancelled run left behind, so half a video never shows up
+  /// among the exports. [write] gets a check that throws once [cancelAll] ran.
+  Future<String> _writeOutput(
+    String outputPath,
+    Future<String> Function(void Function() checkNotCancelled) write,
+  ) async {
     final generation = _cancelGeneration;
-    void checkNotCancelled() {
-      if (generation != _cancelGeneration) throw const VideoExportCancelled();
-    }
-
-    if (backend == VideoBackend.ffmpegLut) {
-      final ffmpeg = FfmpegVideoBackend(FfmpegVideoBackend.locate()!);
-      final frames = await ffmpeg.sampleFrames(inputPath, trim: trim);
-      checkNotCancelled();
-      final cube = await VideoLutBaker.bakeFromEncodedFrames(
-        frames,
-        settings,
-        lutProfile: lutProfile,
-      );
-      checkNotCancelled();
-      Process? running;
+    try {
+      return await write(() {
+        if (generation != _cancelGeneration) throw const VideoExportCancelled();
+      });
+    } on Object {
       try {
-        await ffmpeg.export(
-          inputPath: inputPath,
-          outputPath: outputPath,
-          cube: cube,
-          trim: trim,
-          exportOptions: exportOptions,
-          onStarted: (process) => _runningProcesses.add(running = process),
-        );
-      } on StateError {
-        checkNotCancelled();
-        rethrow;
-      } finally {
-        _runningProcesses.remove(running);
+        final partial = File(outputPath);
+        if (await partial.exists()) await partial.delete();
+      } on FileSystemException {
+        // The export error matters more than a leftover file.
       }
-      return outputPath;
+      rethrow;
     }
+  }
 
+  Future<String> _exportWithFfmpeg(
+    String inputPath,
+    String outputPath,
+    RestorationSettings settings, {
+    required VideoEditSettings trim,
+    required ExportOptions exportOptions,
+    required LutProfile lutProfile,
+    required void Function() checkNotCancelled,
+  }) async {
+    final ffmpeg = FfmpegVideoBackend(FfmpegVideoBackend.locate()!);
+    final frames = await ffmpeg.sampleFrames(inputPath, trim: trim);
+    checkNotCancelled();
+    final cube = await VideoLutBaker.bakeFromEncodedFrames(
+      frames,
+      settings,
+      lutProfile: lutProfile,
+    );
+    checkNotCancelled();
+    Process? running;
+    try {
+      await ffmpeg.export(
+        inputPath: inputPath,
+        outputPath: outputPath,
+        cube: cube,
+        trim: trim,
+        exportOptions: exportOptions,
+        onStarted: (process) => _runningProcesses.add(running = process),
+      );
+    } on StateError {
+      checkNotCancelled();
+      rethrow;
+    } finally {
+      _runningProcesses.remove(running);
+    }
+    return outputPath;
+  }
+
+  Future<String> _exportWithMedia3(
+    String inputPath,
+    String outputPath,
+    RestorationSettings settings, {
+    required VideoEditSettings trim,
+    required ExportOptions exportOptions,
+    required LutProfile lutProfile,
+    required void Function() checkNotCancelled,
+  }) async {
     try {
       final frames = await _nativeChannel
           .invokeListMethod<Uint8List>('sampleFrames', {
@@ -321,11 +393,13 @@ class VideoRestorationService {
             if (trim.hasTrim) 'startSeconds': trim.startSeconds,
             if (trim.hasTrim) 'endSeconds': trim.endSeconds,
           });
+      checkNotCancelled();
       final cube = await VideoLutBaker.bakeFromEncodedFrames(
         frames ?? const [],
         settings,
         lutProfile: lutProfile,
       );
+      checkNotCancelled();
       final exported = await _nativeChannel
           .invokeMethod<String>('exportWithLut', {
             'inputPath': inputPath,

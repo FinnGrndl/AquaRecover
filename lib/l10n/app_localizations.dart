@@ -1532,6 +1532,12 @@ abstract class AppLocalizations {
   /// **'Queue cancelled.'**
   String get queueCancelled;
 
+  /// No description provided for @exportCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Export cancelled.'**
+  String get exportCancelled;
+
   /// No description provided for @batchFinished.
   ///
   /// In en, this message translates to:

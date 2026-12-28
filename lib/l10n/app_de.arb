@@ -239,6 +239,7 @@
   "exportCompleteRemaining": "{count, plural, =1{Export abgeschlossen. 1 Objekt verbleibt.} other{Export abgeschlossen. {count} Objekte verbleiben.}}",
   "exportingAllMedia": "Alle ausgewählten Medien werden exportiert …",
   "queueCancelled": "Warteschlange abgebrochen.",
+  "exportCancelled": "Export abgebrochen.",
   "batchFinished": "Stapelexport beendet: {count} exportiert und entfernt",
   "batchFinishedFailed": ", {count} fehlgeschlagen",
   "exportingItem": "{name} wird auf diesem Gerät exportiert …",
