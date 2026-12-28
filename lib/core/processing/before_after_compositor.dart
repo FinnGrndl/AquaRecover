@@ -29,9 +29,6 @@ class BeforeAfterCompositor {
   /// it bounds memory for two full-resolution panes.
   static const defaultMaxDimension = 4096;
 
-  static const beforeLabel = 'Before';
-  static const afterLabel = 'After';
-
   final int maxDimension;
 
   /// The arrangement [layout] resolves to for a [width]×[height] photo.
@@ -57,6 +54,8 @@ class BeforeAfterCompositor {
     required img.Image after,
     BeforeAfterLayout layout = BeforeAfterLayout.sideBySide,
     bool labels = true,
+    String beforeLabel = 'Before',
+    String afterLabel = 'After',
   }) {
     final arrangement = arrangementFor(
       layout,

@@ -284,6 +284,16 @@ class _EditorPageState extends State<EditorPage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final l10n = context.l10n;
+    _exportOptions = _exportOptions.copyWith(
+      beforeCaption: l10n.beforeLabel,
+      afterCaption: l10n.afterLabel,
+    );
+  }
+
+  @override
   void initState() {
     super.initState();
     _selectedToolGroup = widget.initialToolGroup ?? EditorToolGroup.presets;
@@ -3702,6 +3712,8 @@ class _EditorPageState extends State<EditorPage> {
         beforeAfter: _exportOptions.beforeAfter,
         beforeAfterLayout: _exportOptions.beforeAfterLayout,
         beforeAfterLabels: _exportOptions.beforeAfterLabels,
+        beforeCaption: _exportOptions.beforeCaption,
+        afterCaption: _exportOptions.afterCaption,
       );
       _applyJpegQuality(preset.jpegQuality);
     });
