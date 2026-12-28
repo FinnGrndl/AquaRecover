@@ -3440,6 +3440,36 @@ abstract class AppLocalizations {
   /// **'Render cancelled.'**
   String get renderCancelled;
 
+  /// No description provided for @mediaMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Media not found'**
+  String get mediaMissing;
+
+  /// No description provided for @copyingMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Copying media into the movie…'**
+  String get copyingMedia;
+
+  /// No description provided for @mediaNotKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Media could not be copied'**
+  String get mediaNotKept;
+
+  /// No description provided for @changesNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes could not be saved.'**
+  String get changesNotSaved;
+
+  /// No description provided for @mediaMissingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{One photo, video or sound of this movie no longer exists.} other{{count} photos, videos or sounds of this movie no longer exist.}} Select the clip, then use More and Replace to choose a new file.'**
+  String mediaMissingBody(int count);
+
   /// No description provided for @savedToPhotos.
   ///
   /// In en, this message translates to:

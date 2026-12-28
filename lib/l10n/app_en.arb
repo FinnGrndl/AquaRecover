@@ -1239,6 +1239,18 @@
   "nothingToExportBody": "Add at least one photo or clip first.",
   "movieSaved": "Movie saved to your AquaRecover exports.",
   "renderCancelled": "Render cancelled.",
+  "mediaMissing": "Media not found",
+  "copyingMedia": "Copying media into the movie…",
+  "mediaNotKept": "Media could not be copied",
+  "changesNotSaved": "Changes could not be saved.",
+  "mediaMissingBody": "{count, plural, =1{One photo, video or sound of this movie no longer exists.} other{{count} photos, videos or sounds of this movie no longer exist.}} Select the clip, then use More and Replace to choose a new file.",
+  "@mediaMissingBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "savedToPhotos": "Saved to Photos.",
   "notSavedToPhotos": "Not saved to Photos",
   "backendNoteAndroid": "fades render as dips to black",
