@@ -387,7 +387,7 @@ final class AquaMediaPipeline {
     let settings = VideoSettings(args["settings"] as? [String: Any] ?? [:])
     let exportOptions = ExportSettings(args["exportOptions"] as? [String: Any] ?? [:])
     let lut = try LutSettings(args["lutProfile"] as? [String: Any] ?? [:])
-    let sceneStats = estimateSceneStats(asset: asset, timeRange: timeRange)
+    let sceneTrack = estimateSceneTrack(asset: asset, timeRange: timeRange)
 
     let composition = AVMutableComposition()
     guard let videoTrack = composition.addMutableTrack(
@@ -422,7 +422,7 @@ final class AquaMediaPipeline {
         extent: extent,
         settings: settings,
         lut: lut,
-        sceneStats: sceneStats
+        sceneStats: sceneTrack.stats(at: request.compositionTime.seconds)
       )
       request.finish(with: filtered.cropped(to: extent), context: self.context)
     }
@@ -755,6 +755,47 @@ final class AquaMediaPipeline {
     return samples.stats ?? .fallback
   }
 
+  /// The light along a clip, so a long one follows a descent. Sampling and
+  /// averaging match `VideoSceneSampling` in `video_cube_track.dart`.
+  func estimateSceneTrack(asset: AVAsset, timeRange: CMTimeRange) -> SceneStatsTrack {
+    let duration = timeRange.duration.seconds
+    guard duration.isFinite, duration >= 40.0 else {
+      return SceneStatsTrack(steady: estimateSceneStats(asset: asset, timeRange: timeRange))
+    }
+    let count = min(40, max(5, Int((duration / 4.0).rounded(.up))))
+    let halfWindow = max(12.0, duration / Double(count) * 1.5)
+    let times = (0..<count).map { duration * Double(2 * $0 + 1) / Double(2 * count) }
+
+    let generator = AVAssetImageGenerator(asset: asset)
+    generator.appliesPreferredTrackTransform = false
+    generator.maximumSize = CGSize(width: 192, height: 192)
+    let frames = times.map { seconds -> SceneSamples in
+      var samples = SceneSamples()
+      let time = CMTimeAdd(
+        timeRange.start,
+        CMTime(seconds: seconds, preferredTimescale: 600)
+      )
+      autoreleasepool {
+        if let cgImage = try? generator.copyCGImage(at: time, actualTime: nil) {
+          addSamples(from: cgImage, to: &samples)
+        }
+      }
+      return samples
+    }
+
+    var keys: [(time: Double, stats: VideoSceneStats)] = []
+    for time in times {
+      var around = SceneSamples()
+      for (index, frame) in frames.enumerated() where abs(times[index] - time) <= halfWindow {
+        around.add(frame)
+      }
+      if let stats = around.stats {
+        keys.append((time, stats))
+      }
+    }
+    return SceneStatsTrack(keys: keys)
+  }
+
   func estimateSceneStats(image: CIImage, extent: CGRect) -> VideoSceneStats {
     let maxSide = max(extent.width, extent.height)
     guard maxSide.isFinite, maxSide > 0 else { return .fallback }
@@ -988,6 +1029,16 @@ private struct SceneSamples {
     count += 1
   }
 
+  mutating func add(_ other: SceneSamples) {
+    sumR += other.sumR
+    sumG += other.sumG
+    sumB += other.sumB
+    count += other.count
+    for index in lumaHistogram.indices {
+      lumaHistogram[index] += other.lumaHistogram[index]
+    }
+  }
+
   /// Nil when no frame could be read.
   var stats: VideoSceneStats? {
     guard count > 0 else { return nil }
@@ -1009,6 +1060,29 @@ private struct SceneSamples {
       if running >= target { return Double(index) }
     }
     return Double(lumaHistogram.count - 1)
+  }
+}
+
+/// Scene statistics along a clip, in seconds from the start of the export.
+struct SceneStatsTrack {
+  init(steady: VideoSceneStats) {
+    keys = [(time: 0.0, stats: steady)]
+  }
+
+  init(keys: [(time: Double, stats: VideoSceneStats)]) {
+    self.keys = keys.isEmpty ? [(time: 0.0, stats: VideoSceneStats.fallback)] : keys
+  }
+
+  let keys: [(time: Double, stats: VideoSceneStats)]
+
+  func stats(at seconds: Double) -> VideoSceneStats {
+    guard let next = keys.firstIndex(where: { $0.time > seconds }) else {
+      return keys[keys.count - 1].stats
+    }
+    guard next > 0 else { return keys[0].stats }
+    let from = keys[next - 1]
+    let to = keys[next]
+    return from.stats.blended(with: to.stats, amount: (seconds - from.time) / (to.time - from.time))
   }
 }
 
@@ -1041,6 +1115,18 @@ struct VideoSceneStats {
   let lowMidLuma: Double
   let lowLuma: Double
   let highLuma: Double
+
+  func blended(with other: VideoSceneStats, amount: Double) -> VideoSceneStats {
+    func mix(_ from: Double, _ to: Double) -> Double { from + (to - from) * amount }
+    return VideoSceneStats(
+      meanR: mix(meanR, other.meanR),
+      meanG: mix(meanG, other.meanG),
+      meanB: mix(meanB, other.meanB),
+      lowMidLuma: mix(lowMidLuma, other.lowMidLuma),
+      lowLuma: mix(lowLuma, other.lowLuma),
+      highLuma: mix(highLuma, other.highLuma)
+    )
+  }
 
   var meanRUnit: Double { meanR / 255.0 }
   var meanGUnit: Double { meanG / 255.0 }

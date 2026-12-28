@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:aqua_recover/core/models/export_options.dart';
 import 'package:aqua_recover/core/models/video_edit_settings.dart';
 import 'package:aqua_recover/core/processing/ffmpeg_video_backend.dart';
+import 'package:aqua_recover/core/processing/video_cube_track.dart';
 import 'package:aqua_recover/core/processing/video_lut_baker.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -86,7 +87,8 @@ void main() {
       await FfmpegVideoBackend(ffmpeg!).export(
         inputPath: input,
         outputPath: output,
-        cube: cube,
+        track: ColorCubeTrack.steady(cube),
+        duration: 0.3,
         trim: const VideoEditSettings(),
         exportOptions: const ExportOptions(),
         onStarted: (_) {},
@@ -102,6 +104,76 @@ void main() {
       expect(rgb[middle], closeTo(0xC0, 4));
       expect(rgb[middle + 1], closeTo(0x40, 4));
       expect(rgb[middle + 2], closeTo(0x30, 4));
+    },
+    skip: ffmpeg == null ? 'needs ffmpeg' : false,
+  );
+
+  test('a changing correction is read as a second video', () {
+    final args = FfmpegVideoBackend.exportArguments(
+      inputPath: 'in.mp4',
+      outputPath: 'out.mp4',
+      trim: const VideoEditSettings(),
+      exportOptions: const ExportOptions(),
+      followSeconds: 60.5,
+    );
+    expect(args, isNot(contains('-vf')));
+    expect(args, containsAllInOrder(['-framerate', '121000/60500']));
+    expect(args, containsAllInOrder(['-map', '[restored]', '-map', '0:a?']));
+    expect(
+      args[args.indexOf('-filter_complex') + 1],
+      allOf(contains('haldclut'), contains(FfmpegVideoBackend.outputFilter)),
+    );
+    expect(FfmpegVideoBackend.streamLength(60.5), 121);
+    expect(FfmpegVideoBackend.streamLength(3600), 480);
+  });
+
+  test(
+    'a changing correction fades across the clip and keeps every frame',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('ffmpeg_follow');
+      addTearDown(() => dir.delete(recursive: true));
+      final input = '${dir.path}/in.mkv', output = '${dir.path}/out.mp4';
+      final made = await Process.run(ffmpeg!, [
+        '-v', 'error', '-y', '-f', 'lavfi', //
+        '-i', 'color=0x646464:s=64x48:d=4:r=10', '-c:v', 'ffv1', input,
+      ]);
+      expect(made.exitCode, 0, reason: '${made.stderr}');
+
+      // Red goes from off to unchanged, so the picture shows the time.
+      const size = FfmpegVideoBackend.streamCubeSize;
+      ColorCube cube(int red) => ColorCube(
+        size,
+        Uint8List.fromList([
+          for (var b = 0; b < size; b++)
+            for (var g = 0; g < size; g++)
+              for (var r = 0; r < size; r++) ...[
+                r * red ~/ (size - 1),
+                g * 255 ~/ (size - 1),
+                b * 255 ~/ (size - 1),
+              ],
+        ]),
+      );
+      await FfmpegVideoBackend(ffmpeg).export(
+        inputPath: input,
+        outputPath: output,
+        track: ColorCubeTrack([0, 4], [cube(0), cube(255)]),
+        duration: 4,
+        trim: const VideoEditSettings(),
+        exportOptions: const ExportOptions(),
+        onStarted: (_) {},
+      );
+      final shown = await Process.run(ffmpeg, [
+        '-v', 'error', '-i', output, //
+        '-vf', 'scale=1:1:in_color_matrix=bt709:in_range=tv,format=rgb24', //
+        '-f', 'rawvideo', '-',
+      ], stdoutEncoding: null);
+      final rgb = shown.stdout as List<int>;
+      expect(rgb, hasLength(40 * 3));
+      expect(rgb[0], lessThan(14));
+      expect(rgb[20 * 3], closeTo(50, 9));
+      expect(rgb[39 * 3], closeTo(97, 7));
+      expect(rgb[20 * 3 + 1], closeTo(100, 4));
+      expect(rgb[20 * 3 + 2], closeTo(100, 4));
     },
     skip: ffmpeg == null ? 'needs ffmpeg' : false,
   );
