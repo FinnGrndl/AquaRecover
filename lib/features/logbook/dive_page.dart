@@ -7,6 +7,7 @@ import '../../core/logbook/media_matching.dart';
 import '../timeline/timeline_media_picker.dart';
 import '../timeline/timeline_projects_page.dart';
 import '../../l10n/l10n.dart';
+import '../../l10n/model_labels.dart';
 import '../timeline/timeline_theme.dart';
 import 'dive_edit_page.dart';
 import 'logbook_controller.dart';
@@ -192,7 +193,7 @@ class _DivePageState extends State<DivePage> {
             label: l10n.addPhotosAndVideos,
             onPressed: _busy ? null : () => _addFiles(dive),
           ),
-          if (dive.duration != null)
+          if (dive.duration != null && widget.media.hasPhotoLibrary)
             LogbookActionButton(
               key: const Key('dive_find_photos'),
               icon: CupertinoIcons.photo_on_rectangle,
@@ -395,7 +396,7 @@ class _DivePageState extends State<DivePage> {
     try {
       await action();
     } on Object catch (e) {
-      await _alert(l10n.somethingWentWrong, '$e');
+      await _alert(l10n.somethingWentWrong, localizedErrorMessage(l10n, e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

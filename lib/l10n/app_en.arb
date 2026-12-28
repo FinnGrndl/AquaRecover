@@ -895,6 +895,7 @@
     }
   },
   "cannotImportFile": "Can’t import this file",
+  "notADiveLog": "The file is not a UDDF dive log.",
   "noDiveTimes": "No dive times",
   "noDiveTimesBody": "Dives need a start time and duration to match photos.",
   "photosLinked": "Photos linked",

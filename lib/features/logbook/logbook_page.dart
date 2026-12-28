@@ -8,6 +8,7 @@ import '../../core/logbook/dive_log.dart';
 import '../../core/logbook/dive_log_store.dart';
 import '../../core/logbook/uddf.dart';
 import '../../l10n/l10n.dart';
+import '../../l10n/model_labels.dart';
 import '../timeline/timeline_theme.dart';
 import 'dive_edit_page.dart';
 import 'dive_page.dart';
@@ -408,10 +409,11 @@ class _LogbookPageState extends State<LogbookPage> {
               child: Text(l10n.importUddfLog),
             ),
             if (hasDives) ...[
-              CupertinoActionSheetAction(
-                onPressed: () => run(_matchLibrary),
-                child: Text(l10n.linkPhotosByTime),
-              ),
+              if (_media.hasPhotoLibrary)
+                CupertinoActionSheetAction(
+                  onPressed: () => run(_matchLibrary),
+                  child: Text(l10n.linkPhotosByTime),
+                ),
               CupertinoActionSheetAction(
                 onPressed: () =>
                     run(() => _export('gpx', 'application/gpx+xml', writeGpx)),
@@ -448,9 +450,12 @@ class _LogbookPageState extends State<LogbookPage> {
       final added = await _controller.importLog(parseUddf(text));
       await _alert(l10n.logImported, l10n.logImportedBody(added));
     } on UddfFormatException catch (e) {
-      await _alert(l10n.cannotImportFile, e.message);
+      await _alert(
+        l10n.cannotImportFile,
+        localizedKnownMessage(l10n, e.message) ?? e.message,
+      );
     } on Object catch (e) {
-      await _alert(l10n.cannotImportFile, '$e');
+      await _alert(l10n.cannotImportFile, localizedErrorMessage(l10n, e));
     }
   }
 
@@ -469,7 +474,7 @@ class _LogbookPageState extends State<LogbookPage> {
       );
       await _alert(l10n.photosLinked, l10n.photosLinkedBody(linked));
     } on Object catch (e) {
-      await _alert(l10n.cannotReadPhotoLibrary, '$e');
+      await _alert(l10n.cannotReadPhotoLibrary, localizedErrorMessage(l10n, e));
     }
   }
 
@@ -486,7 +491,7 @@ class _LogbookPageState extends State<LogbookPage> {
         mimeType: mimeType,
       );
     } on Object catch (e) {
-      await _alert(l10n.exportFailed, '$e');
+      await _alert(l10n.exportFailed, localizedErrorMessage(l10n, e));
     }
   }
 

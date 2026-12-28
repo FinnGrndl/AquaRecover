@@ -1472,6 +1472,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get cannotImportFile => 'Datei kann nicht importiert werden';
 
   @override
+  String get notADiveLog => 'Die Datei ist kein UDDF-Tauchlogbuch.';
+
+  @override
   String get noDiveTimes => 'Keine Tauchzeiten';
 
   @override

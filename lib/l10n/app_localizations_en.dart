@@ -1454,6 +1454,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cannotImportFile => 'Can’t import this file';
 
   @override
+  String get notADiveLog => 'The file is not a UDDF dive log.';
+
+  @override
   String get noDiveTimes => 'No dive times';
 
   @override

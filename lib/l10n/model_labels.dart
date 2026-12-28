@@ -192,6 +192,7 @@ String? localizedKnownMessage(
       'deleted from Local Exports.' =>
     l10n.exportedFilesGone,
   'Add at least one photo or clip to the timeline.' => l10n.timelineEmptyError,
+  'The file is not a UDDF dive log.' => l10n.notADiveLog,
   'Trim start must be zero or greater.' => l10n.trimStartNegative,
   'Trim start must be less than 24 hours.' => l10n.trimStartTooLate,
   'Trim end must be after trim start.' => l10n.trimEndBeforeStart,

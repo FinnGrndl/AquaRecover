@@ -2432,6 +2432,12 @@ abstract class AppLocalizations {
   /// **'Can’t import this file'**
   String get cannotImportFile;
 
+  /// No description provided for @notADiveLog.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is not a UDDF dive log.'**
+  String get notADiveLog;
+
   /// No description provided for @noDiveTimes.
   ///
   /// In en, this message translates to:

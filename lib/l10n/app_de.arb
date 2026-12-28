@@ -389,6 +389,7 @@
   "logImported": "Log importiert",
   "logImportedBody": "{count, plural, =0{Alle Tauchgänge aus diesem Log sind schon in deinem Logbuch.} =1{1 neuer Tauchgang wurde hinzugefügt.} other{{count} neue Tauchgänge wurden hinzugefügt.}}",
   "cannotImportFile": "Datei kann nicht importiert werden",
+  "notADiveLog": "Die Datei ist kein UDDF-Tauchlogbuch.",
   "noDiveTimes": "Keine Tauchzeiten",
   "noDiveTimesBody": "Tauchgänge brauchen eine Startzeit und eine Dauer, um Fotos zuzuordnen.",
   "photosLinked": "Fotos verknüpft",

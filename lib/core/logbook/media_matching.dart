@@ -38,6 +38,28 @@ double? depthAt(Dive dive, DateTime at) {
   return samples.last.depth;
 }
 
+/// [dive] with the depth of its media read from its profile again, for when
+/// its start time changed. Without a depth profile nothing changes.
+Dive withMediaDepths(Dive dive) {
+  if (dive.media.isEmpty || !dive.samples.any((s) => s.depth != null)) {
+    return dive;
+  }
+  return dive.copyWith(
+    media: [
+      for (final m in dive.media)
+        m.capturedAt == null
+            ? m
+            : DiveMedia(
+                assetId: m.assetId,
+                path: m.path,
+                isVideo: m.isVideo,
+                capturedAt: m.capturedAt,
+                depth: depthAt(dive, m.capturedAt!),
+              ),
+    ],
+  );
+}
+
 /// Links each candidate to the dive it was captured during, within [margin]
 /// before descent and after surfacing. Media already on a dive is not
 /// added twice. Returns the updated dives (only those that changed) and how

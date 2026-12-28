@@ -18,6 +18,10 @@ import '../timeline/timeline_media_picker.dart';
 class LogbookMedia {
   const LogbookMedia();
 
+  /// Whether this platform has a photo library to search.
+  bool get hasPhotoLibrary =>
+      Platform.isIOS || Platform.isMacOS || Platform.isAndroid;
+
   /// Photos and videos the person picks as files, with their capture time
   /// from EXIF or the video header where the file has one, else the file's
   /// modification time.
@@ -43,13 +47,16 @@ class LogbookMedia {
   }
 
   /// Library photos and videos created between [from] and [to]. Asks for
-  /// photo-library access; returns an empty list without it.
+  /// photo-library access and throws a [PhotoLibraryPermissionException]
+  /// without it, so a refusal does not look like "nothing found".
   Future<List<MediaCandidate>> libraryCandidates(
     DateTime from,
     DateTime to,
   ) async {
     final permission = await const PhotoLibraryService().requestPermission();
-    if (!permission.hasAccess) return const [];
+    if (!permission.hasAccess) {
+      throw PhotoLibraryPermissionException(permission);
+    }
     final filter = FilterOptionGroup(
       createTimeCond: DateTimeCond(min: from, max: to),
     );
@@ -125,15 +132,30 @@ class LogbookMedia {
     if (files.isEmpty) return null;
     final path = files.first.path;
     if (path == null) return null;
-    final bytes = await File(path).readAsBytes();
-    return String.fromCharCodes(bytes).contains('�')
-        ? null
-        : _decodeUtf8(bytes);
+    return decodeLogText(await File(path).readAsBytes());
   }
 }
 
-String _decodeUtf8(Uint8List bytes) =>
-    const Utf8Codec(allowMalformed: true).decode(bytes);
+/// The text of a dive log file: UTF-8 with or without a byte order mark,
+/// UTF-16 with one, else Latin-1, which older logbook programs write.
+String decodeLogText(Uint8List bytes) {
+  if (bytes.length >= 2) {
+    final mark = bytes[0] << 8 | bytes[1];
+    if (mark == 0xfeff || mark == 0xfffe) {
+      final data = ByteData.sublistView(bytes);
+      final endian = mark == 0xfeff ? Endian.big : Endian.little;
+      return String.fromCharCodes([
+        for (var i = 2; i + 1 < bytes.length; i += 2) data.getUint16(i, endian),
+      ]);
+    }
+  }
+  try {
+    // The decoder drops a UTF-8 byte order mark itself.
+    return utf8.decode(bytes);
+  } on FormatException {
+    return latin1.decode(bytes);
+  }
+}
 
 Future<DateTime> _captureTime(String path) async =>
     await CaptureMetadata.captureDateForFile(path) ??

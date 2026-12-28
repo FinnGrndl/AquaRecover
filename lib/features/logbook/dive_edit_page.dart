@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../core/logbook/dive_log.dart';
 import '../../l10n/l10n.dart';
+import '../../l10n/model_labels.dart';
 import '../timeline/timeline_theme.dart';
 import 'logbook_controller.dart';
 import 'logbook_widgets.dart';
@@ -36,13 +37,26 @@ class _DiveEditPageState extends State<DiveEditPage> {
   late final _lat = _text(widget.site?.latitude?.toString());
   late final _lon = _text(widget.site?.longitude?.toString());
   late final _depth = _text(widget.dive.maxDepth?.toString());
-  late final _minutes = _text(widget.dive.duration?.inMinutes.toString());
+  late final _minutes = _text(_minutesOf(widget.dive.duration));
   late final _temp = _text(widget.dive.waterTemperature?.toString());
   late final _buddy = _text(widget.dive.buddy);
   late final _notes = _text(widget.dive.notes);
 
   static TextEditingController _text(String? value) =>
       TextEditingController(text: value ?? '');
+
+  /// Whole minutes, or with the seconds as a fraction when there are any.
+  static String? _minutesOf(Duration? duration) {
+    if (duration == null) return null;
+    final minutes = duration.inSeconds / 60;
+    return minutes == minutes.roundToDouble()
+        ? duration.inMinutes.toString()
+        : minutes.toStringAsFixed(2);
+  }
+
+  bool get _positionEdited =>
+      _num(_lat) != widget.site?.latitude ||
+      _num(_lon) != widget.site?.longitude;
 
   bool get _exists => widget.controller.dive(widget.dive.id) != null;
 
@@ -270,7 +284,9 @@ class _DiveEditPageState extends State<DiveEditPage> {
       number: _num(_number)?.round() ?? widget.dive.number,
       start: _start,
       maxDepth: _num(_depth),
-      duration: minutes == null
+      duration: _minutes.text == _minutesOf(widget.dive.duration)
+          ? widget.dive.duration
+          : minutes == null
           ? null
           : Duration(seconds: (minutes * 60).round()),
       waterTemperature: _num(_temp),
@@ -279,12 +295,31 @@ class _DiveEditPageState extends State<DiveEditPage> {
       samples: widget.dive.samples,
       media: widget.dive.media,
     );
-    await widget.controller.saveDive(
-      dive,
-      siteName: _site.text,
-      latitude: lat,
-      longitude: lon,
-    );
+    try {
+      await widget.controller.saveDive(
+        dive,
+        siteName: _site.text,
+        latitude: lat,
+        longitude: lon,
+        positionEdited: _positionEdited,
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      await showAppDialog<void>(
+        context: context,
+        builder: (dialog) => CupertinoAlertDialog(
+          title: Text(context.l10n.somethingWentWrong),
+          content: Text(localizedErrorMessage(context.l10n, error)),
+          actions: [
+            CupertinoDialogAction(
+              onPressed: () => Navigator.of(dialog).pop(),
+              child: Text(context.l10n.ok),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     if (mounted) Navigator.of(context).pop();
   }
 

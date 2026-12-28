@@ -12,12 +12,20 @@ class LogbookController extends ChangeNotifier {
   DiveLog _log = const DiveLog();
   bool _loading = true;
 
+  /// Why the saved log could not be read. Saving then would replace it with
+  /// an almost empty one, so changes are refused until a load succeeds.
+  Object? _loadError;
+
   DiveLog get log => _log;
   bool get loading => _loading;
 
   Future<void> load() async {
     try {
       _log = await _store.load();
+      _loadError = null;
+    } on Object catch (error) {
+      _loadError = error;
+      rethrow;
     } finally {
       _loading = false;
       notifyListeners();
@@ -25,6 +33,7 @@ class LogbookController extends ChangeNotifier {
   }
 
   Future<void> _set(DiveLog log) async {
+    if (_loadError case final error?) throw error;
     _log = log;
     notifyListeners();
     await _store.save(log);
@@ -37,46 +46,43 @@ class LogbookController extends ChangeNotifier {
     return null;
   }
 
-  /// Saves [dive] at a site called [siteName]. A site with that name is
-  /// reused and given the new position; otherwise a new one is created.
+  /// Saves [dive] at a site called [siteName], creating the site if none has
+  /// that name. An existing site only gets the given position when
+  /// [positionEdited] says the person changed it; otherwise choosing a known
+  /// site by name would move it, or erase where it is. A position without a
+  /// name makes an unnamed site, or stays with the unnamed site the dive had.
   Future<void> saveDive(
     Dive dive, {
     required String siteName,
     double? latitude,
     double? longitude,
+    bool positionEdited = true,
   }) async {
     var log = _log;
     String? siteId;
     final name = siteName.trim();
-    if (name.isNotEmpty) {
-      final existing = log.sites
-          .where((s) => s.name.trim().toLowerCase() == name.toLowerCase())
-          .firstOrNull;
+    if (name.isNotEmpty || latitude != null) {
+      final current = log.site(this.dive(dive.id)?.siteId);
+      final existing = name.isEmpty
+          ? (current?.name.trim().isEmpty ?? false ? current : null)
+          : log.sites
+                .where((s) => s.name.trim().toLowerCase() == name.toLowerCase())
+                .firstOrNull;
+      final keepPosition = existing != null && !positionEdited;
       siteId = existing?.id ?? uniqueId('s', {for (final s in log.sites) s.id});
       log = log.withSite(
         DiveSite(
           id: siteId,
           name: name,
-          latitude: latitude,
-          longitude: longitude,
+          latitude: keepPosition ? existing.latitude : latitude,
+          longitude: keepPosition ? existing.longitude : longitude,
         ),
       );
     }
     await _set(
       log.withDive(
-        Dive(
-          id: dive.id,
-          number: dive.number,
-          start: dive.start,
-          siteId: siteId,
-          maxDepth: dive.maxDepth,
-          duration: dive.duration,
-          waterTemperature: dive.waterTemperature,
-          buddy: dive.buddy,
-          notes: dive.notes,
-          samples: dive.samples,
-          media: dive.media,
-        ),
+        // The depth of a photo follows from when the dive started.
+        withMediaDepths(siteId == null ? dive : dive.copyWith(siteId: siteId)),
       ),
     );
   }
