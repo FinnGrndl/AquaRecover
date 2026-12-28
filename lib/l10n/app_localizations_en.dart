@@ -2174,6 +2174,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolMore => 'More';
 
   @override
+  String get toolCompare => 'Before/After';
+
+  @override
+  String get selectClipToCompare =>
+      'Select a photo or clip to show its original.';
+
+  @override
+  String get compareNotForRaw =>
+      'RAW photos cannot show their original in a movie. Export the photo first and add the export.';
+
+  @override
+  String get compareOff => 'Off';
+
+  @override
+  String get compareReveal => 'Reveal';
+
+  @override
+  String get compareWipe => 'Wipe';
+
+  @override
+  String get compareOffHint =>
+      'Show the unedited original in the movie to let everyone see the difference.';
+
+  @override
+  String get compareRevealHint =>
+      'Starts with the original, which then dissolves into the restored picture.';
+
+  @override
+  String get compareWipeHint =>
+      'A line moves across the picture and uncovers the restored version.';
+
+  @override
+  String get cannotCompare => 'Can\'t compare this clip';
+
+  @override
+  String get cannotCompareBody => 'Its size could not be read.';
+
+  @override
   String get toolTransition => 'Transition';
 
   @override

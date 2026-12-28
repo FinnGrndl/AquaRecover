@@ -3632,6 +3632,72 @@ abstract class AppLocalizations {
   /// **'More'**
   String get toolMore;
 
+  /// No description provided for @toolCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Before/After'**
+  String get toolCompare;
+
+  /// No description provided for @selectClipToCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a photo or clip to show its original.'**
+  String get selectClipToCompare;
+
+  /// No description provided for @compareNotForRaw.
+  ///
+  /// In en, this message translates to:
+  /// **'RAW photos cannot show their original in a movie. Export the photo first and add the export.'**
+  String get compareNotForRaw;
+
+  /// No description provided for @compareOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get compareOff;
+
+  /// No description provided for @compareReveal.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal'**
+  String get compareReveal;
+
+  /// No description provided for @compareWipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Wipe'**
+  String get compareWipe;
+
+  /// No description provided for @compareOffHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the unedited original in the movie to let everyone see the difference.'**
+  String get compareOffHint;
+
+  /// No description provided for @compareRevealHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts with the original, which then dissolves into the restored picture.'**
+  String get compareRevealHint;
+
+  /// No description provided for @compareWipeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A line moves across the picture and uncovers the restored version.'**
+  String get compareWipeHint;
+
+  /// No description provided for @cannotCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t compare this clip'**
+  String get cannotCompare;
+
+  /// No description provided for @cannotCompareBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its size could not be read.'**
+  String get cannotCompareBody;
+
   /// No description provided for @toolTransition.
   ///
   /// In en, this message translates to:

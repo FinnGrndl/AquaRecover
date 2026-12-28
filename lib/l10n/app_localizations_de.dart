@@ -2201,6 +2201,45 @@ class AppLocalizationsDe extends AppLocalizations {
   String get toolMore => 'Mehr';
 
   @override
+  String get toolCompare => 'Vorher/Nachher';
+
+  @override
+  String get selectClipToCompare =>
+      'Wähle ein Foto oder einen Clip, um das Original zu zeigen.';
+
+  @override
+  String get compareNotForRaw =>
+      'RAW-Fotos können ihr Original im Film nicht zeigen. Exportiere das Foto zuerst und füge den Export hinzu.';
+
+  @override
+  String get compareOff => 'Aus';
+
+  @override
+  String get compareReveal => 'Aufblenden';
+
+  @override
+  String get compareWipe => 'Wischen';
+
+  @override
+  String get compareOffHint =>
+      'Zeige das unbearbeitete Original im Film, damit alle den Unterschied sehen.';
+
+  @override
+  String get compareRevealHint =>
+      'Beginnt mit dem Original, das dann in das korrigierte Bild überblendet.';
+
+  @override
+  String get compareWipeHint =>
+      'Eine Linie wandert über das Bild und legt die korrigierte Version frei.';
+
+  @override
+  String get cannotCompare => 'Vergleich nicht möglich';
+
+  @override
+  String get cannotCompareBody =>
+      'Die Größe des Clips konnte nicht gelesen werden.';
+
+  @override
   String get toolTransition => 'Übergang';
 
   @override

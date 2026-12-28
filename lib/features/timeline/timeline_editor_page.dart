@@ -40,6 +40,7 @@ import 'widgets/tools/effects_panel.dart';
 import 'widgets/tools/fade_panel.dart';
 import 'widgets/tools/format_panel.dart';
 import 'widgets/tools/more_panel.dart';
+import 'widgets/tools/compare_panel.dart';
 import 'widgets/tools/motion_panel.dart';
 import 'widgets/tools/overlay_panels.dart';
 import 'widgets/tools/speed_panel.dart';
@@ -65,6 +66,7 @@ class TimelineEditorPage extends StatefulWidget {
     this.overlayPicker,
     this.audioPicker,
     this.overlayProbe,
+    this.aspectProbe,
     this.audioProbe,
     this.exportDirectory,
     this.shareService = const ShareService(),
@@ -88,6 +90,9 @@ class TimelineEditorPage extends StatefulWidget {
 
   /// Overrides how an overlay's shape and length are read.
   final Future<OverlayMediaInfo> Function(String path)? overlayProbe;
+
+  /// Reads the width / height of a clip's file, `null` when unreadable.
+  final Future<double?> Function(String path)? aspectProbe;
 
   /// Overrides how a sound's length is read.
   final Future<double?> Function(String path)? audioProbe;
@@ -379,13 +384,52 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
     if (paths.isEmpty || !mounted) return;
     final path = (await _keepMedia([paths.first], move: true)).single;
     final seconds = await probeVideoDuration(path);
+    final comparing = _controller.selectedClip?.compare.isEnabled ?? false;
+    final aspect = comparing ? await _aspectOf(path) : null;
     if (!mounted) return;
-    if (!_controller.replaceSelectedClip(path, videoDuration: seconds)) {
+    if (!_controller.replaceSelectedClip(
+      path,
+      videoDuration: seconds,
+      mediaAspect: aspect,
+    )) {
       await _showError(
         context.l10n.cannotReplaceClip,
         context.l10n.cannotReplaceClipBody,
       );
     }
+  }
+
+  Future<double?> _aspectOf(String path) =>
+      (widget.aspectProbe ?? probeMediaAspect)(path);
+
+  /// Shows the selected clip's original. Its shape is read when the
+  /// comparison is switched on, so the original lies exactly on the clip.
+  Future<void> _setCompare(ClipCompareMode mode) async {
+    final clip = _controller.selectedClip;
+    if (clip == null) return;
+    final current = clip.compare;
+    if (mode == ClipCompareMode.none) {
+      _controller.setCompare(ClipCompare.none);
+      return;
+    }
+    final l10n = context.l10n;
+    final aspect = current.isEnabled
+        ? current.mediaAspect
+        : await _aspectOf(clip.path);
+    // The selection may have moved on while the file was read.
+    if (!mounted || _controller.selectedClip?.id != clip.id) return;
+    if (aspect == null) {
+      await _showError(l10n.cannotCompare, l10n.cannotCompareBody);
+      return;
+    }
+    _controller.setCompare(
+      ClipCompare(
+        mode: mode,
+        mediaAspect: aspect,
+        beforeLabel: current.isEnabled ? current.beforeLabel : l10n.beforeLabel,
+        afterLabel: current.isEnabled ? current.afterLabel : l10n.afterLabel,
+      ),
+    );
   }
 
   void _addTitle() {
@@ -693,6 +737,7 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
           ],
           effects,
           color,
+          _item('compare', CupertinoIcons.square_split_2x1, l10n.toolCompare),
           fade,
           duplicate,
           delete,
@@ -764,6 +809,7 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
       'speed' => SpeedPanel(controller: c),
       'duration' => DurationPanel(controller: c),
       'motion' => MotionPanel(controller: c),
+      'compare' => ComparePanel(controller: c, onMode: _setCompare),
       'volume' => VolumePanel(controller: c),
       'fade' => FadePanel(controller: c),
       'effects' => EffectsPanel(controller: c),

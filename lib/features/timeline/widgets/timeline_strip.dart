@@ -1370,6 +1370,14 @@ class _ClipTile extends StatelessWidget {
                           color: TimelineColors.text,
                         ),
                       ],
+                      if (clip.compare.isEnabled) ...[
+                        const SizedBox(width: 3),
+                        const Icon(
+                          CupertinoIcons.square_split_2x1,
+                          size: 12,
+                          color: TimelineColors.text,
+                        ),
+                      ],
                       if (clip.effects.isNotEmpty) ...[
                         const SizedBox(width: 3),
                         const Icon(
