@@ -1588,6 +1588,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get findInPhotos => 'Find in Photos';
 
   @override
+  String get shareDive => 'Share dive';
+
+  @override
+  String get cardPhoto => 'Photo';
+
+  @override
+  String get cardNoPhoto => 'No photo';
+
+  @override
+  String cardPhotoNumber(int number, int count) {
+    return 'Photo $number of $count';
+  }
+
+  @override
+  String get saveAsFile => 'Save as file';
+
+  @override
+  String get cardPrivacyNote =>
+      'The image shows the dive site\'s name, but not its position, your buddy or your notes.';
+
+  @override
   String mediaDepthSuffix(String depth) {
     return ', $depth deep';
   }

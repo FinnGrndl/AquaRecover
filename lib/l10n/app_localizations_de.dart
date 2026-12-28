@@ -1609,6 +1609,27 @@ class AppLocalizationsDe extends AppLocalizations {
   String get findInPhotos => 'In Fotos suchen';
 
   @override
+  String get shareDive => 'Tauchgang teilen';
+
+  @override
+  String get cardPhoto => 'Foto';
+
+  @override
+  String get cardNoPhoto => 'Kein Foto';
+
+  @override
+  String cardPhotoNumber(int number, int count) {
+    return 'Foto $number von $count';
+  }
+
+  @override
+  String get saveAsFile => 'Als Datei sichern';
+
+  @override
+  String get cardPrivacyNote =>
+      'Das Bild zeigt den Namen des Tauchplatzes, aber weder Position noch Buddy noch Notizen.';
+
+  @override
   String mediaDepthSuffix(String depth) {
     return ', $depth tief';
   }

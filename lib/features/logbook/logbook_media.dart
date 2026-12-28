@@ -97,6 +97,23 @@ class LogbookMedia {
     }
   }
 
+  /// [media]'s photo, large enough to fill a shared dive card.
+  Future<Uint8List?> cardPhoto(DiveMedia media) async {
+    try {
+      if (media.assetId != null) {
+        final asset = await AssetEntity.fromId(media.assetId!);
+        return await asset?.thumbnailDataWithSize(
+          const ThumbnailSize(2160, 2160),
+          quality: 95,
+        );
+      }
+      final file = File(media.path!);
+      return await file.exists() ? await file.readAsBytes() : null;
+    } on Object {
+      return null;
+    }
+  }
+
   /// A local file for [media], downloading an iCloud original if needed.
   Future<String?> filePath(DiveMedia media) async {
     if (media.path != null) {

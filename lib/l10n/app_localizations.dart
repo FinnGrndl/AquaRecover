@@ -2654,6 +2654,42 @@ abstract class AppLocalizations {
   /// **'Find in Photos'**
   String get findInPhotos;
 
+  /// No description provided for @shareDive.
+  ///
+  /// In en, this message translates to:
+  /// **'Share dive'**
+  String get shareDive;
+
+  /// No description provided for @cardPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get cardPhoto;
+
+  /// No description provided for @cardNoPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'No photo'**
+  String get cardNoPhoto;
+
+  /// No description provided for @cardPhotoNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo {number} of {count}'**
+  String cardPhotoNumber(int number, int count);
+
+  /// No description provided for @saveAsFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as file'**
+  String get saveAsFile;
+
+  /// No description provided for @cardPrivacyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The image shows the dive site\'s name, but not its position, your buddy or your notes.'**
+  String get cardPrivacyNote;
+
   /// No description provided for @mediaDepthSuffix.
   ///
   /// In en, this message translates to:

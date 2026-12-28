@@ -10,6 +10,7 @@ import '../timeline/timeline_projects_page.dart';
 import '../../l10n/l10n.dart';
 import '../../l10n/model_labels.dart';
 import '../timeline/timeline_theme.dart';
+import 'dive_card_page.dart';
 import 'dive_edit_page.dart';
 import 'dive_profile_chart.dart';
 import 'logbook_controller.dart';
@@ -242,6 +243,22 @@ class _DivePageState extends State<DivePage> {
               label: l10n.findInPhotos,
               onPressed: _busy ? null : () => _findInLibrary(dive),
             ),
+          LogbookActionButton(
+            key: const Key('dive_share'),
+            icon: CupertinoIcons.share,
+            label: l10n.shareDive,
+            onPressed: _busy
+                ? null
+                : () => Navigator.of(context).push(
+                    CupertinoPageRoute<void>(
+                      builder: (_) => DiveCardPage(
+                        dive: dive.copyWith(media: sorted),
+                        site: site,
+                        media: widget.media,
+                      ),
+                    ),
+                  ),
+          ),
         ],
       ),
     ];

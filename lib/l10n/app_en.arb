@@ -953,6 +953,37 @@
   "makeMovieFromDive": "Make a movie from this dive",
   "addPhotosAndVideos": "Add photos and videos",
   "findInPhotos": "Find in Photos",
+  "shareDive": "Share dive",
+  "@shareDive": {
+    "placeholders": {}
+  },
+  "cardPhoto": "Photo",
+  "@cardPhoto": {
+    "placeholders": {}
+  },
+  "cardNoPhoto": "No photo",
+  "@cardNoPhoto": {
+    "placeholders": {}
+  },
+  "cardPhotoNumber": "Photo {number} of {count}",
+  "@cardPhotoNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "saveAsFile": "Save as file",
+  "@saveImage": {
+    "placeholders": {}
+  },
+  "cardPrivacyNote": "The image shows the dive site's name, but not its position, your buddy or your notes.",
+  "@cardPrivacyNote": {
+    "placeholders": {}
+  },
   "mediaDepthSuffix": ", {depth} deep",
   "@mediaDepthSuffix": {
     "placeholders": {
