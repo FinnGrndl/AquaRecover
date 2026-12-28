@@ -13,6 +13,7 @@ import '../timeline/timeline_theme.dart';
 import 'dive_edit_page.dart';
 import 'dive_page.dart';
 import 'dive_site_map.dart';
+import 'dive_statistics_page.dart';
 import 'logbook_controller.dart';
 import 'logbook_media.dart';
 import 'logbook_widgets.dart';
@@ -45,12 +46,21 @@ class _LogbookPageState extends State<LogbookPage> {
   /// The dive shown beside the list on wide screens.
   String? _selectedDiveId;
 
+  final _search = TextEditingController();
+
   /// Whether the list has a detail column beside it.
   bool _split = false;
 
   /// From this width the list shows the selected dive beside it, as in
   /// Mail and Notes on iPad and Mac.
   static const splitWidth = 900.0;
+
+  /// The number of dives from which the list can be searched.
+  static const searchFrom = 6;
+
+  List<Dive> get _dives => _controller.log.dives.length < searchFrom
+      ? _controller.log.dives
+      : _controller.log.search(_search.text);
 
   @override
   void initState() {
@@ -61,6 +71,7 @@ class _LogbookPageState extends State<LogbookPage> {
   @override
   void dispose() {
     _controller.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -77,6 +88,13 @@ class _LogbookPageState extends State<LogbookPage> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              LogbookIconButton(
+                key: const Key('logbook_statistics'),
+                icon: CupertinoIcons.chart_bar,
+                label: l10n.statistics,
+                onPressed: _showStatistics,
+              ),
+              const SizedBox(width: 8),
               LogbookIconButton(
                 key: const Key('logbook_more'),
                 icon: CupertinoIcons.ellipsis,
@@ -123,6 +141,20 @@ class _LogbookPageState extends State<LogbookPage> {
                       ),
                     ),
                   ),
+                  // A handful of dives is quicker to scan than to search.
+                  if (_view == _View.list &&
+                      _controller.log.dives.length >= searchFrom)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: CupertinoSearchTextField(
+                        key: const Key('logbook_search'),
+                        controller: _search,
+                        placeholder: l10n.searchDives,
+                        style: const TextStyle(color: TimelineColors.text),
+                        onChanged: (_) => setState(() {}),
+                        onSuffixTap: () => setState(_search.clear),
+                      ),
+                    ),
                   Expanded(
                     child: _view == _View.list
                         ? LayoutBuilder(builder: _listOrSplit)
@@ -199,8 +231,9 @@ class _LogbookPageState extends State<LogbookPage> {
 
   Widget _listOrSplit(BuildContext context, BoxConstraints constraints) {
     _split = constraints.maxWidth >= splitWidth;
+    final dives = _dives;
+    if (dives.isEmpty) return _noResults();
     if (!_split) return _list();
-    final dives = _controller.log.dives;
     final selected = dives.any((d) => d.id == _selectedDiveId)
         ? _selectedDiveId!
         : dives.first.id;
@@ -229,15 +262,29 @@ class _LogbookPageState extends State<LogbookPage> {
     );
   }
 
+  Widget _noResults() => Center(
+    child: Text(
+      context.l10n.noSearchResults,
+      style: const TextStyle(color: TimelineColors.secondaryText, fontSize: 15),
+    ),
+  );
+
+  void _showStatistics() => Navigator.of(context).push(
+    CupertinoPageRoute<void>(
+      builder: (_) => DiveStatisticsPage(log: _controller.log),
+    ),
+  );
+
   Widget _list({String? selectedId}) {
     final log = _controller.log;
+    final dives = _dives;
     return ListView.separated(
       key: const Key('logbook_list'),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      itemCount: log.dives.length,
+      itemCount: dives.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, i) {
-        final dive = log.dives[i];
+        final dive = dives[i];
         final site = log.site(dive.siteId);
         final l10n = context.l10n;
         final stats = formatDiveStats(l10n, dive);
