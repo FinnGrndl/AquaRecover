@@ -951,6 +951,14 @@
   "photosAndVideos": "Photos and videos",
   "nothingLinked": "Nothing linked yet. Linked media stays where it is; the logbook never copies it.",
   "makeMovieFromDive": "Make a movie from this dive",
+  "restoreDiveMedia": "Restore colors in the editor",
+  "@restoreDiveMedia": {
+    "placeholders": {}
+  },
+  "restoreMedia": "Restore colors",
+  "@restoreMedia": {
+    "placeholders": {}
+  },
   "addPhotosAndVideos": "Add photos and videos",
   "findInPhotos": "Find in Photos",
   "shareDive": "Share dive",

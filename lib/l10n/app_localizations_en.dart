@@ -1582,6 +1582,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get makeMovieFromDive => 'Make a movie from this dive';
 
   @override
+  String get restoreDiveMedia => 'Restore colors in the editor';
+
+  @override
+  String get restoreMedia => 'Restore colors';
+
+  @override
   String get addPhotosAndVideos => 'Add photos and videos';
 
   @override

@@ -34,6 +34,7 @@ class LogbookPage extends StatefulWidget {
     this.mapBuilder,
     this.syncAccess,
     this.syncSettings,
+    this.onEditMedia,
   });
 
   final DiveLogStore? store;
@@ -42,6 +43,10 @@ class LogbookPage extends StatefulWidget {
   /// Replace the system file dialogs and their settings in tests.
   final SyncFileAccess? syncAccess;
   final SyncSettingsStore? syncSettings;
+
+  /// Opens files in the photo editor and leaves the logbook. Without it the
+  /// dives do not offer it.
+  final ValueChanged<List<String>>? onEditMedia;
 
   /// Replaces the OpenStreetMap view, for tests without network.
   final DiveMapBuilder? mapBuilder;
@@ -276,6 +281,7 @@ class _LogbookPageState extends State<LogbookPage> {
               controller: _controller,
               diveId: selected,
               media: _media,
+              onEditMedia: widget.onEditMedia,
               embedded: true,
             ),
           ),
@@ -444,8 +450,12 @@ class _LogbookPageState extends State<LogbookPage> {
     }
     Navigator.of(context).push(
       CupertinoPageRoute<void>(
-        builder: (_) =>
-            DivePage(controller: _controller, diveId: dive.id, media: _media),
+        builder: (_) => DivePage(
+          controller: _controller,
+          diveId: dive.id,
+          media: _media,
+          onEditMedia: widget.onEditMedia,
+        ),
       ),
     );
   }

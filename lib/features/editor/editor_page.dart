@@ -3822,9 +3822,18 @@ class _EditorPageState extends State<EditorPage> {
   }
 
   void _openLogbook() {
-    Navigator.of(
-      context,
-    ).push(CupertinoPageRoute<void>(builder: (_) => const LogbookPage()));
+    final editor = ModalRoute.of(context);
+    Navigator.of(context).push(
+      CupertinoPageRoute<void>(
+        builder: (_) => LogbookPage(
+          onEditMedia: (paths) {
+            if (!mounted) return;
+            Navigator.of(context).popUntil((route) => route == editor);
+            unawaited(_addPaths(paths, MediaSource.photos));
+          },
+        ),
+      ),
+    );
   }
 
   void _openLocalExports() {

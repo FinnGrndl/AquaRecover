@@ -26,6 +26,7 @@ class DivePage extends StatefulWidget {
     required this.controller,
     required this.diveId,
     required this.media,
+    this.onEditMedia,
     this.embedded = false,
   });
 
@@ -36,6 +37,9 @@ class DivePage extends StatefulWidget {
   final LogbookController controller;
   final String diveId;
   final LogbookMedia media;
+
+  /// Opens files in the photo editor and leaves the logbook.
+  final ValueChanged<List<String>>? onEditMedia;
 
   @override
   State<DivePage> createState() => _DivePageState();
@@ -230,6 +234,13 @@ class _DivePageState extends State<DivePage> {
                 ? null
                 : () => _makeMovie(dive, site, sorted),
           ),
+          if (widget.onEditMedia != null && sorted.isNotEmpty)
+            LogbookActionButton(
+              key: const Key('dive_edit_media'),
+              icon: CupertinoIcons.wand_stars,
+              label: l10n.restoreDiveMedia,
+              onPressed: _busy ? null : () => _editMedia(sorted),
+            ),
           LogbookActionButton(
             key: const Key('dive_add_media'),
             icon: CupertinoIcons.plus_rectangle_on_rectangle,
@@ -414,6 +425,14 @@ class _DivePageState extends State<DivePage> {
       context: context,
       builder: (popup) => CupertinoActionSheet(
         actions: [
+          if (widget.onEditMedia != null)
+            CupertinoActionSheetAction(
+              onPressed: () {
+                Navigator.of(popup).pop();
+                _editMedia([media]);
+              },
+              child: Text(context.l10n.restoreMedia),
+            ),
           CupertinoActionSheetAction(
             isDestructiveAction: true,
             onPressed: () {
@@ -496,6 +515,19 @@ class _DivePageState extends State<DivePage> {
     );
     final linked = await widget.controller.linkByTime(candidates);
     await _alert(l10n.photosTitle, l10n.diveMediaLinkedBody(linked));
+  });
+
+  /// Opens [media] in the photo editor, all at once so they can be restored
+  /// and exported together.
+  Future<void> _editMedia(List<DiveMedia> media) => _busyWhile(() async {
+    final l10n = context.l10n;
+    final paths = [for (final m in media) ?await widget.media.filePath(m)];
+    if (!mounted) return;
+    if (paths.isEmpty) {
+      await _alert(l10n.mediaNotFound, l10n.mediaNotFoundBody);
+    } else {
+      widget.onEditMedia!(paths);
+    }
   });
 
   Future<void> _makeMovie(Dive dive, DiveSite? site, List<DiveMedia> media) =>

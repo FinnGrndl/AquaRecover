@@ -2642,6 +2642,18 @@ abstract class AppLocalizations {
   /// **'Make a movie from this dive'**
   String get makeMovieFromDive;
 
+  /// No description provided for @restoreDiveMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore colors in the editor'**
+  String get restoreDiveMedia;
+
+  /// No description provided for @restoreMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore colors'**
+  String get restoreMedia;
+
   /// No description provided for @addPhotosAndVideos.
   ///
   /// In en, this message translates to:

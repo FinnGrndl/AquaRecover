@@ -424,6 +424,8 @@
   "photosAndVideos": "Fotos und Videos",
   "nothingLinked": "Noch nichts verknüpft. Verknüpfte Medien bleiben, wo sie sind; das Logbuch kopiert sie nie.",
   "makeMovieFromDive": "Film aus diesem Tauchgang erstellen",
+  "restoreDiveMedia": "Farben im Editor wiederherstellen",
+  "restoreMedia": "Farben wiederherstellen",
   "addPhotosAndVideos": "Fotos und Videos hinzufügen",
   "findInPhotos": "In Fotos suchen",
   "shareDive": "Tauchgang teilen",

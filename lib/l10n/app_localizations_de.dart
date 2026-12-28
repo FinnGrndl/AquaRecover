@@ -1603,6 +1603,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get makeMovieFromDive => 'Film aus diesem Tauchgang erstellen';
 
   @override
+  String get restoreDiveMedia => 'Farben im Editor wiederherstellen';
+
+  @override
+  String get restoreMedia => 'Farben wiederherstellen';
+
+  @override
   String get addPhotosAndVideos => 'Fotos und Videos hinzufügen';
 
   @override
