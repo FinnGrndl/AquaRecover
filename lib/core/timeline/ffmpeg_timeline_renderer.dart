@@ -55,6 +55,9 @@ class FfmpegTimelineJob {
 ///
 /// Used on Windows and Linux, where no native compositor is wired up.
 class FfmpegTimelineRenderer {
+  /// File names and tags in ffmpeg's log can carry any bytes.
+  static const _logCodec = Utf8Codec(allowMalformed: true);
+
   FfmpegTimelineRenderer(this.backend, {TimelineGradeBaker? baker})
     : baker = baker ?? TimelineGradeBaker(_FfmpegSampler(backend));
 
@@ -155,7 +158,7 @@ class FfmpegTimelineRenderer {
       _running = process;
       final total = plan.duration;
       final progressDone = process.stdout
-          .transform(utf8.decoder)
+          .transform(_logCodec.decoder)
           .transform(const LineSplitter())
           .forEach((line) {
             final micros = parseProgressMicros(line);
@@ -165,7 +168,7 @@ class FfmpegTimelineRenderer {
               );
             }
           });
-      final log = process.stderr.transform(utf8.decoder).join();
+      final log = process.stderr.transform(_logCodec.decoder).join();
       final exitCode = await process.exitCode;
       await progressDone;
       _running = null;
@@ -196,7 +199,7 @@ class FfmpegTimelineRenderer {
       final result = await Process.run(backend.ffmpeg, const [
         '-hide_banner',
         '-version',
-      ], stdoutEncoding: utf8);
+      ], stdoutEncoding: _logCodec);
       banner = result.stdout as String;
     } on Object {
       // Fall back to the option every version up to 7.x understands.
