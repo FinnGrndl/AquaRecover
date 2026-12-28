@@ -1794,6 +1794,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncNow => 'Sync now';
 
   @override
+  String get syncRewrite => 'Write the file again';
+
+  @override
+  String get syncRewriteTitle => 'Replace the damaged file?';
+
+  @override
+  String get syncRewriteBody =>
+      'The file is written again from the logbook on this device. Dives that only other devices have are added the next time those devices sync.';
+
+  @override
   String get syncDisconnect => 'Stop syncing';
 
   @override

@@ -3008,6 +3008,24 @@ abstract class AppLocalizations {
   /// **'Sync now'**
   String get syncNow;
 
+  /// No description provided for @syncRewrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the file again'**
+  String get syncRewrite;
+
+  /// No description provided for @syncRewriteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the damaged file?'**
+  String get syncRewriteTitle;
+
+  /// No description provided for @syncRewriteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is written again from the logbook on this device. Dives that only other devices have are added the next time those devices sync.'**
+  String get syncRewriteBody;
+
   /// No description provided for @syncDisconnect.
   ///
   /// In en, this message translates to:
