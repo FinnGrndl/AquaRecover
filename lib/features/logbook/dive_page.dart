@@ -100,43 +100,80 @@ class _DivePageState extends State<DivePage> {
         (a, b) =>
             (a.capturedAt ?? dive.start).compareTo(b.capturedAt ?? dive.start),
       );
-    final depths = dive.samples.where((s) => s.depth != null).length;
     final l10n = context.l10n;
     return [
-      _section([
-        _field(l10n.date, formatDiveDate(l10n, dive.start)),
-        _field(l10n.site, site?.name ?? l10n.notSet),
+      LogbookSection([
+        LogbookField(l10n.date, formatDiveDate(l10n, dive.start)),
+        LogbookField(l10n.site, site?.name ?? l10n.notSet),
         if (site?.hasPosition ?? false)
-          _field(
+          LogbookField(
             l10n.position,
             l10n.coordinatePair(
               l10n.decimal(site!.latitude!, digits: 5),
               l10n.decimal(site.longitude!, digits: 5),
             ),
           ),
-        _field(
+        LogbookField(
           l10n.maxDepth,
           dive.maxDepth == null ? '–' : l10n.depthValue(dive.maxDepth!),
         ),
-        _field(
+        LogbookField(
           l10n.duration,
           dive.duration == null
               ? '–'
               : l10n.minutesValue(dive.duration!.inMinutes),
         ),
-        _field(
+        LogbookField(
           l10n.waterTemperature,
           dive.waterTemperature == null
               ? '–'
               : l10n.temperatureValue(dive.waterTemperature!, digits: 1),
         ),
-        _field(l10n.buddy, dive.buddy.isEmpty ? '–' : dive.buddy),
-        if (depths > 0) _field(l10n.profile, l10n.depthReadings(depths)),
+        LogbookField(l10n.buddy, dive.buddy.isEmpty ? '–' : dive.buddy),
+        if (dive.tankVolume != null)
+          LogbookField(
+            l10n.tank,
+            l10n.litersValue(l10n.compactDecimal(dive.tankVolume!)),
+          ),
+        if (dive.oxygenPercent != null)
+          LogbookField(l10n.gas, gasName(l10n, dive.oxygenPercent!)),
+        if (dive.startPressure != null && dive.endPressure != null)
+          LogbookField(
+            l10n.tankPressure,
+            l10n.pressureRange(
+              l10n.decimal(dive.startPressure!, digits: 0),
+              l10n.decimal(dive.endPressure!, digits: 0),
+            ),
+          ),
+        if (dive.surfaceAirConsumption case final sac?)
+          LogbookField(
+            l10n.gasConsumption,
+            l10n.litersPerMinute(l10n.decimal(sac)),
+          ),
+        if (dive.visibility != null)
+          LogbookField(
+            l10n.visibility,
+            l10n.depthValue(dive.visibility!, digits: 0),
+          ),
+        if (dive.weight != null)
+          LogbookField(
+            l10n.weight,
+            l10n.kilogramsValue(l10n.compactDecimal(dive.weight!)),
+          ),
+        if (dive.rating > 0) _rating(dive.rating),
       ]),
+      if (dive.sightings.isNotEmpty) ...[
+        LogbookHeading(l10n.sightings),
+        Wrap(
+          key: const Key('dive_sightings'),
+          spacing: 8,
+          runSpacing: 8,
+          children: [for (final name in dive.sightings) _chip(name)],
+        ),
+      ],
       if (dive.notes.isNotEmpty) ...[
-        const SizedBox(height: 16),
-        _heading(l10n.notes),
-        _section([
+        LogbookHeading(l10n.notes),
+        LogbookSection([
           Padding(
             padding: const EdgeInsets.all(14),
             child: Text(
@@ -146,8 +183,7 @@ class _DivePageState extends State<DivePage> {
           ),
         ]),
       ],
-      const SizedBox(height: 20),
-      _heading(l10n.photosAndVideos),
+      LogbookHeading(l10n.photosAndVideos),
       if (sorted.isEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -205,54 +241,52 @@ class _DivePageState extends State<DivePage> {
     ];
   }
 
-  Widget _heading(String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Semantics(
-      header: true,
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: TimelineColors.text,
-          fontSize: 17,
-          fontWeight: FontWeight.w600,
-        ),
+  Widget _rating(int rating) => Semantics(
+    label: context.l10n.ratingValue(rating),
+    excludeSemantics: true,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 12,
+        runSpacing: 6,
+        children: [
+          Text(
+            context.l10n.rating,
+            style: const TextStyle(
+              color: TimelineColors.secondaryText,
+              fontSize: 15,
+            ),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 1; i <= Dive.maxRating; i++)
+                Icon(
+                  i <= rating ? CupertinoIcons.star_fill : CupertinoIcons.star,
+                  color: i <= rating
+                      ? TimelineColors.text
+                      : TimelineColors.secondaryText,
+                  size: 17,
+                ),
+            ],
+          ),
+        ],
       ),
     ),
   );
 
-  Widget _section(List<Widget> children) => DecoratedBox(
+  Widget _chip(String text) => DecoratedBox(
     decoration: BoxDecoration(
       color: TimelineColors.fill,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(99),
       border: Border.all(color: TimelineColors.stroke),
     ),
-    child: Column(children: children),
-  );
-
-  Widget _field(String label, String value) => MergeSemantics(
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: TimelineColors.secondaryText,
-                fontSize: 15,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: const TextStyle(color: TimelineColors.text, fontSize: 15),
-            ),
-          ),
-        ],
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      child: Text(
+        text,
+        style: const TextStyle(color: TimelineColors.text, fontSize: 15),
       ),
     ),
   );
@@ -323,15 +357,22 @@ class _DivePageState extends State<DivePage> {
                                 color: CupertinoColors.white,
                                 size: 13,
                               ),
-                            const Spacer(),
-                            if (media.depth != null)
-                              Text(
-                                l10n.depthValue(media.depth!),
-                                style: const TextStyle(
-                                  color: CupertinoColors.white,
-                                  fontSize: 11,
-                                ),
-                              ),
+                            Expanded(
+                              child: media.depth == null
+                                  ? const SizedBox.shrink()
+                                  // The tile does not grow with the text.
+                                  : FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerRight,
+                                      child: Text(
+                                        l10n.depthValue(media.depth!),
+                                        style: const TextStyle(
+                                          color: CupertinoColors.white,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ),
+                            ),
                           ],
                         ),
                       ),

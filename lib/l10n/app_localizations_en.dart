@@ -1563,17 +1563,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profile => 'Profile';
 
   @override
-  String depthReadings(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count depth readings',
-      one: '1 depth reading',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get photosAndVideos => 'Photos and videos';
 
   @override
@@ -1596,6 +1585,148 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get removeFromDive => 'Remove from dive';
+
+  @override
+  String profileSemantics(String depth, String duration) {
+    return 'Dive profile, down to $depth, $duration';
+  }
+
+  @override
+  String maxDepthShort(String depth) {
+    return 'Max $depth';
+  }
+
+  @override
+  String averageDepthShort(String depth) {
+    return 'Average $depth';
+  }
+
+  @override
+  String get statistics => 'Statistics';
+
+  @override
+  String get diveTimeTotal => 'Time under water';
+
+  @override
+  String get diveSites => 'Dive sites';
+
+  @override
+  String get averageMaxDepth => 'Average max depth';
+
+  @override
+  String get gasConsumption => 'Air consumption';
+
+  @override
+  String litersPerMinute(String value) {
+    return '$value l/min';
+  }
+
+  @override
+  String get divesPerYear => 'Dives per year';
+
+  @override
+  String get records => 'Records';
+
+  @override
+  String get deepestDive => 'Deepest dive';
+
+  @override
+  String get longestDive => 'Longest dive';
+
+  @override
+  String get coldestDive => 'Coldest dive';
+
+  @override
+  String get mostDivedSites => 'Most dived sites';
+
+  @override
+  String speciesSeen(int count) {
+    return 'Animals and finds ($count)';
+  }
+
+  @override
+  String hoursMinutes(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String get tank => 'Tank';
+
+  @override
+  String get tankVolumeLiters => 'Tank volume (l)';
+
+  @override
+  String get gas => 'Gas';
+
+  @override
+  String get gasAir => 'Air';
+
+  @override
+  String get oxygenPercentLabel => 'Oxygen (%)';
+
+  @override
+  String gasNitrox(String percent) {
+    return 'Nitrox $percent';
+  }
+
+  @override
+  String get tankPressure => 'Tank pressure';
+
+  @override
+  String get startPressureBar => 'Start pressure (bar)';
+
+  @override
+  String get endPressureBar => 'End pressure (bar)';
+
+  @override
+  String pressureRange(String start, String end) {
+    return '$start to $end bar';
+  }
+
+  @override
+  String litersValue(String value) {
+    return '$value l';
+  }
+
+  @override
+  String get visibility => 'Visibility';
+
+  @override
+  String get visibilityMeters => 'Visibility (m)';
+
+  @override
+  String get weight => 'Weight';
+
+  @override
+  String get weightKilograms => 'Weight (kg)';
+
+  @override
+  String kilogramsValue(String value) {
+    return '$value kg';
+  }
+
+  @override
+  String get rating => 'Rating';
+
+  @override
+  String ratingValue(int stars) {
+    return 'Rating, $stars of 5';
+  }
+
+  @override
+  String get sightings => 'Animals and finds';
+
+  @override
+  String get sightingsHint => 'Turtle, octopus, wreck';
+
+  @override
+  String get moreDetails => 'More details';
+
+  @override
+  String get searchDives => 'Search dives';
+
+  @override
+  String get noSearchResults => 'No matching dives';
 
   @override
   String get somethingWentWrong => 'Something went wrong';

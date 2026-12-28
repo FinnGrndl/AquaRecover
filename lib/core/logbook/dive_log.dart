@@ -117,7 +117,18 @@ class Dive {
     this.notes = '',
     this.samples = const [],
     this.media = const [],
+    this.tankVolume,
+    this.startPressure,
+    this.endPressure,
+    this.oxygenPercent,
+    this.visibility,
+    this.weight,
+    this.rating = 0,
+    this.sightings = const [],
+    this.updatedAt,
   });
+
+  static const maxRating = 5;
 
   final String id;
   final int number;
@@ -138,9 +149,69 @@ class Dive {
   final List<DiveSample> samples;
   final List<DiveMedia> media;
 
+  /// Water volume of the cylinder in litres.
+  final double? tankVolume;
+
+  /// Cylinder pressure in bar before and after the dive.
+  final double? startPressure, endPressure;
+
+  /// Oxygen share of the breathing gas; `null` when not logged.
+  final double? oxygenPercent;
+
+  /// Horizontal visibility in metres.
+  final double? visibility;
+
+  /// Lead in kilograms.
+  final double? weight;
+
+  /// 1 to [maxRating] stars, or 0 without a rating.
+  final int rating;
+
+  /// Animals and other finds, as the diver wrote them.
+  final List<String> sightings;
+
+  /// When the entry last changed on any device, in UTC.
+  final DateTime? updatedAt;
+
   DateTime get end => start.add(duration ?? Duration.zero);
 
+  /// Mean depth in metres, weighted by time; `null` without a profile.
+  double? get averageDepth {
+    var area = 0.0;
+    var span = 0.0;
+    DiveSample? previous;
+    for (final sample in samples) {
+      if (sample.depth == null) continue;
+      if (previous != null) {
+        final seconds = sample.seconds - previous.seconds;
+        area += seconds * (sample.depth! + previous.depth!) / 2;
+        span += seconds;
+      }
+      previous = sample;
+    }
+    return span > 0 ? area / span : null;
+  }
+
+  /// Gas used at the surface, in litres per minute. Needs the cylinder, both
+  /// pressures, the duration and a profile. Treats the gas as ideal, which
+  /// is within a few percent up to 200 bar.
+  double? get surfaceAirConsumption {
+    final depth = averageDepth;
+    final minutes = (duration?.inSeconds ?? 0) / 60;
+    if (tankVolume == null ||
+        startPressure == null ||
+        endPressure == null ||
+        depth == null ||
+        minutes <= 0) {
+      return null;
+    }
+    final litres = tankVolume! * (startPressure! - endPressure!);
+    if (litres <= 0) return null;
+    return litres / minutes / (1 + depth / 10);
+  }
+
   Dive copyWith({
+    String? id,
     int? number,
     DateTime? start,
     String? siteId,
@@ -151,11 +222,21 @@ class Dive {
     String? notes,
     List<DiveSample>? samples,
     List<DiveMedia>? media,
+    double? tankVolume,
+    double? startPressure,
+    double? endPressure,
+    double? oxygenPercent,
+    double? visibility,
+    double? weight,
+    int? rating,
+    List<String>? sightings,
+    DateTime? updatedAt,
+    bool clearSite = false,
   }) => Dive(
-    id: id,
+    id: id ?? this.id,
     number: number ?? this.number,
     start: start ?? this.start,
-    siteId: siteId ?? this.siteId,
+    siteId: clearSite ? null : siteId ?? this.siteId,
     maxDepth: maxDepth ?? this.maxDepth,
     duration: duration ?? this.duration,
     waterTemperature: waterTemperature ?? this.waterTemperature,
@@ -163,6 +244,15 @@ class Dive {
     notes: notes ?? this.notes,
     samples: samples ?? this.samples,
     media: media ?? this.media,
+    tankVolume: tankVolume ?? this.tankVolume,
+    startPressure: startPressure ?? this.startPressure,
+    endPressure: endPressure ?? this.endPressure,
+    oxygenPercent: oxygenPercent ?? this.oxygenPercent,
+    visibility: visibility ?? this.visibility,
+    weight: weight ?? this.weight,
+    rating: rating ?? this.rating,
+    sightings: sightings ?? this.sightings,
+    updatedAt: updatedAt ?? this.updatedAt,
   );
 
   Map<String, Object?> toJson() => {
@@ -177,6 +267,15 @@ class Dive {
     if (notes.isNotEmpty) 'notes': notes,
     if (samples.isNotEmpty) 'samples': [for (final s in samples) s.toJson()],
     if (media.isNotEmpty) 'media': [for (final m in media) m.toJson()],
+    'tankVolume': ?tankVolume,
+    'startPressure': ?startPressure,
+    'endPressure': ?endPressure,
+    'oxygenPercent': ?oxygenPercent,
+    'visibility': ?visibility,
+    'weight': ?weight,
+    if (rating > 0) 'rating': rating,
+    if (sightings.isNotEmpty) 'sightings': sightings,
+    if (updatedAt != null) 'updatedAt': updatedAt!.toUtc().toIso8601String(),
   };
 
   static Dive? fromJson(Map<String, Object?> json) {
@@ -201,6 +300,19 @@ class Dive {
         for (final s in jsonMaps(json, 'samples')) DiveSample.fromJson(s),
       ],
       media: [for (final m in jsonMaps(json, 'media')) ?DiveMedia.fromJson(m)],
+      tankVolume: jsonOptionalDouble(json, 'tankVolume'),
+      startPressure: jsonOptionalDouble(json, 'startPressure'),
+      endPressure: jsonOptionalDouble(json, 'endPressure'),
+      oxygenPercent: jsonOptionalDouble(json, 'oxygenPercent'),
+      visibility: jsonOptionalDouble(json, 'visibility'),
+      weight: jsonOptionalDouble(json, 'weight'),
+      rating: jsonInt(json, 'rating', 0).clamp(0, maxRating),
+      sightings: [
+        if (json['sightings'] case final List<Object?> names)
+          for (final name in names)
+            if (name is String && name.trim().isNotEmpty) name.trim(),
+      ],
+      updatedAt: _date(json['updatedAt'])?.toUtc(),
     );
   }
 }
@@ -225,6 +337,27 @@ class DiveLog {
     for (final dive in dives)
       if (dive.siteId == siteId) dive,
   ];
+
+  /// Dives whose number, site, buddy, notes or sightings contain every word
+  /// of [query], in list order.
+  List<Dive> search(String query) {
+    final words = query.toLowerCase().split(RegExp(r'\s+'))
+      ..removeWhere((w) => w.isEmpty);
+    if (words.isEmpty) return dives;
+    return [
+      for (final dive in dives)
+        if ([
+              '#${dive.number}',
+              site(dive.siteId)?.name ?? '',
+              dive.buddy,
+              dive.notes,
+              ...dive.sightings,
+              '${dive.start.year}',
+            ].join('\n').toLowerCase()
+            case final text when words.every(text.contains))
+          dive,
+    ];
+  }
 
   int get nextNumber =>
       dives.fold(0, (max, d) => d.number > max ? d.number : max) + 1;
@@ -301,18 +434,10 @@ class DiveLog {
       final id = uniqueId('d', ids);
       ids.add(id);
       added.add(
-        Dive(
+        dive.copyWith(
           id: id,
-          number: dive.number,
-          start: dive.start,
           siteId: siteIds[dive.siteId],
-          maxDepth: dive.maxDepth,
-          duration: dive.duration,
-          waterTemperature: dive.waterTemperature,
-          buddy: dive.buddy,
-          notes: dive.notes,
-          samples: dive.samples,
-          media: dive.media,
+          clearSite: siteIds[dive.siteId] == null,
         ),
       );
     }

@@ -2624,12 +2624,6 @@ abstract class AppLocalizations {
   /// **'Profile'**
   String get profile;
 
-  /// No description provided for @depthReadings.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 depth reading} other{{count} depth readings}}'**
-  String depthReadings(int count);
-
   /// No description provided for @photosAndVideos.
   ///
   /// In en, this message translates to:
@@ -2671,6 +2665,246 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove from dive'**
   String get removeFromDive;
+
+  /// No description provided for @profileSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Dive profile, down to {depth}, {duration}'**
+  String profileSemantics(String depth, String duration);
+
+  /// No description provided for @maxDepthShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Max {depth}'**
+  String maxDepthShort(String depth);
+
+  /// No description provided for @averageDepthShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Average {depth}'**
+  String averageDepthShort(String depth);
+
+  /// No description provided for @statistics.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics'**
+  String get statistics;
+
+  /// No description provided for @diveTimeTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Time under water'**
+  String get diveTimeTotal;
+
+  /// No description provided for @diveSites.
+  ///
+  /// In en, this message translates to:
+  /// **'Dive sites'**
+  String get diveSites;
+
+  /// No description provided for @averageMaxDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Average max depth'**
+  String get averageMaxDepth;
+
+  /// No description provided for @gasConsumption.
+  ///
+  /// In en, this message translates to:
+  /// **'Air consumption'**
+  String get gasConsumption;
+
+  /// No description provided for @litersPerMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} l/min'**
+  String litersPerMinute(String value);
+
+  /// No description provided for @divesPerYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Dives per year'**
+  String get divesPerYear;
+
+  /// No description provided for @records.
+  ///
+  /// In en, this message translates to:
+  /// **'Records'**
+  String get records;
+
+  /// No description provided for @deepestDive.
+  ///
+  /// In en, this message translates to:
+  /// **'Deepest dive'**
+  String get deepestDive;
+
+  /// No description provided for @longestDive.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest dive'**
+  String get longestDive;
+
+  /// No description provided for @coldestDive.
+  ///
+  /// In en, this message translates to:
+  /// **'Coldest dive'**
+  String get coldestDive;
+
+  /// No description provided for @mostDivedSites.
+  ///
+  /// In en, this message translates to:
+  /// **'Most dived sites'**
+  String get mostDivedSites;
+
+  /// No description provided for @speciesSeen.
+  ///
+  /// In en, this message translates to:
+  /// **'Animals and finds ({count})'**
+  String speciesSeen(int count);
+
+  /// No description provided for @hoursMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h {minutes} min'**
+  String hoursMinutes(int hours, int minutes);
+
+  /// No description provided for @tank.
+  ///
+  /// In en, this message translates to:
+  /// **'Tank'**
+  String get tank;
+
+  /// No description provided for @tankVolumeLiters.
+  ///
+  /// In en, this message translates to:
+  /// **'Tank volume (l)'**
+  String get tankVolumeLiters;
+
+  /// No description provided for @gas.
+  ///
+  /// In en, this message translates to:
+  /// **'Gas'**
+  String get gas;
+
+  /// No description provided for @gasAir.
+  ///
+  /// In en, this message translates to:
+  /// **'Air'**
+  String get gasAir;
+
+  /// No description provided for @oxygenPercentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Oxygen (%)'**
+  String get oxygenPercentLabel;
+
+  /// No description provided for @gasNitrox.
+  ///
+  /// In en, this message translates to:
+  /// **'Nitrox {percent}'**
+  String gasNitrox(String percent);
+
+  /// No description provided for @tankPressure.
+  ///
+  /// In en, this message translates to:
+  /// **'Tank pressure'**
+  String get tankPressure;
+
+  /// No description provided for @startPressureBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Start pressure (bar)'**
+  String get startPressureBar;
+
+  /// No description provided for @endPressureBar.
+  ///
+  /// In en, this message translates to:
+  /// **'End pressure (bar)'**
+  String get endPressureBar;
+
+  /// No description provided for @pressureRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} to {end} bar'**
+  String pressureRange(String start, String end);
+
+  /// No description provided for @litersValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} l'**
+  String litersValue(String value);
+
+  /// No description provided for @visibility.
+  ///
+  /// In en, this message translates to:
+  /// **'Visibility'**
+  String get visibility;
+
+  /// No description provided for @visibilityMeters.
+  ///
+  /// In en, this message translates to:
+  /// **'Visibility (m)'**
+  String get visibilityMeters;
+
+  /// No description provided for @weight.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight'**
+  String get weight;
+
+  /// No description provided for @weightKilograms.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight (kg)'**
+  String get weightKilograms;
+
+  /// No description provided for @kilogramsValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} kg'**
+  String kilogramsValue(String value);
+
+  /// No description provided for @rating.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating'**
+  String get rating;
+
+  /// No description provided for @ratingValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating, {stars} of 5'**
+  String ratingValue(int stars);
+
+  /// No description provided for @sightings.
+  ///
+  /// In en, this message translates to:
+  /// **'Animals and finds'**
+  String get sightings;
+
+  /// No description provided for @sightingsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Turtle, octopus, wreck'**
+  String get sightingsHint;
+
+  /// No description provided for @moreDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'More details'**
+  String get moreDetails;
+
+  /// No description provided for @searchDives.
+  ///
+  /// In en, this message translates to:
+  /// **'Search dives'**
+  String get searchDives;
+
+  /// No description provided for @noSearchResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching dives'**
+  String get noSearchResults;
 
   /// No description provided for @somethingWentWrong.
   ///

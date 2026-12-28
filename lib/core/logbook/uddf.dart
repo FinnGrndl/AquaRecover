@@ -37,6 +37,17 @@ DiveLog parseUddf(String source) {
     buddies[id] = '$first $last'.trim();
   }
 
+  /// Oxygen percent by gas mix id.
+  final mixes = <String, double>{};
+  for (final mix in root.findAllElements('mix')) {
+    final id = mix.getAttribute('id');
+    final oxygen = _number(mix.getElement('o2')?.innerText);
+    // UDDF writes the fraction 0.32; some exporters write 32.
+    if (id != null && oxygen != null && oxygen > 0) {
+      mixes[id] = oxygen <= 1 ? oxygen * 100 : oxygen;
+    }
+  }
+
   final sites = <DiveSite>[];
   for (final site in root.findAllElements('site')) {
     final id = site.getAttribute('id');
@@ -98,6 +109,16 @@ DiveLog parseUddf(String source) {
         _number(after?.getElement('diveduration')?.innerText) ??
         (samples.isEmpty ? null : samples.last.seconds);
     final notes = after?.getElement('notes');
+    final tank = dive.findAllElements('tankdata').firstOrNull;
+    final tankVolume = _number(tank?.getElement('tankvolume')?.innerText);
+    final mixRef = tank
+        ?.findElements('link')
+        .map((link) => link.getAttribute('ref'))
+        .where(mixes.containsKey)
+        .firstOrNull;
+    final rating = _number(
+      after?.getElement('rating')?.getElement('ratingvalue')?.innerText,
+    );
 
     dives.add(
       Dive(
@@ -128,6 +149,24 @@ DiveLog parseUddf(String source) {
                   para.innerText.trim(),
               ].where((t) => t.isNotEmpty).join('\n'),
         samples: samples,
+        // UDDF stores cubic metres; some exporters write litres.
+        tankVolume: tankVolume == null || tankVolume <= 0
+            ? null
+            : (tankVolume < 1 ? tankVolume * 1000 : tankVolume),
+        startPressure: _bar(tank?.getElement('tankpressurebegin')?.innerText),
+        endPressure: _bar(tank?.getElement('tankpressureend')?.innerText),
+        oxygenPercent: mixes[mixRef],
+        visibility: _number(after?.getElement('visibility')?.innerText),
+        weight: _number(
+          dive.findAllElements('leadquantity').firstOrNull?.innerText,
+        ),
+        // UDDF rates from 1 to 10.
+        rating: rating == null ? 0 : (rating / 2).ceil().clamp(0, 5),
+        sightings: [
+          for (final species
+              in after?.findAllElements('species') ?? <XmlElement>[])
+            ?_childText(species, 'trivialname'),
+        ],
       ),
     );
   }
@@ -188,6 +227,21 @@ String writeUddf(DiveLog log, {String generator = 'AquaRecover'}) {
           }
         },
       );
+      final mixes = {for (final d in log.dives) ?d.oxygenPercent};
+      if (mixes.isNotEmpty) {
+        b.element(
+          'gasdefinitions',
+          nest: () {
+            for (final oxygen in mixes) {
+              b.element(
+                'mix',
+                attributes: {'id': _mixId(oxygen)},
+                nest: () => b.element('o2', nest: '${oxygen / 100}'),
+              );
+            }
+          },
+        );
+      }
       b.element(
         'profiledata',
         nest: () => b.element(
@@ -221,8 +275,45 @@ void _writeDive(XmlBuilder b, Dive dive, Map<String, String> buddies) {
           }
           b.element('divenumber', nest: '${dive.number}');
           b.element('datetime', nest: _formatDateTime(dive.start));
+          if (dive.weight != null) {
+            b.element(
+              'equipmentused',
+              nest: () => b.element('leadquantity', nest: '${dive.weight}'),
+            );
+          }
         },
       );
+      if (dive.tankVolume != null ||
+          dive.startPressure != null ||
+          dive.endPressure != null ||
+          dive.oxygenPercent != null) {
+        b.element(
+          'tankdata',
+          nest: () {
+            if (dive.oxygenPercent != null) {
+              b.element(
+                'link',
+                attributes: {'ref': _mixId(dive.oxygenPercent!)},
+              );
+            }
+            if (dive.tankVolume != null) {
+              b.element('tankvolume', nest: '${dive.tankVolume! / 1000}');
+            }
+            if (dive.startPressure != null) {
+              b.element(
+                'tankpressurebegin',
+                nest: '${dive.startPressure! * 100000}',
+              );
+            }
+            if (dive.endPressure != null) {
+              b.element(
+                'tankpressureend',
+                nest: '${dive.endPressure! * 100000}',
+              );
+            }
+          },
+        );
+      }
       if (dive.samples.isNotEmpty) {
         b.element(
           'samples',
@@ -260,6 +351,35 @@ void _writeDive(XmlBuilder b, Dive dive, Map<String, String> buddies) {
               nest: _number2(dive.waterTemperature! + 273.15),
             );
           }
+          if (dive.visibility != null) {
+            b.element('visibility', nest: '${dive.visibility}');
+          }
+          if (dive.rating > 0) {
+            b.element(
+              'rating',
+              nest: () => b.element('ratingvalue', nest: '${dive.rating * 2}'),
+            );
+          }
+          if (dive.sightings.isNotEmpty) {
+            b.element(
+              'observations',
+              nest: () => b.element(
+                'fauna',
+                nest: () => b.element(
+                  'otherfauna',
+                  nest: () {
+                    for (final (i, name) in dive.sightings.indexed) {
+                      b.element(
+                        'species',
+                        attributes: {'id': '${dive.id}_species${i + 1}'},
+                        nest: () => b.element('trivialname', nest: name),
+                      );
+                    }
+                  },
+                ),
+              ),
+            );
+          }
           if (dive.notes.isNotEmpty) {
             b.element(
               'notes',
@@ -275,6 +395,9 @@ void _writeDive(XmlBuilder b, Dive dive, Map<String, String> buddies) {
     },
   );
 }
+
+String _mixId(double oxygenPercent) =>
+    'mix${oxygenPercent.toStringAsFixed(1).replaceAll('.', '_')}';
 
 Iterable<String> _splitBuddies(String buddy) =>
     buddy.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty);
@@ -301,6 +424,13 @@ String? _childText(XmlElement parent, String name) {
 double? _number(String? text) {
   final value = double.tryParse(text?.trim() ?? '');
   return value != null && value.isFinite ? value : null;
+}
+
+/// UDDF pressures are pascal; some exporters write bar.
+double? _bar(String? text) {
+  final value = _number(text);
+  if (value == null || value <= 0) return null;
+  return value > 1000 ? value / 100000 : value;
 }
 
 /// UDDF temperatures are kelvin; a few exporters write Celsius anyway.

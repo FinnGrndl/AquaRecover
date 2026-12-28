@@ -941,14 +941,6 @@
   "duration": "Duration",
   "waterTemperature": "Water temperature",
   "profile": "Profile",
-  "depthReadings": "{count, plural, =1{1 depth reading} other{{count} depth readings}}",
-  "@depthReadings": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "photosAndVideos": "Photos and videos",
   "nothingLinked": "Nothing linked yet. Linked media stays where it is; the logbook never copies it.",
   "makeMovieFromDive": "Make a movie from this dive",
@@ -963,6 +955,132 @@
     }
   },
   "removeFromDive": "Remove from dive",
+  "profileSemantics": "Dive profile, down to {depth}, {duration}",
+  "@profileSemantics": {
+    "placeholders": {
+      "depth": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "maxDepthShort": "Max {depth}",
+  "@maxDepthShort": {
+    "placeholders": {
+      "depth": {
+        "type": "String"
+      }
+    }
+  },
+  "averageDepthShort": "Average {depth}",
+  "@averageDepthShort": {
+    "placeholders": {
+      "depth": {
+        "type": "String"
+      }
+    }
+  },
+  "statistics": "Statistics",
+  "diveTimeTotal": "Time under water",
+  "diveSites": "Dive sites",
+  "averageMaxDepth": "Average max depth",
+  "gasConsumption": "Air consumption",
+  "litersPerMinute": "{value} l/min",
+  "@litersPerMinute": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "divesPerYear": "Dives per year",
+  "records": "Records",
+  "deepestDive": "Deepest dive",
+  "longestDive": "Longest dive",
+  "coldestDive": "Coldest dive",
+  "mostDivedSites": "Most dived sites",
+  "speciesSeen": "Animals and finds ({count})",
+  "@speciesSeen": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursMinutes": "{hours} h {minutes} min",
+  "@hoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "tank": "Tank",
+  "tankVolumeLiters": "Tank volume (l)",
+  "gas": "Gas",
+  "gasAir": "Air",
+  "oxygenPercentLabel": "Oxygen (%)",
+  "gasNitrox": "Nitrox {percent}",
+  "@gasNitrox": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "tankPressure": "Tank pressure",
+  "startPressureBar": "Start pressure (bar)",
+  "endPressureBar": "End pressure (bar)",
+  "pressureRange": "{start} to {end} bar",
+  "@pressureRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "litersValue": "{value} l",
+  "@litersValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "visibility": "Visibility",
+  "visibilityMeters": "Visibility (m)",
+  "weight": "Weight",
+  "weightKilograms": "Weight (kg)",
+  "kilogramsValue": "{value} kg",
+  "@kilogramsValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "rating": "Rating",
+  "ratingValue": "Rating, {stars} of 5",
+  "@ratingValue": {
+    "placeholders": {
+      "stars": {
+        "type": "int"
+      }
+    }
+  },
+  "sightings": "Animals and finds",
+  "sightingsHint": "Turtle, octopus, wreck",
+  "moreDetails": "More details",
+  "searchDives": "Search dives",
+  "noSearchResults": "No matching dives",
   "somethingWentWrong": "Something went wrong",
   "diveMediaLinkedBody": "{count, plural, =0{No new photos or videos from this dive were found.} =1{1 photo or video was linked.} other{{count} photos and videos were linked.}}",
   "@diveMediaLinkedBody": {

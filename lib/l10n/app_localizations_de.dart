@@ -1584,17 +1584,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get profile => 'Profil';
 
   @override
-  String depthReadings(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count Tiefenwerte',
-      one: '1 Tiefenwert',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get photosAndVideos => 'Fotos und Videos';
 
   @override
@@ -1617,6 +1606,148 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get removeFromDive => 'Aus Tauchgang entfernen';
+
+  @override
+  String profileSemantics(String depth, String duration) {
+    return 'Tauchprofil, bis $depth, $duration';
+  }
+
+  @override
+  String maxDepthShort(String depth) {
+    return 'Max. $depth';
+  }
+
+  @override
+  String averageDepthShort(String depth) {
+    return 'Mittel $depth';
+  }
+
+  @override
+  String get statistics => 'Statistik';
+
+  @override
+  String get diveTimeTotal => 'Zeit unter Wasser';
+
+  @override
+  String get diveSites => 'Tauchplätze';
+
+  @override
+  String get averageMaxDepth => 'Mittlere Maximaltiefe';
+
+  @override
+  String get gasConsumption => 'Luftverbrauch';
+
+  @override
+  String litersPerMinute(String value) {
+    return '$value l/min';
+  }
+
+  @override
+  String get divesPerYear => 'Tauchgänge pro Jahr';
+
+  @override
+  String get records => 'Rekorde';
+
+  @override
+  String get deepestDive => 'Tiefster Tauchgang';
+
+  @override
+  String get longestDive => 'Längster Tauchgang';
+
+  @override
+  String get coldestDive => 'Kältester Tauchgang';
+
+  @override
+  String get mostDivedSites => 'Häufigste Tauchplätze';
+
+  @override
+  String speciesSeen(int count) {
+    return 'Tiere und Funde ($count)';
+  }
+
+  @override
+  String hoursMinutes(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String get tank => 'Flasche';
+
+  @override
+  String get tankVolumeLiters => 'Flaschenvolumen (l)';
+
+  @override
+  String get gas => 'Gas';
+
+  @override
+  String get gasAir => 'Luft';
+
+  @override
+  String get oxygenPercentLabel => 'Sauerstoff (%)';
+
+  @override
+  String gasNitrox(String percent) {
+    return 'Nitrox $percent';
+  }
+
+  @override
+  String get tankPressure => 'Flaschendruck';
+
+  @override
+  String get startPressureBar => 'Anfangsdruck (bar)';
+
+  @override
+  String get endPressureBar => 'Enddruck (bar)';
+
+  @override
+  String pressureRange(String start, String end) {
+    return '$start auf $end bar';
+  }
+
+  @override
+  String litersValue(String value) {
+    return '$value l';
+  }
+
+  @override
+  String get visibility => 'Sicht';
+
+  @override
+  String get visibilityMeters => 'Sicht (m)';
+
+  @override
+  String get weight => 'Blei';
+
+  @override
+  String get weightKilograms => 'Blei (kg)';
+
+  @override
+  String kilogramsValue(String value) {
+    return '$value kg';
+  }
+
+  @override
+  String get rating => 'Bewertung';
+
+  @override
+  String ratingValue(int stars) {
+    return 'Bewertung, $stars von 5';
+  }
+
+  @override
+  String get sightings => 'Tiere und Funde';
+
+  @override
+  String get sightingsHint => 'Schildkröte, Oktopus, Wrack';
+
+  @override
+  String get moreDetails => 'Weitere Angaben';
+
+  @override
+  String get searchDives => 'Tauchgänge suchen';
+
+  @override
+  String get noSearchResults => 'Keine passenden Tauchgänge';
 
   @override
   String get somethingWentWrong => 'Etwas ist schiefgelaufen';
