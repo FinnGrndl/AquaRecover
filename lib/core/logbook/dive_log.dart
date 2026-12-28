@@ -456,11 +456,19 @@ class DiveLog {
         );
       }
     }
-    final minutes = {for (final d in dives) _minute(d.start)};
+    // Programs round the start differently, so a minute's distance decides and
+    // not the minute on the clock.
+    final starts = <int, List<DateTime>>{};
+    void know(DateTime t) => (starts[_minute(t)] ??= []).add(t);
+    bool known(DateTime t) => [
+      for (var i = -1; i <= 1; i++) ...?starts[_minute(t) + i],
+    ].any((other) => t.difference(other).inSeconds.abs() < 60);
+    dives.map((d) => d.start).forEach(know);
     final ids = {for (final d in dives) d.id};
     final added = <Dive>[];
     for (final dive in imported.dives) {
-      if (!minutes.add(_minute(dive.start))) continue;
+      if (known(dive.start)) continue;
+      know(dive.start);
       final id = uniqueId('d', ids);
       ids.add(id);
       added.add(
