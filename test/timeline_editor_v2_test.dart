@@ -465,7 +465,7 @@ void main() {
   testWidgets('on iPad the open tool becomes an inspector column', (
     tester,
   ) async {
-    _phone(tester, width: 1024, height: 1366);
+    _phone(tester, width: 1366, height: 1024);
     await _pumpEditor(
       tester,
       const TimelineProject(id: 'w', clips: [_photo, _video]),
@@ -480,6 +480,36 @@ void main() {
     expect(panel.left, greaterThan(viewer.right));
     expect(tester.takeException(), isNull);
     _expectNoShadows(tester);
+  });
+
+  testWidgets('on an upright iPad a wide movie stays large above the tool', (
+    tester,
+  ) async {
+    _phone(tester, width: 820, height: 1180);
+    Future<(Rect, Rect)> open(TimelineAspect aspect) async {
+      await tester.pumpWidget(const SizedBox());
+      await _pumpEditor(
+        tester,
+        TimelineProject(id: 'w', aspect: aspect, clips: const [_photo, _video]),
+      );
+      await _tap(tester, 'timeline_tool_edit');
+      await _tap(tester, 'timeline_tool_effects');
+      expect(tester.takeException(), isNull);
+      return (
+        tester.getRect(find.byType(TimelineViewer)),
+        tester.getRect(find.byKey(const Key('timeline_effect_mono'))),
+      );
+    }
+
+    final (viewer, tool) = await open(TimelineAspect.landscape);
+    expect(tool.top, greaterThan(viewer.bottom));
+    expect(viewer.width, greaterThan(760));
+    // The picture fills the viewer instead of floating in empty space.
+    expect(viewer.height, lessThan(viewer.width));
+
+    // An upright movie uses the height beside the inspector column.
+    final (tall, column) = await open(TimelineAspect.portrait);
+    expect(column.left, greaterThan(tall.right));
   });
 }
 
