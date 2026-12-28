@@ -27,7 +27,11 @@ DiveLog parseUddf(String source) {
   if (root.localName != 'uddf') {
     throw const UddfFormatException('The file is not a UDDF dive log.');
   }
+  return parseUddfDocument(root);
+}
 
+/// [parseUddf] for an already parsed `uddf` element.
+DiveLog parseUddfDocument(XmlElement root) {
   final buddies = <String, String>{};
   for (final buddy in root.findAllElements('buddy')) {
     final id = buddy.getAttribute('id');
@@ -109,7 +113,9 @@ DiveLog parseUddf(String source) {
         _number(after?.getElement('diveduration')?.innerText) ??
         (samples.isEmpty ? null : samples.last.seconds);
     final notes = after?.getElement('notes');
-    final tank = dive.findAllElements('tankdata').firstOrNull;
+    // Several tanks cannot be one start and end pressure.
+    final tanks = dive.findAllElements('tankdata').toList();
+    final tank = tanks.length == 1 ? tanks.single : null;
     final tankVolume = _number(tank?.getElement('tankvolume')?.innerText);
     final mixRef = tank
         ?.findElements('link')

@@ -10,6 +10,7 @@ Direct dependencies in version 1.6.0:
 | Component | Resolved version | License |
 | --- | ---: | --- |
 | Flutter SDK | 3.44.1 | BSD-3-Clause; the engine's third-party components are in the same in-app list |
+| archive | 4.0.9 | MIT |
 | cupertino_icons | 1.0.9 | MIT |
 | file_picker | 13.1.0 | MIT |
 | flutter_map | 8.3.2 | BSD-3-Clause |

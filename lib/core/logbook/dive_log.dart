@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../timeline/timeline_json.dart';
 
 /// One reading of a dive computer profile, [seconds] after the dive started.
@@ -391,19 +393,20 @@ class DiveLog {
 
   /// Merges imported dives and sites. A dive that starts at the same minute
   /// as one already logged is skipped, so importing a log twice is harmless.
-  /// Sites with the same name are reused. Returns the merged log and how many
-  /// dives were new.
+  /// Sites with the same name are reused, and a position without a name joins
+  /// the nearest site within [_sameSiteMeters]. Returns the merged log and
+  /// how many dives were new.
   (DiveLog, int) merge(DiveLog imported) {
     final siteIds = <String, String>{};
     final mergedSites = [...sites];
     for (final site in imported.sites) {
-      final existing = mergedSites
-          .where(
-            (s) =>
-                s.name.trim().toLowerCase() == site.name.trim().toLowerCase(),
-          )
-          .firstOrNull;
-      if (existing != null && site.name.trim().isNotEmpty) {
+      final name = site.name.trim().toLowerCase();
+      final existing = name.isEmpty
+          ? _nearest(mergedSites, site)
+          : mergedSites
+                .where((s) => s.name.trim().toLowerCase() == name)
+                .firstOrNull;
+      if (existing != null) {
         siteIds[site.id] = existing.id;
         if (!existing.hasPosition && site.hasPosition) {
           mergedSites[mergedSites.indexOf(existing)] = DiveSite(
@@ -462,6 +465,36 @@ class DiveLog {
 
   static List<Dive> _sorted(List<Dive> dives) =>
       dives..sort((a, b) => b.start.compareTo(a.start));
+
+  /// Boats anchor and watches find their first fix within this distance.
+  static const _sameSiteMeters = 200.0;
+
+  static DiveSite? _nearest(List<DiveSite> sites, DiveSite to) {
+    if (!to.hasPosition) return null;
+    DiveSite? nearest;
+    var best = _sameSiteMeters;
+    for (final site in sites) {
+      if (!site.hasPosition) continue;
+      final meters = _meters(site, to);
+      if (meters <= best) {
+        best = meters;
+        nearest = site;
+      }
+    }
+    return nearest;
+  }
+
+  /// Distance on a flat map around the sites, exact enough for a few hundred
+  /// metres.
+  static double _meters(DiveSite a, DiveSite b) {
+    const perDegree = 111320.0;
+    final y = (a.latitude! - b.latitude!) * perDegree;
+    final x =
+        (a.longitude! - b.longitude!) *
+        perDegree *
+        math.cos(a.latitude! * math.pi / 180);
+    return math.sqrt(x * x + y * y);
+  }
 
   static int _minute(DateTime t) => t.millisecondsSinceEpoch ~/ 60000;
 }
