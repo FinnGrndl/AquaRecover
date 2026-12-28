@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import '../../core/logbook/dive_log.dart';
 import '../../core/logbook/dive_log_store.dart';
+import '../../core/logbook/dive_log_sync.dart';
 import '../../core/logbook/media_matching.dart';
 
 /// Holds the logbook while its screens are open and saves every change.
@@ -18,6 +21,9 @@ class LogbookController extends ChangeNotifier {
 
   DiveLog get log => _log;
   bool get loading => _loading;
+
+  /// Whether the saved log exists but could not be read.
+  bool get loadFailed => _loadError != null;
 
   Future<void> load() async {
     try {
@@ -58,6 +64,7 @@ class LogbookController extends ChangeNotifier {
     double? longitude,
     bool positionEdited = true,
   }) async {
+    final now = DateTime.now().toUtc();
     var log = _log;
     String? siteId;
     final name = siteName.trim();
@@ -76,13 +83,14 @@ class LogbookController extends ChangeNotifier {
           name: name,
           latitude: keepPosition ? existing.latitude : latitude,
           longitude: keepPosition ? existing.longitude : longitude,
+          updatedAt: keepPosition ? existing.updatedAt : now,
         ),
       );
     }
     await _set(
       log.withDive(
         // The depth of a photo follows from when the dive started.
-        withMediaDepths(siteId == null ? dive : dive.copyWith(siteId: siteId)),
+        withMediaDepths(dive.copyWith(siteId: siteId, updatedAt: now)),
       ),
     );
   }
@@ -94,9 +102,26 @@ class LogbookController extends ChangeNotifier {
   /// Adds the dives and sites of an imported log; returns how many dives
   /// were new.
   Future<int> importLog(DiveLog imported) async {
-    final (merged, added) = _log.merge(imported);
+    final (merged, added) = _log.merge(imported, at: DateTime.now().toUtc());
     await _set(merged);
     return added;
+  }
+
+  /// Takes over the outcome of a sync, saving it when it says something new.
+  Future<void> replaceFromSync(DiveLog log) async {
+    if (jsonEncode(log.toJson()) == jsonEncode(_log.toJson())) return;
+    await _set(log);
+  }
+
+  /// Brings back dives from a backup; returns how many.
+  Future<int> restore(DiveLog backup) async {
+    final (restored, count) = restoreDiveLog(
+      _log,
+      backup,
+      DateTime.now().toUtc(),
+    );
+    await _set(restored);
+    return count;
   }
 
   /// Links [candidates] to the dives they were captured during; returns how

@@ -77,12 +77,16 @@ class DiveSite {
     required this.name,
     this.latitude,
     this.longitude,
+    this.updatedAt,
   });
 
   final String id;
   final String name;
   final double? latitude;
   final double? longitude;
+
+  /// When the site last changed on any device, in UTC.
+  final DateTime? updatedAt;
 
   bool get hasPosition => latitude != null && longitude != null;
 
@@ -91,6 +95,7 @@ class DiveSite {
     'name': name,
     if (latitude != null) 'lat': latitude,
     if (longitude != null) 'lon': longitude,
+    if (updatedAt != null) 'updatedAt': updatedAt!.toUtc().toIso8601String(),
   };
 
   static DiveSite? fromJson(Map<String, Object?> json) {
@@ -102,6 +107,7 @@ class DiveSite {
       name: name is String ? name : '',
       latitude: jsonOptionalDouble(json, 'lat'),
       longitude: jsonOptionalDouble(json, 'lon'),
+      updatedAt: _date(json['updatedAt'])?.toUtc(),
     );
   }
 }
@@ -321,12 +327,20 @@ class Dive {
 
 /// Every site and dive on the device.
 class DiveLog {
-  const DiveLog({this.sites = const [], this.dives = const []});
+  const DiveLog({
+    this.sites = const [],
+    this.dives = const [],
+    this.deleted = const {},
+  });
 
   final List<DiveSite> sites;
 
   /// Newest first.
   final List<Dive> dives;
+
+  /// When each deleted dive was deleted, by id, so that a sync with another
+  /// device does not bring it back.
+  final Map<String, DateTime> deleted;
 
   DiveSite? site(String? id) {
     for (final site in sites) {
@@ -372,14 +386,16 @@ class DiveLog {
         if (d.id != dive.id) d,
       dive,
     ]),
+    deleted: {...deleted}..remove(dive.id),
   );
 
-  DiveLog withoutDive(String id) => DiveLog(
+  DiveLog withoutDive(String id, {DateTime? at}) => DiveLog(
     sites: sites,
     dives: [
       for (final d in dives)
         if (d.id != id) d,
     ],
+    deleted: {...deleted, id: (at ?? DateTime.now()).toUtc()},
   );
 
   DiveLog withSite(DiveSite site) => DiveLog(
@@ -389,6 +405,7 @@ class DiveLog {
       site,
     ],
     dives: dives,
+    deleted: deleted,
   );
 
   /// Merges imported dives and sites. A dive that starts at the same minute
@@ -396,7 +413,8 @@ class DiveLog {
   /// Sites with the same name are reused, and a position without a name joins
   /// the nearest site within [_sameSiteMeters]. Returns the merged log and
   /// how many dives were new.
-  (DiveLog, int) merge(DiveLog imported) {
+  /// [at] is noted as the time of the change.
+  (DiveLog, int) merge(DiveLog imported, {DateTime? at}) {
     final siteIds = <String, String>{};
     final mergedSites = [...sites];
     for (final site in imported.sites) {
@@ -414,6 +432,7 @@ class DiveLog {
             name: existing.name,
             latitude: site.latitude,
             longitude: site.longitude,
+            updatedAt: at,
           );
         }
       } else {
@@ -425,6 +444,7 @@ class DiveLog {
             name: site.name,
             latitude: site.latitude,
             longitude: site.longitude,
+            updatedAt: at,
           ),
         );
       }
@@ -441,11 +461,16 @@ class DiveLog {
           id: id,
           siteId: siteIds[dive.siteId],
           clearSite: siteIds[dive.siteId] == null,
+          updatedAt: at,
         ),
       );
     }
     return (
-      DiveLog(sites: mergedSites, dives: _sorted([...dives, ...added])),
+      DiveLog(
+        sites: mergedSites,
+        dives: _sorted([...dives, ...added]),
+        deleted: deleted,
+      ),
       added.length,
     );
   }
@@ -454,6 +479,11 @@ class DiveLog {
     'version': 1,
     'sites': [for (final s in sites) s.toJson()],
     'dives': [for (final d in dives) d.toJson()],
+    if (deleted.isNotEmpty)
+      'deleted': {
+        for (final MapEntry(:key, :value) in deleted.entries)
+          key: value.toUtc().toIso8601String(),
+      },
   };
 
   factory DiveLog.fromJson(Map<String, Object?> json) => DiveLog(
@@ -461,6 +491,11 @@ class DiveLog {
     dives: _sorted([
       for (final d in jsonMaps(json, 'dives')) ?Dive.fromJson(d),
     ]),
+    deleted: {
+      for (final MapEntry(:key, :value)
+          in (jsonMap(json, 'deleted') ?? const {}).entries)
+        key: ?_date(value)?.toUtc(),
+    },
   );
 
   static List<Dive> _sorted(List<Dive> dives) =>
