@@ -281,8 +281,14 @@ Dive _joinTwins(Dive a, Dive b) {
     rating: later.rating > 0 ? later.rating : other.rating,
     sightings: {...later.sightings, ...other.sightings}.toList(),
   );
-  String content(Dive d) => jsonEncode(d.toJson());
-  if (content(joined) == content(later)) return later;
+  // Imports from before sync existed have no time, so equal times are common.
+  // Then the other half could win a later tie unless the whole is stamped.
+  String content(Dive d) =>
+      jsonEncode(d.copyWith(id: '', media: const []).toJson());
+  final settled =
+      content(other) == content(later) ||
+      _time(later.updatedAt).isAfter(_time(other.updatedAt));
+  if (settled && content(joined) == content(later)) return later;
   // Later than both, so that neither half wins against the whole on a device
   // that still has it.
   return joined.copyWith(
