@@ -50,4 +50,20 @@ void main() {
     expect(surface.g, lessThan(215));
     expect(surface.b, greaterThan(140));
   });
+
+  test('a torch-lit subject keeps its colour in a red-starved scene', () {
+    // 169/161/155 is an almost neutral subject with its red intact.
+    final source = _paint(
+      64,
+      64,
+      (x, y) => x > 50 && y > 50 ? [169, 161, 155] : [13, 85, 96],
+    );
+    final output = _processor.restoreImage(
+      source,
+      RestorationPreset.auto.settings,
+    );
+    final subject = output.getPixel(58, 58);
+    expect(subject.r / subject.g, lessThan(1.25));
+    expect(subject.b / subject.g, greaterThan(.82));
+  });
 }

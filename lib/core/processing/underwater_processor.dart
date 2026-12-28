@@ -764,6 +764,10 @@ class _ImageStats {
       highB,
       highLuma;
 
+  /// How much red the average pixel lacks relative to green or blue, 0 to 1.
+  double get redStarvation =>
+      _clampD(1.0 - meanR / math.max(1.0, math.max(meanG, meanB)), 0.0, 1.0);
+
   factory _ImageStats.from(_Rgba8 image) {
     final data = image.bytes;
     final histR = List<int>.filled(256, 0),
@@ -972,6 +976,7 @@ class _CorrectionPlan {
     required this.centerX,
     required this.centerY,
     required this.maxRadius,
+    required this.sceneStarvation,
   });
 
   factory _CorrectionPlan.from(
@@ -1110,6 +1115,7 @@ class _CorrectionPlan {
       centerX: centerX,
       centerY: centerY,
       maxRadius: maxRadius,
+      sceneStarvation: stats.redStarvation,
     );
   }
 
@@ -1157,6 +1163,9 @@ class _CorrectionPlan {
   /// Very dark scenes have a narrow tonal range. Stretching it all the way
   /// blows out the water and multiplies sensor noise.
   static const _maxStretchGain = 2.4;
+
+  /// See [_ImageStats.redStarvation].
+  final double sceneStarvation;
 
   /// Corrects rows `[yStart, yEnd)`. [s] holds source rows from [sRow] on and
   /// must include row `yStart - 1` when `yStart > 0`, because the structure
@@ -1209,9 +1218,12 @@ class _CorrectionPlan {
           g = math.max(0.0, g - haze);
           b = math.max(0.0, b - haze * 0.75);
         }
-        r *= rGain;
-        g *= gGain;
-        b *= bGain;
+        // Subjects close to the camera or lit by a torch still have their red.
+        // They did not go through the water the scene gains undo.
+        final castWeight = _castWeight(originalR, originalG, originalB);
+        r *= 1.0 + (rGain - 1.0) * castWeight;
+        g *= 1.0 + (gGain - 1.0) * castWeight;
+        b *= 1.0 + (bGain - 1.0) * castWeight;
         if (contrastStretch > 0) {
           final lumaBefore = math.max(
             1.0,
@@ -1466,6 +1478,18 @@ class _CorrectionPlan {
         out[outIndex + 3] = a;
       }
     }
+  }
+
+  /// 0 for pixels whose red is intact, 1 for pixels with the scene's cast.
+  double _castWeight(double r, double g, double b) {
+    if (sceneStarvation < 0.05) return 1.0;
+    final blueGreen = math.max(g, b);
+    if (blueGreen <= 1.0) return 1.0;
+    return _clampD(
+      (blueGreen - r) / blueGreen / (sceneStarvation * 0.5) + 0.25,
+      0.0,
+      1.0,
+    );
   }
 }
 
