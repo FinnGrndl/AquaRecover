@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
@@ -12,6 +13,7 @@ import '../models/video_edit_settings.dart';
 import '../utils/output_paths.dart';
 import 'ffmpeg_video_backend.dart';
 import 'lut_service.dart';
+import 'video_cube_track.dart';
 import 'video_lut_baker.dart';
 
 class VideoRestorationService {
@@ -303,7 +305,7 @@ class VideoRestorationService {
               lutProfile: lutProfile,
               checkNotCancelled: checkNotCancelled,
             )
-          : _exportWithMedia3(
+          : exportWithMedia3(
               inputPath,
               outputPath,
               settings,
@@ -376,7 +378,8 @@ class VideoRestorationService {
     return outputPath;
   }
 
-  Future<String> _exportWithMedia3(
+  @visibleForTesting
+  Future<String> exportWithMedia3(
     String inputPath,
     String outputPath,
     RestorationSettings settings, {
@@ -386,31 +389,43 @@ class VideoRestorationService {
     required void Function() checkNotCancelled,
   }) async {
     try {
-      final frames = await _nativeChannel
-          .invokeListMethod<Uint8List>('sampleFrames', {
-            'inputPath': inputPath,
-            'count': 5,
-            'maxDimension': VideoLutBaker.sampleMaxDimension,
-            if (trim.hasTrim) 'startSeconds': trim.startSeconds,
-            if (trim.hasTrim) 'endSeconds': trim.endSeconds,
-          });
+      final clip = await _nativeChannel.invokeMethod<double>('videoDuration', {
+        'inputPath': inputPath,
+      });
       checkNotCancelled();
-      final cube = await VideoLutBaker.bakeFromEncodedFrames(
+      final range = trim.rangeWithin(clip ?? 0);
+      final sampling = VideoSceneSampling.forDuration(range.duration);
+      final frames = await _nativeChannel.invokeListMethod<Uint8List>(
+        'sampleFrames',
+        {
+          'inputPath': inputPath,
+          'times': Float64List.fromList([
+            for (final time in sampling.times) range.start + time,
+          ]),
+          'maxDimension': sampling.frameDimension,
+        },
+      );
+      checkNotCancelled();
+      final track = await ColorCubeTrack.bake(
         frames ?? const [],
+        sampling,
         settings,
         lutProfile: lutProfile,
       );
       checkNotCancelled();
-      final exported = await _nativeChannel
-          .invokeMethod<String>('exportWithLut', {
-            'inputPath': inputPath,
-            'outputPath': outputPath,
-            'lutSize': cube.size,
-            'lut': cube.toArgb(),
-            'keepAudio': exportOptions.keepAudio,
-            if (trim.hasTrim) 'startSeconds': trim.startSeconds,
-            if (trim.hasTrim) 'endSeconds': trim.endSeconds,
-          });
+      final exported = await _nativeChannel.invokeMethod<String>(
+        'exportWithLut',
+        {
+          'inputPath': inputPath,
+          'outputPath': outputPath,
+          'lutSize': track.cubes.first.size,
+          'luts': [for (final cube in track.cubes) cube.toArgb()],
+          'lutTimes': Float64List.fromList(track.times),
+          'keepAudio': exportOptions.keepAudio,
+          if (trim.hasTrim) 'startSeconds': trim.startSeconds,
+          if (trim.hasTrim) 'endSeconds': trim.endSeconds,
+        },
+      );
       if (exported == null || exported.isEmpty) {
         throw StateError('Android video export did not return an output path.');
       }

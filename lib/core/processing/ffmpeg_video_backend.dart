@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
@@ -161,7 +160,7 @@ class FfmpegVideoBackend {
     int count = 5,
     int maxDimension = VideoLutBaker.sampleMaxDimension,
   }) async {
-    final range = await exportRange(inputPath, trim: trim);
+    final range = trim.rangeWithin(await durationSeconds(inputPath) ?? 0);
     final frames = await framesAt(inputPath, [
       for (var i = 0; i < count; i++)
         range.start + range.duration * (2 * i + 1) / (2 * count),
@@ -171,19 +170,6 @@ class FfmpegVideoBackend {
       throw StateError('FFmpeg could not read any frame from the video.');
     }
     return readable;
-  }
-
-  /// Start and length in seconds of what [trim] leaves of the clip.
-  Future<({double start, double duration})> exportRange(
-    String inputPath, {
-    VideoEditSettings trim = const VideoEditSettings(),
-  }) async {
-    final duration = await durationSeconds(inputPath) ?? 0;
-    final start = trim.hasTrim ? trim.startSeconds : 0.0;
-    final end = trim.hasTrim && trim.endSeconds != null
-        ? trim.endSeconds!.clamp(start, math.max(start, duration))
-        : duration;
-    return (start: start, duration: math.max(0.0, end - start));
   }
 
   /// One PNG per entry of [times], in seconds of the source file, or null
@@ -235,7 +221,7 @@ class FfmpegVideoBackend {
     LutProfile lutProfile = LutProfile.none,
     void Function()? checkNotCancelled,
   }) async {
-    final range = await exportRange(inputPath, trim: trim);
+    final range = trim.rangeWithin(await durationSeconds(inputPath) ?? 0);
     final sampling = VideoSceneSampling.forDuration(range.duration);
     final frames = await framesAt(
       inputPath,
