@@ -8,6 +8,7 @@ import 'package:photo_manager/photo_manager.dart';
 import '../../core/logbook/dive_log.dart';
 import '../../core/logbook/dive_log_importer.dart';
 import '../../core/logbook/media_matching.dart';
+import '../../core/logbook/sync_file.dart';
 import '../../core/media/capture_metadata.dart';
 import '../../core/media/media_classifier.dart';
 import '../../core/models/media_kind.dart';
@@ -122,6 +123,17 @@ class LogbookMedia {
       mimeType: mimeType,
     );
     return uri != null;
+  }
+
+  /// Lets the person choose a backup file. `null` when cancelled.
+  Future<Uint8List?> pickBackup() async {
+    final phone = Platform.isAndroid || Platform.isIOS;
+    final file = await FilePicker.pickFile(
+      type: phone ? FileType.any : FileType.custom,
+      allowedExtensions: phone ? null : const [SyncFileAccess.extension],
+    );
+    final path = file?.path;
+    return path == null ? null : File(path).readAsBytes();
   }
 
   /// Lets the person choose dive log files and reads them. Returns the dives

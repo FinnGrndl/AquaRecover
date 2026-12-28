@@ -1087,6 +1087,36 @@
   "sightingsHint": "Turtle, octopus, wreck",
   "moreDetails": "More details",
   "searchDives": "Search dives",
+  "syncAndBackup": "Sync and backup",
+  "sync": "Sync",
+  "syncIntro": "Keep one logbook on all your devices. Put a file in your own cloud storage, such as iCloud Drive, Google Drive or OneDrive, and open the same file on your other devices.",
+  "syncPrivacy": "No account needed. Only your cloud app moves the file; AquaRecover has no server and never receives your logbook.",
+  "syncCreateFile": "Create sync file",
+  "syncOpenFile": "Open existing file",
+  "syncFile": "File",
+  "lastSync": "Last sync",
+  "syncing": "Syncing…",
+  "syncNow": "Sync now",
+  "syncDisconnect": "Stop syncing",
+  "syncDisconnectTitle": "Stop syncing on this device?",
+  "syncDisconnectBody": "Your logbook stays on this device, and the file stays in your cloud storage.",
+  "syncMediaNote": "Dives, sites and profiles are synced. Photos and videos stay on the device they are on; “Link photos by capture time” finds them again on another one.",
+  "backup": "Backup",
+  "backupBody": "Save the whole logbook to a file. Restoring adds the dives that are missing, including deleted ones, and keeps everything you have.",
+  "createBackup": "Create backup",
+  "restoreBackup": "Restore backup",
+  "backupRestored": "Backup restored",
+  "backupRestoredBody": "{count, plural, =0{Every dive in the backup is already in your logbook.} =1{1 dive came back.} other{{count} dives came back.}}",
+  "@backupRestoredBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncUnavailable": "The sync file can’t be reached. Check your connection and that the file still exists in your cloud storage. Your logbook on this device is safe.",
+  "syncNotALogbook": "This file is not an AquaRecover logbook, or it is damaged. It was not changed.",
+  "syncNewerVersion": "This file comes from a newer version of AquaRecover. Update the app on this device first.",
   "noSearchResults": "No matching dives",
   "somethingWentWrong": "Something went wrong",
   "diveMediaLinkedBody": "{count, plural, =0{No new photos or videos from this dive were found.} =1{1 photo or video was linked.} other{{count} photos and videos were linked.}}",

@@ -1735,6 +1735,92 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchDives => 'Search dives';
 
   @override
+  String get syncAndBackup => 'Sync and backup';
+
+  @override
+  String get sync => 'Sync';
+
+  @override
+  String get syncIntro =>
+      'Keep one logbook on all your devices. Put a file in your own cloud storage, such as iCloud Drive, Google Drive or OneDrive, and open the same file on your other devices.';
+
+  @override
+  String get syncPrivacy =>
+      'No account needed. Only your cloud app moves the file; AquaRecover has no server and never receives your logbook.';
+
+  @override
+  String get syncCreateFile => 'Create sync file';
+
+  @override
+  String get syncOpenFile => 'Open existing file';
+
+  @override
+  String get syncFile => 'File';
+
+  @override
+  String get lastSync => 'Last sync';
+
+  @override
+  String get syncing => 'Syncing…';
+
+  @override
+  String get syncNow => 'Sync now';
+
+  @override
+  String get syncDisconnect => 'Stop syncing';
+
+  @override
+  String get syncDisconnectTitle => 'Stop syncing on this device?';
+
+  @override
+  String get syncDisconnectBody =>
+      'Your logbook stays on this device, and the file stays in your cloud storage.';
+
+  @override
+  String get syncMediaNote =>
+      'Dives, sites and profiles are synced. Photos and videos stay on the device they are on; “Link photos by capture time” finds them again on another one.';
+
+  @override
+  String get backup => 'Backup';
+
+  @override
+  String get backupBody =>
+      'Save the whole logbook to a file. Restoring adds the dives that are missing, including deleted ones, and keeps everything you have.';
+
+  @override
+  String get createBackup => 'Create backup';
+
+  @override
+  String get restoreBackup => 'Restore backup';
+
+  @override
+  String get backupRestored => 'Backup restored';
+
+  @override
+  String backupRestoredBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dives came back.',
+      one: '1 dive came back.',
+      zero: 'Every dive in the backup is already in your logbook.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncUnavailable =>
+      'The sync file can’t be reached. Check your connection and that the file still exists in your cloud storage. Your logbook on this device is safe.';
+
+  @override
+  String get syncNotALogbook =>
+      'This file is not an AquaRecover logbook, or it is damaged. It was not changed.';
+
+  @override
+  String get syncNewerVersion =>
+      'This file comes from a newer version of AquaRecover. Update the app on this device first.';
+
+  @override
   String get noSearchResults => 'No matching dives';
 
   @override

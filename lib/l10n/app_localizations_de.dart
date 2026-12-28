@@ -1756,6 +1756,92 @@ class AppLocalizationsDe extends AppLocalizations {
   String get searchDives => 'Tauchgänge suchen';
 
   @override
+  String get syncAndBackup => 'Sync und Sicherung';
+
+  @override
+  String get sync => 'Sync';
+
+  @override
+  String get syncIntro =>
+      'Ein Logbuch auf all deinen Geräten: Lege eine Datei in deinem eigenen Cloud-Speicher ab, etwa in iCloud Drive, Google Drive oder OneDrive, und öffne dieselbe Datei auf deinen anderen Geräten.';
+
+  @override
+  String get syncPrivacy =>
+      'Kein Konto nötig. Nur deine Cloud-App überträgt die Datei. AquaRecover hat keinen Server und erhält dein Logbuch nie.';
+
+  @override
+  String get syncCreateFile => 'Sync-Datei anlegen';
+
+  @override
+  String get syncOpenFile => 'Vorhandene Datei öffnen';
+
+  @override
+  String get syncFile => 'Datei';
+
+  @override
+  String get lastSync => 'Letzter Sync';
+
+  @override
+  String get syncing => 'Wird abgeglichen …';
+
+  @override
+  String get syncNow => 'Jetzt abgleichen';
+
+  @override
+  String get syncDisconnect => 'Sync beenden';
+
+  @override
+  String get syncDisconnectTitle => 'Sync auf diesem Gerät beenden?';
+
+  @override
+  String get syncDisconnectBody =>
+      'Dein Logbuch bleibt auf diesem Gerät, und die Datei bleibt in deinem Cloud-Speicher.';
+
+  @override
+  String get syncMediaNote =>
+      'Abgeglichen werden Tauchgänge, Plätze und Profile. Fotos und Videos bleiben auf dem jeweiligen Gerät. „Fotos nach Aufnahmezeit verknüpfen“ findet sie auf einem anderen wieder.';
+
+  @override
+  String get backup => 'Sicherung';
+
+  @override
+  String get backupBody =>
+      'Speichere das ganze Logbuch in einer Datei. Beim Wiederherstellen kommen fehlende Tauchgänge zurück, auch gelöschte. Alles Vorhandene bleibt.';
+
+  @override
+  String get createBackup => 'Sicherung anlegen';
+
+  @override
+  String get restoreBackup => 'Sicherung wiederherstellen';
+
+  @override
+  String get backupRestored => 'Sicherung wiederhergestellt';
+
+  @override
+  String backupRestoredBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Tauchgänge sind zurück.',
+      one: '1 Tauchgang ist zurück.',
+      zero: 'Alle Tauchgänge aus der Sicherung sind schon in deinem Logbuch.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncUnavailable =>
+      'Die Sync-Datei ist nicht erreichbar. Prüfe deine Verbindung und ob die Datei noch in deinem Cloud-Speicher liegt. Dein Logbuch auf diesem Gerät ist sicher.';
+
+  @override
+  String get syncNotALogbook =>
+      'Diese Datei ist kein AquaRecover-Logbuch oder sie ist beschädigt. Sie wurde nicht verändert.';
+
+  @override
+  String get syncNewerVersion =>
+      'Diese Datei stammt aus einer neueren Version von AquaRecover. Aktualisiere zuerst die App auf diesem Gerät.';
+
+  @override
   String get noSearchResults => 'Keine passenden Tauchgänge';
 
   @override

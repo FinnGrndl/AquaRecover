@@ -7,6 +7,8 @@ import '../../core/logbook/dive_export.dart';
 import '../../core/logbook/dive_log.dart';
 import '../../core/logbook/dive_log_importer.dart';
 import '../../core/logbook/dive_log_store.dart';
+import '../../core/logbook/sync_file.dart';
+import '../../core/logbook/sync_settings.dart';
 import '../../core/logbook/uddf.dart';
 import '../../l10n/l10n.dart';
 import '../../l10n/model_labels.dart';
@@ -17,16 +19,29 @@ import 'dive_site_map.dart';
 import 'dive_statistics_page.dart';
 import 'logbook_controller.dart';
 import 'logbook_media.dart';
+import 'logbook_sync.dart';
+import 'logbook_sync_page.dart';
 import 'logbook_widgets.dart';
 import '../../shared/widgets/app_dialog.dart';
 
 /// The dive logbook: every dive as a list or its sites on a map. It lives
 /// only on the device.
 class LogbookPage extends StatefulWidget {
-  const LogbookPage({super.key, this.store, this.media, this.mapBuilder});
+  const LogbookPage({
+    super.key,
+    this.store,
+    this.media,
+    this.mapBuilder,
+    this.syncAccess,
+    this.syncSettings,
+  });
 
   final DiveLogStore? store;
   final LogbookMedia? media;
+
+  /// Replace the system file dialogs and their settings in tests.
+  final SyncFileAccess? syncAccess;
+  final SyncSettingsStore? syncSettings;
 
   /// Replaces the OpenStreetMap view, for tests without network.
   final DiveMapBuilder? mapBuilder;
@@ -42,6 +57,11 @@ class _LogbookPageState extends State<LogbookPage> {
     store: widget.store,
   );
   late final LogbookMedia _media = widget.media ?? const LogbookMedia();
+  late final LogbookSync _sync = LogbookSync(
+    _controller,
+    access: widget.syncAccess,
+    settings: widget.syncSettings,
+  );
   var _view = _View.list;
 
   /// The dive shown beside the list on wide screens.
@@ -66,11 +86,12 @@ class _LogbookPageState extends State<LogbookPage> {
   @override
   void initState() {
     super.initState();
-    _controller.load().catchError((Object _) {});
+    _controller.load().then((_) => _sync.start()).catchError((Object _) {});
   }
 
   @override
   void dispose() {
+    _sync.dispose();
     _controller.dispose();
     _search.dispose();
     super.dispose();
@@ -270,6 +291,13 @@ class _LogbookPageState extends State<LogbookPage> {
     ),
   );
 
+  Future<void> _showSync() => Navigator.of(context).push(
+    CupertinoPageRoute<void>(
+      builder: (_) =>
+          LogbookSyncPage(controller: _controller, sync: _sync, media: _media),
+    ),
+  );
+
   void _showStatistics() => Navigator.of(context).push(
     CupertinoPageRoute<void>(
       builder: (_) => DiveStatisticsPage(log: _controller.log),
@@ -455,6 +483,10 @@ class _LogbookPageState extends State<LogbookPage> {
             CupertinoActionSheetAction(
               onPressed: () => run(_import),
               child: Text(l10n.importLog),
+            ),
+            CupertinoActionSheetAction(
+              onPressed: () => run(_showSync),
+              child: Text(l10n.syncAndBackup),
             ),
             if (hasDives) ...[
               if (_media.hasPhotoLibrary)

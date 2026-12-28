@@ -2900,6 +2900,144 @@ abstract class AppLocalizations {
   /// **'Search dives'**
   String get searchDives;
 
+  /// No description provided for @syncAndBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync and backup'**
+  String get syncAndBackup;
+
+  /// No description provided for @sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get sync;
+
+  /// No description provided for @syncIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep one logbook on all your devices. Put a file in your own cloud storage, such as iCloud Drive, Google Drive or OneDrive, and open the same file on your other devices.'**
+  String get syncIntro;
+
+  /// No description provided for @syncPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'No account needed. Only your cloud app moves the file; AquaRecover has no server and never receives your logbook.'**
+  String get syncPrivacy;
+
+  /// No description provided for @syncCreateFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Create sync file'**
+  String get syncCreateFile;
+
+  /// No description provided for @syncOpenFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Open existing file'**
+  String get syncOpenFile;
+
+  /// No description provided for @syncFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get syncFile;
+
+  /// No description provided for @lastSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Last sync'**
+  String get lastSync;
+
+  /// No description provided for @syncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get syncing;
+
+  /// No description provided for @syncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get syncNow;
+
+  /// No description provided for @syncDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop syncing'**
+  String get syncDisconnect;
+
+  /// No description provided for @syncDisconnectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop syncing on this device?'**
+  String get syncDisconnectTitle;
+
+  /// No description provided for @syncDisconnectBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your logbook stays on this device, and the file stays in your cloud storage.'**
+  String get syncDisconnectBody;
+
+  /// No description provided for @syncMediaNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Dives, sites and profiles are synced. Photos and videos stay on the device they are on; “Link photos by capture time” finds them again on another one.'**
+  String get syncMediaNote;
+
+  /// No description provided for @backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get backup;
+
+  /// No description provided for @backupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the whole logbook to a file. Restoring adds the dives that are missing, including deleted ones, and keeps everything you have.'**
+  String get backupBody;
+
+  /// No description provided for @createBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Create backup'**
+  String get createBackup;
+
+  /// No description provided for @restoreBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore backup'**
+  String get restoreBackup;
+
+  /// No description provided for @backupRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup restored'**
+  String get backupRestored;
+
+  /// No description provided for @backupRestoredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Every dive in the backup is already in your logbook.} =1{1 dive came back.} other{{count} dives came back.}}'**
+  String backupRestoredBody(int count);
+
+  /// No description provided for @syncUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The sync file can’t be reached. Check your connection and that the file still exists in your cloud storage. Your logbook on this device is safe.'**
+  String get syncUnavailable;
+
+  /// No description provided for @syncNotALogbook.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is not an AquaRecover logbook, or it is damaged. It was not changed.'**
+  String get syncNotALogbook;
+
+  /// No description provided for @syncNewerVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'This file comes from a newer version of AquaRecover. Update the app on this device first.'**
+  String get syncNewerVersion;
+
   /// No description provided for @noSearchResults.
   ///
   /// In en, this message translates to:
