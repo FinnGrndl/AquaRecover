@@ -84,7 +84,7 @@ DiveLog syncDiveLogs(DiveLog local, DiveLog remote) {
   final byId = <String, DiveSite>{};
   for (final site in [...local.sites, ...remote.sites]) {
     final other = byId[site.id];
-    byId[site.id] = other == null ? site : _later(other, site);
+    byId[site.id] = other == null ? site : _joinSites([other, site]);
   }
   final sites = <DiveSite>[];
   final alias = <String, String>{};
@@ -101,7 +101,7 @@ DiveLog syncDiveLogs(DiveLog local, DiveLog remote) {
     final id = group
         .map((s) => s.id)
         .reduce((a, b) => a.compareTo(b) < 0 ? a : b);
-    final winner = group.reduce(_later);
+    final winner = _joinSites(group);
     for (final site in group) {
       alias[site.id] = id;
     }
@@ -119,6 +119,7 @@ DiveLog syncDiveLogs(DiveLog local, DiveLog remote) {
   final localDives = {for (final d in local.dives) d.id: d};
   final remoteDives = {for (final d in remote.dives) d.id: d};
   final dives = <String, Dive>{};
+  final fallen = <Dive>[];
   for (final id in {...localDives.keys, ...remoteDives.keys}) {
     final mine = localDives[id];
     final theirs = remoteDives[id];
@@ -129,7 +130,10 @@ DiveLog syncDiveLogs(DiveLog local, DiveLog remote) {
         : _laterDive(mine, theirs);
     final deletedAt = deleted[id];
     if (deletedAt != null) {
-      if (!_time(dive.updatedAt).isAfter(deletedAt)) continue;
+      if (!_time(dive.updatedAt).isAfter(deletedAt)) {
+        if (mine != null && mine.media.isNotEmpty) fallen.add(mine);
+        continue;
+      }
       deleted.remove(id);
     }
     if (alias[dive.siteId] case final siteId?) {
@@ -161,7 +165,24 @@ DiveLog syncDiveLogs(DiveLog local, DiveLog remote) {
     final dropped = dives.remove(drop)!;
     deleted[drop] = _time(dropped.updatedAt);
     dives[keep] = withMediaDepths(
-      _laterDive(mine, twin).copyWith(id: keep, media: mine.media),
+      _joinTwins(mine, twin).copyWith(id: keep, media: mine.media),
+    );
+  }
+
+  // Another device joined such a pair and dropped the dive this one linked
+  // its photos to: they move on to the dive that stayed.
+  for (final gone in fallen) {
+    final heir = dives.values.where((d) => _sameDive(d, gone)).firstOrNull;
+    if (heir == null) continue;
+    final keys = {for (final m in heir.media) m.key};
+    dives[heir.id] = withMediaDepths(
+      heir.copyWith(
+        media: [
+          ...heir.media,
+          for (final m in gone.media)
+            if (keys.add(m.key)) m,
+        ],
+      ),
     );
   }
 
@@ -173,8 +194,9 @@ DiveLog syncDiveLogs(DiveLog local, DiveLog remote) {
 }
 
 /// Puts the dives of a backup back that [local] no longer has, including
-/// deleted ones. Dives still in [local] keep their later version. Returns the
-/// log and how many dives came back.
+/// deleted ones. Dives still in [local] keep their later version, also when
+/// they are there under another id because two devices imported them. Returns
+/// the log and how many dives came back.
 (DiveLog, int) restoreDiveLog(DiveLog local, DiveLog backup, DateTime now) {
   final kept = {for (final d in local.dives) d.id};
   final before = local.dives.length;
@@ -184,8 +206,11 @@ DiveLog syncDiveLogs(DiveLog local, DiveLog remote) {
       sites: backup.sites,
       dives: [
         for (final d in backup.dives)
-          // A fresh change is later than the deletion it undoes.
-          kept.contains(d.id) ? d : d.copyWith(updatedAt: now),
+          if (kept.contains(d.id))
+            d
+          else if (!local.dives.any((mine) => _sameDive(mine, d)))
+            // A fresh change is later than the deletion it undoes.
+            d.copyWith(updatedAt: now),
       ],
     ),
   );
@@ -196,14 +221,31 @@ final _never = DateTime.utc(1970);
 
 DateTime _time(DateTime? t) => t ?? _never;
 
-/// The later version, except that one without a position never hides where
-/// the place is. The same on every device, also when the times are equal.
-DiveSite _later(DiveSite a, DiveSite b) {
-  if (a.hasPosition != b.hasPosition) return a.hasPosition ? a : b;
-  final order = _time(a.updatedAt).compareTo(_time(b.updatedAt));
-  if (order != 0) return order > 0 ? a : b;
+/// The latest version of one place. A version without a position never hides
+/// where the place is, so the latest known position is kept with it. The same
+/// on every device, also when the times are equal.
+DiveSite _joinSites(List<DiveSite> versions) {
   String key(DiveSite s) => '${s.name}\n${s.latitude}\n${s.longitude}';
-  return key(a).compareTo(key(b)) >= 0 ? a : b;
+  int order(DiveSite a, DiveSite b) {
+    final byTime = _time(a.updatedAt).compareTo(_time(b.updatedAt));
+    if (byTime != 0) return byTime;
+    if (a.hasPosition != b.hasPosition) return a.hasPosition ? 1 : -1;
+    return key(a).compareTo(key(b));
+  }
+
+  DiveSite latest(Iterable<DiveSite> sites) =>
+      sites.reduce((a, b) => order(a, b) >= 0 ? a : b);
+  final winner = latest(versions);
+  final located = versions.where((s) => s.hasPosition);
+  if (winner.hasPosition || located.isEmpty) return winner;
+  final place = latest(located);
+  return DiveSite(
+    id: winner.id,
+    name: winner.name,
+    latitude: place.latitude,
+    longitude: place.longitude,
+    updatedAt: winner.updatedAt,
+  );
 }
 
 Dive _laterDive(Dive a, Dive b) {
@@ -211,6 +253,41 @@ Dive _laterDive(Dive a, Dive b) {
   if (order != 0) return order > 0 ? a : b;
   String key(Dive d) => jsonEncode(d.copyWith(media: const []).toJson());
   return key(a).compareTo(key(b)) >= 0 ? a : b;
+}
+
+/// One dive out of two imports of it: the later one, with what only the
+/// other says filled in, and both notes when they differ.
+Dive _joinTwins(Dive a, Dive b) {
+  final later = _laterDive(a, b);
+  final other = identical(later, a) ? b : a;
+  final notes = later.notes.contains(other.notes)
+      ? later.notes
+      : other.notes.contains(later.notes)
+      ? other.notes
+      : '${later.notes}\n\n${other.notes}';
+  final joined = later.copyWith(
+    number: later.number > 0 ? later.number : other.number,
+    siteId: later.siteId ?? other.siteId,
+    waterTemperature: later.waterTemperature ?? other.waterTemperature,
+    buddy: later.buddy.isEmpty ? other.buddy : later.buddy,
+    notes: notes,
+    samples: later.samples.isEmpty ? other.samples : later.samples,
+    tankVolume: later.tankVolume ?? other.tankVolume,
+    startPressure: later.startPressure ?? other.startPressure,
+    endPressure: later.endPressure ?? other.endPressure,
+    oxygenPercent: later.oxygenPercent ?? other.oxygenPercent,
+    visibility: later.visibility ?? other.visibility,
+    weight: later.weight ?? other.weight,
+    rating: later.rating > 0 ? later.rating : other.rating,
+    sightings: {...later.sightings, ...other.sightings}.toList(),
+  );
+  String content(Dive d) => jsonEncode(d.toJson());
+  if (content(joined) == content(later)) return later;
+  // Later than both, so that neither half wins against the whole on a device
+  // that still has it.
+  return joined.copyWith(
+    updatedAt: _time(later.updatedAt).add(const Duration(milliseconds: 1)),
+  );
 }
 
 /// Strict on purpose: joining two different dives would lose one.
