@@ -2371,6 +2371,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolFormat => 'Format';
 
   @override
+  String get toolDepth => 'Depth';
+
+  @override
+  String get toolDepthHint =>
+      'Shows or hides depth and temperature in the movie';
+
+  @override
   String get toolMotion => 'Motion';
 
   @override

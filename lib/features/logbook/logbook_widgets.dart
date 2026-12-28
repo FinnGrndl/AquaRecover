@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import '../../shared/widgets/app_tooltip.dart';
 
 import '../../core/logbook/dive_log.dart';
+import '../../core/logbook/media_matching.dart';
 import '../../core/timeline/timeline_project.dart';
 import '../../l10n/l10n.dart';
 import '../timeline/timeline_theme.dart';
@@ -189,6 +190,7 @@ TimelineProject movieFromDive(
   List<({String path, bool isVideo, double? seconds})> media, {
   required String id,
   required String name,
+  List<List<ClipReading>> readings = const [],
 }) {
   final clips = <TimelineClip>[];
   for (final item in media) {
@@ -202,6 +204,7 @@ TimelineProject movieFromDive(
         transition: clips.isEmpty
             ? ClipTransition.cut
             : ClipTransition.crossfade,
+        readings: readings.elementAtOrNull(clips.length) ?? const [],
       ),
     );
   }
@@ -213,3 +216,21 @@ String gasName(AppLocalizations l10n, double oxygenPercent) =>
     (oxygenPercent - 21).abs() < .5
     ? l10n.gasAir
     : l10n.gasNitrox(l10n.decimal(oxygenPercent, digits: 0));
+
+/// The depth and temperature of [dive] while a clip was filmed, as shown in
+/// the movie: "18.4 m · 24 °C".
+List<ClipReading> clipReadings(
+  AppLocalizations l10n,
+  Dive dive,
+  DateTime capturedAt, {
+  double seconds = 0,
+}) => [
+  for (final r in readingsDuring(dive, capturedAt, seconds: seconds))
+    ClipReading(
+      r.seconds,
+      [
+        l10n.depthValue(r.depth),
+        if (r.temperature case final celsius?) l10n.temperatureValue(celsius),
+      ].join(' · '),
+    ),
+];

@@ -92,9 +92,20 @@ class PreviewScene {
         (id) => videos.playerFor(id) != null,
       ))
         _mainClip(clip, alpha, context),
-      for (final layer in frame.layers) _layer(layer, context),
+      ...{
+        for (final layer in frame.layers)
+          _layerKey(layer.layer): _layer(layer, context),
+      }.values,
     ];
   }
+
+  /// One key for all readings of a clip, so the last text stays on screen
+  /// until the next one is drawn.
+  static String _layerKey(PlanLayer layer) => switch (layer.source) {
+    GeneratedSource(spec: TitleTexture()) when layer.ownerClipId != null =>
+      'preview-reading-${layer.ownerClipId}',
+    _ => 'preview-layer-${layer.id}',
+  };
 
   /// The main clips to draw with their opacity. A crossfade draws the
   /// outgoing clip opaque under the incoming one at its dissolve alpha. When
@@ -227,7 +238,7 @@ class PreviewScene {
         );
     }
     return Positioned.fromRect(
-      key: ValueKey('preview-layer-${layer.id}'),
+      key: ValueKey(_layerKey(layer)),
       rect: PreviewGeometry.layerRect(item.key, paint.scale),
       child: Transform.rotate(
         angle: PreviewGeometry.layerRadians(item.key),

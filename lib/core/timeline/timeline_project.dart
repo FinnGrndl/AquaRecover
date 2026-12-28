@@ -72,6 +72,28 @@ enum FadeColor {
 /// Slow zoom for stills, the classic "Ken Burns" move.
 enum ClipMotion { none, zoomIn, zoomOut }
 
+/// A reading shown over a clip from [seconds] of its source on, such as
+/// "18.4 m". Bound to source time, so it stays right however the clip is
+/// trimmed, split, sped up, or moved.
+class ClipReading {
+  const ClipReading(this.seconds, this.text);
+
+  final double seconds;
+  final String text;
+
+  Map<String, Object?> toJson() => {'t': seconds, 'text': text};
+
+  factory ClipReading.fromJson(Map<String, Object?> json) =>
+      ClipReading(jsonDouble(json, 't', 0), json['text'] as String? ?? '');
+
+  @override
+  bool operator ==(Object other) =>
+      other is ClipReading && other.seconds == seconds && other.text == text;
+
+  @override
+  int get hashCode => Object.hash(seconds, text);
+}
+
 /// One item on the main track: a photo shown for [stillSeconds] or the
 /// `[sourceStart, sourceEnd)` range of a video played at [speed], with its own
 /// grade, fades, and effects.
@@ -95,6 +117,7 @@ class TimelineClip {
     this.fadeOut = 0,
     this.fadeColor = FadeColor.black,
     this.effects = const [],
+    this.readings = const [],
   });
 
   static const defaultStillSeconds = 3.0;
@@ -139,6 +162,10 @@ class TimelineClip {
 
   /// Effects in the order they apply.
   final List<ClipEffect> effects;
+
+  /// Dive computer readings by source time, shown when the project's
+  /// [TimelineProject.showReadings] is on.
+  final List<ClipReading> readings;
 
   bool get isVideo => kind == TimelineClipKind.video;
 
@@ -191,6 +218,7 @@ class TimelineClip {
     double? fadeOut,
     FadeColor? fadeColor,
     List<ClipEffect>? effects,
+    List<ClipReading>? readings,
   }) => TimelineClip(
     id: id ?? this.id,
     path: path ?? this.path,
@@ -210,6 +238,7 @@ class TimelineClip {
     fadeOut: fadeOut ?? this.fadeOut,
     fadeColor: fadeColor ?? this.fadeColor,
     effects: effects ?? this.effects,
+    readings: readings ?? this.readings,
   );
 
   /// Splits the clip at [localSeconds] from its start, or returns `null` when
@@ -262,6 +291,8 @@ class TimelineClip {
     'fadeOut': fadeOut,
     'fadeColor': fadeColor.name,
     'effects': [for (final effect in effects) effect.toJson()],
+    if (readings.isNotEmpty)
+      'readings': [for (final reading in readings) reading.toJson()],
   };
 
   factory TimelineClip.fromJson(Map<String, Object?> json) => TimelineClip(
@@ -302,6 +333,10 @@ class TimelineClip {
     ).clamp(0.0, maxFadeSeconds).toDouble(),
     fadeColor: enumByName(FadeColor.values, json['fadeColor'], FadeColor.black),
     effects: ClipEffect.listFromJson(json, 'effects'),
+    readings: [
+      for (final reading in jsonMaps(json, 'readings'))
+        ClipReading.fromJson(reading),
+    ],
   );
 }
 
@@ -319,6 +354,7 @@ class TimelineProject {
     this.clips = const [],
     this.overlays = const [],
     this.audioClips = const [],
+    this.showReadings = true,
   });
 
   /// Version 2 added speed, volume, fades, effects, dip transitions, overlays,
@@ -338,6 +374,11 @@ class TimelineProject {
 
   /// Audio items; the compiler trims them to [duration].
   final List<TimelineAudioClip> audioClips;
+
+  /// Shows the clips' [TimelineClip.readings] in the movie.
+  final bool showReadings;
+
+  bool get hasReadings => clips.any((clip) => clip.readings.isNotEmpty);
 
   /// Output size in pixels, even on both sides for H.264.
   ({int width, int height}) get outputSize {
@@ -363,6 +404,7 @@ class TimelineProject {
     List<TimelineClip>? clips,
     List<TimelineOverlay>? overlays,
     List<TimelineAudioClip>? audioClips,
+    bool? showReadings,
   }) => TimelineProject(
     id: id,
     name: name ?? this.name,
@@ -373,6 +415,7 @@ class TimelineProject {
     clips: clips ?? this.clips,
     overlays: overlays ?? this.overlays,
     audioClips: audioClips ?? this.audioClips,
+    showReadings: showReadings ?? this.showReadings,
   );
 
   Map<String, Object?> toJson() => {
@@ -387,6 +430,7 @@ class TimelineProject {
     'clips': [for (final clip in clips) clip.toJson()],
     'overlays': [for (final overlay in overlays) overlay.toJson()],
     'audio': [for (final audio in audioClips) audio.toJson()],
+    'showReadings': showReadings,
   };
 
   factory TimelineProject.fromJson(Map<String, Object?> json) {
@@ -426,6 +470,7 @@ class TimelineProject {
         for (final audio in jsonMaps(json, 'audio'))
           TimelineAudioClip.fromJson(audio),
       ],
+      showReadings: json['showReadings'] != false,
     );
   }
 }

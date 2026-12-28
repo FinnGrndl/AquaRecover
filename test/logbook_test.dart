@@ -6,6 +6,8 @@ import 'package:aqua_recover/core/logbook/dive_log.dart';
 import 'package:aqua_recover/core/logbook/dive_log_store.dart';
 import 'package:aqua_recover/core/logbook/media_matching.dart';
 import 'package:aqua_recover/core/logbook/uddf.dart';
+import 'package:aqua_recover/core/timeline/timeline_project.dart';
+import 'package:aqua_recover/core/timeline/timeline_render_plan.dart';
 import 'package:aqua_recover/features/logbook/logbook_widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xml/xml.dart';
@@ -246,5 +248,104 @@ void main() {
     expect(project.clips.map((c) => c.path), ['/a.jpg', '/b.mov']);
     expect(project.clips.last.sourceEnd, 12);
     expect(project.name, '#7 Blue Hole');
+  });
+
+  group('depth in a dive movie', () {
+    final dive = Dive(
+      id: 'd',
+      number: 1,
+      start: DateTime(2026, 5, 1, 10),
+      samples: const [
+        DiveSample(seconds: 0, depth: 0, temperature: 26),
+        DiveSample(seconds: 100, depth: 20),
+        DiveSample(seconds: 200, depth: 20, temperature: 24),
+        DiveSample(seconds: 300, depth: 0),
+      ],
+    );
+    DateTime at(int s) => dive.start.add(Duration(seconds: s));
+
+    test('reads depth and temperature along a clip', () {
+      final readings = readingsDuring(dive, at(50), seconds: 10);
+      expect(readings, hasLength(11));
+      expect(readings.first.depth, closeTo(10, 1e-9));
+      expect(readings.last.depth, closeTo(12, 1e-9));
+      expect(readings.last.temperature, 26);
+      expect(readingsDuring(dive, at(250)).single.temperature, 24);
+      expect(readingsDuring(dive, at(400)), isEmpty);
+      // Before the descent there is no depth yet.
+      expect(readingsDuring(dive, at(-5), seconds: 10).first.seconds, 5);
+      expect(
+        readingsDuring(dive, at(0), seconds: 300, maxCount: 60),
+        hasLength(60),
+      );
+    });
+
+    TimelineProject movie({TimelineClip Function(TimelineClip)? edit}) {
+      const clip = TimelineClip(
+        id: 'a',
+        path: '/a.mov',
+        kind: TimelineClipKind.video,
+        sourceDuration: 10,
+        readings: [
+          ClipReading(0, '5 m'),
+          ClipReading(3, '6 m'),
+          ClipReading(3.5, '7 m'),
+          ClipReading(6, '6 m'),
+          ClipReading(8, '9 m'),
+        ],
+      );
+      return TimelineProject(id: 'p', clips: [edit?.call(clip) ?? clip]);
+    }
+
+    List<(double, double, String)> shown(TimelineProject project) => [
+      for (final layer in TimelineCompiler.compile(project).layers)
+        (
+          layer.start,
+          layer.duration,
+          ((layer.source as GeneratedSource).spec as TitleTexture).title.text,
+        ),
+    ];
+
+    test('changes with the clip and never flickers', () {
+      expect(shown(movie()), [
+        (0.0, 3.0, '5 m'),
+        (3.0, 5.0, '6 m'),
+        (8.0, 2.0, '9 m'),
+      ]);
+    });
+
+    test('follows trims and speed', () {
+      final edited = movie(edit: (c) => c.copyWith(sourceStart: 4, speed: 2));
+      expect(shown(edited), [
+        (0.0, 1.0, '7 m'),
+        (1.0, 1.0, '6 m'),
+        (2.0, 1.0, '9 m'),
+      ]);
+    });
+
+    test('can be hidden and survives saving', () {
+      final hidden = movie().copyWith(showReadings: false);
+      expect(shown(hidden), isEmpty);
+      final back = TimelineProject.fromJson(
+        (jsonDecode(jsonEncode(hidden.toJson())) as Map).cast(),
+      );
+      expect(back.showReadings, isFalse);
+      expect(back.clips.single.readings, movie().clips.single.readings);
+    });
+
+    test('a long movie keeps a bounded number of layers', () {
+      final project = movie(
+        edit: (c) => TimelineClip(
+          id: 'a',
+          path: '/a.mov',
+          kind: TimelineClipKind.video,
+          sourceDuration: 600,
+          readings: [
+            for (var i = 0; i < 600; i++) ClipReading(i.toDouble(), '$i m'),
+          ],
+        ),
+      );
+      expect(shown(project).length, lessThanOrEqualTo(60));
+    });
   });
 }

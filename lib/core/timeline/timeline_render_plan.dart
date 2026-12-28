@@ -586,6 +586,15 @@ abstract final class TimelineCompiler {
 
   static const _slideFraction = 0.08;
 
+  /// Most reading changes a movie shows; each one is a texture and a layer.
+  static const maxReadings = 60;
+
+  /// Shortest time a reading stays, so the digits do not flicker.
+  static const minReadingSeconds = 1.0;
+
+  /// The look of a reading: small white text on a dark rounded box.
+  static const readingFontScale = 0.05;
+
   static TimelineRenderPlan compile(
     TimelineProject project, {
     TitleAspectResolver? titleAspect,
@@ -634,6 +643,18 @@ abstract final class TimelineCompiler {
           height: height,
         ),
       );
+      if (project.showReadings) {
+        layers.addAll(
+          _readingLayers(
+            entry,
+            nextOverlap: nextOverlap,
+            minSeconds: math.max(minReadingSeconds, total / maxReadings),
+            width: width,
+            height: height,
+            titleAspect: titleAspect,
+          ),
+        );
+      }
       final fades = clip.fades;
       if (clip.isVideo && clip.gain > 0) {
         audio.add(
@@ -1050,6 +1071,83 @@ abstract final class TimelineCompiler {
           ],
         );
       }
+    }
+  }
+
+  /// The readings of [entry]'s clip, one layer for each text, at the bottom
+  /// left. They dissolve together with the clip.
+  static Iterable<PlanLayer> _readingLayers(
+    TimelineEntry entry, {
+    required double nextOverlap,
+    required double minSeconds,
+    required int width,
+    required int height,
+    required TitleAspectResolver? titleAspect,
+  }) sync* {
+    final clip = entry.clip;
+    final shown = <(double, String)>[];
+    for (final reading in clip.readings) {
+      final t = clip.isVideo
+          ? (reading.seconds - clip.sourceStart) / clip.playbackSpeed
+          : 0.0;
+      if (t >= entry.duration - _epsilon) break;
+      // The last reading before the in point is the one shown at the start.
+      if (t <= 0) {
+        shown
+          ..clear()
+          ..add((0, reading.text));
+      } else if (shown.isEmpty || t - shown.last.$1 >= minSeconds - _epsilon) {
+        if (shown.isEmpty || shown.last.$2 != reading.text) {
+          shown.add((t, reading.text));
+        }
+      }
+    }
+    final visibility = [
+      if (entry.overlapIn > 0) _Pwl([(0, 0), (entry.overlapIn, 1)]),
+      if (nextOverlap > 0)
+        _Pwl([(entry.duration - nextOverlap, 1), (entry.duration, 0)]),
+    ];
+    final side = math.min(width, height);
+    final boxHeight = 0.05 * side;
+    for (final (index, (start, text)) in shown.indexed) {
+      if (text.trim().isEmpty) continue;
+      final end = index + 1 < shown.length
+          ? shown[index + 1].$1
+          : entry.duration;
+      final title = TitleSpec(
+        text: text,
+        style: TitleStyle.caption,
+        fontScale: readingFontScale * side / height,
+      );
+      final aspect =
+          titleAspect?.call(title, width, height) ?? 1 + 0.4 * text.length;
+      final boxWidth = boxHeight * aspect;
+      yield _layer(
+        '${clip.id}.reading$index',
+        clip.id,
+        GeneratedSource(
+          TitleTexture(
+            title,
+            width: boxWidth.round().clamp(1, maxTitleTextureWidth),
+            canvasWidth: width,
+            canvasHeight: height,
+          ),
+        ),
+        entry.start + start,
+        end - start,
+        _opacityKeys(
+          end - start,
+          [for (final ramp in visibility) ramp.shifted(-start)],
+          (t, opacity) => LayerKey(
+            t: t,
+            x: 0.045 * side,
+            y: height - 0.045 * side - boxHeight,
+            w: boxWidth,
+            h: boxHeight,
+            opacity: opacity,
+          ),
+        ),
+      );
     }
   }
 

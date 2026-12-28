@@ -67,6 +67,25 @@ Finder _keyPrefix(String prefix) => find.byWidgetPredicate((widget) {
 });
 
 void main() {
+  testWidgets('depth readings can be hidden and shown', (tester) async {
+    _phone(tester);
+    await _pumpEditor(
+      tester,
+      TimelineProject(
+        id: 'w',
+        clips: [
+          _photo.copyWith(readings: const [ClipReading(0, '18.4 m')]),
+        ],
+      ),
+    );
+    expect(_plan(tester).layers, hasLength(1));
+    await _tap(tester, 'timeline_tool_depth');
+    expect(_project(tester).showReadings, isFalse);
+    expect(_plan(tester).layers, isEmpty);
+    await _tap(tester, 'timeline_tool_depth');
+    expect(_plan(tester).layers, hasLength(1));
+  });
+
   testWidgets('the toolbar follows the selection', (tester) async {
     _phone(tester);
     await _pumpEditor(

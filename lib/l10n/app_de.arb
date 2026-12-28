@@ -644,6 +644,8 @@
   "toolText": "Text",
   "toolOverlay": "Overlay",
   "toolFormat": "Format",
+  "toolDepth": "Tiefe",
+  "toolDepthHint": "Blendet Tiefe und Temperatur im Film ein oder aus",
   "toolMotion": "Bewegung",
   "toolMore": "Mehr",
   "toolTransition": "Übergang",

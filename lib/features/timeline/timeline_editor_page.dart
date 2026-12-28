@@ -620,6 +620,17 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
             onPressed: empty ? null : () => _toggle('effects'),
           ),
           _item('format', CupertinoIcons.crop, l10n.toolFormat),
+          if (_controller.project.hasReadings)
+            TimelineToolItem(
+              id: 'depth',
+              icon: CupertinoIcons.gauge,
+              label: l10n.toolDepth,
+              hint: l10n.toolDepthHint,
+              active: _controller.project.showReadings,
+              onPressed: () => _controller.updateProject(
+                (p) => p.copyWith(showReadings: !p.showReadings),
+              ),
+            ),
         ];
       case ClipSelection():
         final video = _controller.selectedClip?.isVideo ?? false;

@@ -1419,6 +1419,14 @@
   "toolText": "Text",
   "toolOverlay": "Overlay",
   "toolFormat": "Format",
+  "toolDepth": "Depth",
+  "@toolDepth": {
+    "placeholders": {}
+  },
+  "toolDepthHint": "Shows or hides depth and temperature in the movie",
+  "@toolDepthHint": {
+    "placeholders": {}
+  },
   "toolMotion": "Motion",
   "toolMore": "More",
   "toolTransition": "Transition",

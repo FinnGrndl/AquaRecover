@@ -3962,6 +3962,18 @@ abstract class AppLocalizations {
   /// **'Format'**
   String get toolFormat;
 
+  /// No description provided for @toolDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Depth'**
+  String get toolDepth;
+
+  /// No description provided for @toolDepthHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows or hides depth and temperature in the movie'**
+  String get toolDepthHint;
+
   /// No description provided for @toolMotion.
   ///
   /// In en, this message translates to:

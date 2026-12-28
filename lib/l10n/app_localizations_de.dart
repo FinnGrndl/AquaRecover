@@ -2397,6 +2397,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get toolFormat => 'Format';
 
   @override
+  String get toolDepth => 'Tiefe';
+
+  @override
+  String get toolDepthHint =>
+      'Blendet Tiefe und Temperatur im Film ein oder aus';
+
+  @override
   String get toolMotion => 'Bewegung';
 
   @override

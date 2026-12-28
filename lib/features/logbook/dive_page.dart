@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../core/logbook/dive_log.dart';
 import '../../core/logbook/media_matching.dart';
+import '../../core/timeline/timeline_project.dart';
 import '../timeline/timeline_media_picker.dart';
 import '../timeline/timeline_projects_page.dart';
 import '../../l10n/l10n.dart';
@@ -484,14 +485,16 @@ class _DivePageState extends State<DivePage> {
       _busyWhile(() async {
         final l10n = context.l10n;
         final items = <({String path, bool isVideo, double? seconds})>[];
+        final readings = <List<ClipReading>>[];
         for (final m in media) {
           final path = await widget.media.filePath(m);
           if (path == null) continue;
-          items.add((
-            path: path,
-            isVideo: m.isVideo,
-            seconds: m.isVideo ? await probeVideoDuration(path) : null,
-          ));
+          final seconds = m.isVideo ? await probeVideoDuration(path) : null;
+          items.add((path: path, isVideo: m.isVideo, seconds: seconds));
+          readings.add([
+            if (m.capturedAt case final at?)
+              ...clipReadings(l10n, dive, at, seconds: seconds ?? 0),
+          ]);
         }
         if (items.isEmpty) {
           await _alert(l10n.mediaNotFound, l10n.mediaNotFoundBody);
@@ -502,6 +505,7 @@ class _DivePageState extends State<DivePage> {
           items,
           id: TimelineProjectsPage.newProjectId(),
           name: diveTitleIn(l10n, dive, site),
+          readings: readings,
         );
         await TimelineProjectsPage.open(context, project);
       });
