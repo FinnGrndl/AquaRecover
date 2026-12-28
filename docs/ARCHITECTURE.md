@@ -144,10 +144,19 @@ representative frame position and uses it in both the editor and export review;
 the position does not trim or otherwise change the exported timeline. Local
 video exports open with the app's video player.
 
-Scene statistics for a video come from five frames across the trimmed range, as
-on Android and Windows. `test/fixtures/water_colours.json` holds reference
+A clip under 40 seconds gets one correction from five frames across the trimmed
+range. A longer one follows the light, because red fades on the way down and
+returns on the way up: it is sampled every four seconds, at most 40 times, and
+each moment averages at least 12 seconds to either side, so a pan to open water
+does not make the colours pump. `VideoSceneSampling` in `video_cube_track.dart`
+defines these numbers, and `estimateSceneTrack` in `AquaMediaPipeline.swift`
+repeats them. Apple platforms blend the scene statistics by frame time. Timeline
+clips keep one correction.
+
+`test/fixtures/water_colours.json` holds reference
 colours for both renderers: a Dart test checks `UnderwaterProcessor` against it,
-and `tool/apple_colour_check` runs the Core Image kernels against it in CI. Core
+and `tool/apple_colour_check` runs the Core Image kernels against it in CI and
+exports a long clip that loses its red. Core
 Image compiles kernels at run time, so an app build alone cannot show that a
 kernel is broken. After an intended colour change, update the file and both
 renderers together.
@@ -165,14 +174,22 @@ Stills and previews on macOS also use Core Image, which adds HEIC and RAW
 decoding without a Dart fallback.
 
 Android and Windows have no AquaRecover shaders, so `VideoLutBaker` turns the
-restoration into a 33³ colour table first. It samples five frames from the
-trimmed range, stacks them into one scene sample for the statistics, and runs
+restoration into a 33³ colour table first. It stacks the sampled frames into one
+scene sample for the statistics, and runs
 `UnderwaterProcessor.bakeColorLattice`, the same per-pixel correction the still
 renderer uses, over every lattice colour. Each colour fills a 2×2 block so the
 local-structure term sees a flat region. A creative LUT is composed on top.
-Android hands the table to Media3 Transformer as a `SingleColorLut`, tone-mapping
-HDR clips to SDR first; Windows writes a `.cube` file next to an `ffmpeg`
-`lut3d` filter. The table cannot hold Retinex fusion, sharpening, or the
+Android hands the table to Media3 Transformer, tone-mapping HDR clips to SDR
+first; Windows writes a `.cube` file next to an `ffmpeg` `lut3d` filter.
+
+A long clip gets a `ColorCubeTrack`, one table per sample. On Android
+`TrackColorLut` blends the two nearest tables and uploads the result when it
+changes. `ffmpeg` cannot change a `lut3d` table while it runs, so Windows writes
+the blended tables, two per second and at most 480, as a raw video of 36³ Hald
+pictures and applies it with `haldclut`. The temporary file stays under 70 MB
+and is deleted after the export.
+
+A table cannot hold Retinex fusion, sharpening, or the
 vignette, so those stay Apple and stills only. Cancelling bumps a generation
 counter that stops jobs still sampling or baking, then cancels the running
 Transformer or kills the `ffmpeg` process.

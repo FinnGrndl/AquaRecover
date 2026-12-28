@@ -311,7 +311,8 @@ AquaRecover is photo-first. Video support is currently strongest on Apple
 platforms, where iOS and macOS share one AVFoundation and Core Image renderer.
 Android and Windows apply the same restoration as a baked 3D colour table, which
 matches the still renderer on smooth areas but skips the local detail fusion and
-sharpening. RAW video on macOS still needs a locally installed `ffmpeg` outside
+sharpening. In clips of 40 seconds or more the correction follows the light as
+you descend and ascend. RAW video on macOS still needs a locally installed `ffmpeg` outside
 the App Sandbox, and proprietary formats such as Blackmagic RAW, REDCODE RAW, and ProRes RAW are not
 implemented.
 
