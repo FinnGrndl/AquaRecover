@@ -64,6 +64,7 @@ import 'widgets/raw_video_dialog.dart';
 import 'widgets/setting_slider.dart';
 import 'widgets/video_frame_preview_tile.dart';
 import '../timeline/movie_from_queue.dart';
+import '../timeline/timeline_media_picker.dart';
 import '../timeline/timeline_projects_page.dart';
 import '../../shared/widgets/scrollbar_list_view.dart';
 import '../../shared/widgets/app_dialog.dart';
@@ -3870,6 +3871,19 @@ class _EditorPageState extends State<EditorPage> {
   Future<void> _makeMovieFromQueue() async {
     final selected = _selectedJob;
     if (selected != null) _editStates[selected.id] = _currentEditState;
+    // Lengths are known only for videos that were shown before.
+    for (final job in _jobs) {
+      if (job.kind != MediaKind.video || _videoDurations[job.id] != null) {
+        continue;
+      }
+      final seconds = await probeVideoDuration(job.inputPath);
+      if (!mounted) return;
+      if (seconds != null) {
+        _videoDurations[job.id] = Duration(
+          microseconds: (seconds * 1e6).round(),
+        );
+      }
+    }
     final project = movieFromQueue(
       _jobs,
       editStates: _editStates,
