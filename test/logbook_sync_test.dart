@@ -392,6 +392,40 @@ void main() {
       expect(decodeSyncFile(cloud.bytes!).dives, hasLength(2));
     });
 
+    test(
+      'a long logbook merges in the background without losing edits',
+      () async {
+        final samples = [
+          for (var i = 0; i < 25000; i++)
+            DiveSample(seconds: i.toDouble(), depth: i % 30),
+        ];
+        final cloud = _Cloud();
+        final a = _Device(
+          cloud,
+          DiveLog(dives: [_dive('d1', changed: 1).copyWith(samples: samples)]),
+        );
+        final b = _Device(
+          cloud,
+          DiveLog(dives: [_dive('d2', day: 2, changed: 1)]),
+        );
+        await a.start();
+        await a.sync.createFile();
+        await b.start();
+        final joined = b.sync.openFile();
+        // Edits while the merge runs elsewhere.
+        for (var i = 0; i < 5; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          await b.controller.updateDive(_dive('e$i', day: 10 + i));
+        }
+        await joined;
+        await b.sync.sync();
+        expect(b.sync.error, isNull);
+        expect(b.ids, {'d1', 'd2', 'e0', 'e1', 'e2', 'e3', 'e4'});
+        expect(b.controller.dive('d1')!.samples, hasLength(25000));
+        expect(decodeSyncFile(cloud.bytes!).dives, hasLength(7));
+      },
+    );
+
     test('offline keeps the logbook and says so', () async {
       final cloud = _Cloud();
       final phone = _Device(cloud, DiveLog(dives: [_dive('d1')]));

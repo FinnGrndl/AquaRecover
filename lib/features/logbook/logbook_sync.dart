@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 
@@ -113,25 +115,55 @@ class LogbookSync extends ChangeNotifier {
     _error = null;
     _notify();
     try {
-      final remote = decodeSyncFile(await _access.read(settings.file));
-      // No await between reading the log and replacing it, so an edit made
-      // meanwhile is never lost.
-      final merged = syncDiveLogs(_controller.log, remote);
+      final bytes = await _access.read(settings.file);
+      var local = _controller.log;
+      var (merged, contents) = await _merge(local, bytes);
+      // An edit made meanwhile must not be lost, so the merge starts over
+      // until the log it began with is still the current one.
+      while (!identical(local, _controller.log)) {
+        local = _controller.log;
+        (merged, contents) = await _merge(local, bytes);
+      }
       // A logbook opened again since then owns the local file; it picks the
       // rest up from the sync file.
       if (!_disposed) {
-        final saved = _controller.replaceFromSync(merged);
+        final saved = merged == null ? null : _controller.replaceLog(merged);
         _synced = _controller.log;
         await saved;
       }
-      if (!sameSyncContent(merged, remote)) {
-        await _access.write(settings.file, encodeSyncFile(merged));
-      }
+      if (contents != null) await _access.write(settings.file, contents);
       _settings = SyncSettings(file: settings.file, lastSync: DateTime.now());
       await _store.save(_settings);
     } on Object catch (error) {
       _error = error;
     }
+  }
+
+  /// Profile readings and file bytes above which a sync leaves the
+  /// interface's isolate. Smaller logs merge in a few milliseconds.
+  static const _isolateSamples = 20000;
+  static const _isolateBytes = 20000;
+
+  /// [local] merged with the file's [bytes], and the new contents of the
+  /// file. Either is `null` when nothing changes there.
+  static Future<(DiveLog?, Uint8List?)> _merge(
+    DiveLog local,
+    Uint8List bytes,
+  ) async {
+    (DiveLog?, Uint8List?) merge() {
+      final remote = decodeSyncFile(bytes);
+      final merged = syncDiveLogs(local, remote);
+      return (
+        jsonEncode(merged.toJson()) == jsonEncode(local.toJson())
+            ? null
+            : merged,
+        sameSyncContent(merged, remote) ? null : encodeSyncFile(merged),
+      );
+    }
+
+    final samples = local.dives.fold(0, (sum, d) => sum + d.samples.length);
+    final large = samples > _isolateSamples || bytes.length > _isolateBytes;
+    return large ? Isolate.run(merge) : merge();
   }
 
   void _notify() {

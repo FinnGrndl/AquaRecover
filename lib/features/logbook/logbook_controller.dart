@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 
 import '../../core/logbook/dive_log.dart';
@@ -107,11 +105,8 @@ class LogbookController extends ChangeNotifier {
     return added;
   }
 
-  /// Takes over the outcome of a sync, saving it when it says something new.
-  Future<void> replaceFromSync(DiveLog log) async {
-    if (jsonEncode(log.toJson()) == jsonEncode(_log.toJson())) return;
-    await _set(log);
-  }
+  /// Takes over the outcome of a sync.
+  Future<void> replaceLog(DiveLog log) => _set(log);
 
   /// Brings back dives from a backup; returns how many.
   Future<int> restore(DiveLog backup) async {
