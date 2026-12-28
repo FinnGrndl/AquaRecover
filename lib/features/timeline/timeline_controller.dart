@@ -846,6 +846,10 @@ class TimelineController extends ChangeNotifier {
   void setMotion(ClipMotion motion) =>
       _updateSelected((clip) => clip.copyWith(motion: motion));
 
+  /// Shows the original of the selected clip in the movie.
+  void setCompare(ClipCompare compare) =>
+      _updateSelected((clip) => clip.copyWith(compare: compare));
+
   void toggleMute() =>
       _updateSelected((clip) => clip.copyWith(muted: !clip.muted));
 
@@ -923,8 +927,13 @@ class TimelineController extends ChangeNotifier {
   }
 
   /// Swaps the selected clip's media and keeps its edits. Returns false for
-  /// files that cannot go on a timeline.
-  bool replaceSelectedClip(String path, {double? videoDuration}) {
+  /// files that cannot go on a timeline. [mediaAspect] is the new media's
+  /// shape; without it a before/after comparison is dropped.
+  bool replaceSelectedClip(
+    String path, {
+    double? videoDuration,
+    double? mediaAspect,
+  }) {
     final clip = selectedClip;
     if (clip == null) return false;
     final MediaKind kind;
@@ -957,6 +966,14 @@ class TimelineController extends ChangeNotifier {
       fadeOut: clip.fadeOut,
       fadeColor: clip.fadeColor,
       effects: clip.effects,
+      compare: mediaAspect == null || kind == MediaKind.rawPhoto
+          ? ClipCompare.none
+          : ClipCompare(
+              mode: clip.compare.mode,
+              mediaAspect: mediaAspect,
+              beforeLabel: clip.compare.beforeLabel,
+              afterLabel: clip.compare.afterLabel,
+            ),
     );
     updateClip(clip.id, (_) => replacement);
     return true;

@@ -261,6 +261,16 @@ class LayerKey {
       'rotation: $rotation, opacity: $opacity)';
 }
 
+/// Where a layer ends on the right at local time [t]: only canvas pixels left
+/// of [x] show it.
+class EdgeKey {
+  const EdgeKey({required this.t, required this.x});
+
+  final double t, x;
+
+  Map<String, Object?> toJson() => {'t': t, 'x': x};
+}
+
 /// A main-track clip with its absolute place on the timeline.
 class PlanClip {
   const PlanClip({
@@ -341,6 +351,7 @@ class PlanLayer {
     this.look,
     this.filters = PlanFilters.none,
     this.ownerClipId,
+    this.edge = const [],
   }) : sourceDuration = sourceDuration ?? duration;
 
   final String id;
@@ -367,6 +378,10 @@ class PlanLayer {
   /// The main clip an effect, fade, or dip layer belongs to.
   final String? ownerClipId;
 
+  /// Local-time keys of the moving right edge that cuts the layer off;
+  /// empty shows all of it.
+  final List<EdgeKey> edge;
+
   double get end => start + duration;
 
   /// The native form. Generated sources need the [path] their PNG was written
@@ -392,6 +407,7 @@ class PlanLayer {
       if (look != null) 'look': look!.toJson(),
       'filters': filters.toJson(),
       if (ownerClipId != null) 'ownerClipId': ownerClipId,
+      if (edge.isNotEmpty) 'edge': [for (final key in edge) key.toJson()],
     };
   }
 }
@@ -539,6 +555,15 @@ class TimelineRenderPlan {
         _interpolate([for (final k in layer.keys) k._values], localT),
       );
 
+  /// Canvas x where [layer] is cut off at [localT] seconds into it, or `null`
+  /// when all of it shows.
+  static double? evaluateEdge(PlanLayer layer, double localT) =>
+      layer.edge.isEmpty
+      ? null
+      : _interpolate([
+          for (final k in layer.edge) [k.t, k.x],
+        ], localT)[1];
+
   static List<double> _interpolate(List<List<double>> keys, double t) {
     if (keys.isEmpty) throw StateError('No keys to evaluate.');
     if (t <= keys.first[0]) return [t, ...keys.first.skip(1)];
@@ -631,6 +656,16 @@ abstract final class TimelineCompiler {
           grade: clip.grade,
           look: clip.look,
           filters: filtersFor(clip.effects, width: width, height: height),
+        ),
+      );
+      layers.addAll(
+        _compareLayers(
+          entry,
+          motion: keys,
+          nextOverlap: nextOverlap,
+          width: width,
+          height: height,
+          titleAspect: titleAspect,
         ),
       );
       layers.addAll(
@@ -905,6 +940,188 @@ abstract final class TimelineCompiler {
     return [
       for (var i = 0; i < segments.length; i++) segments[i]._onLane(lanes[i]),
     ];
+  }
+
+  /// The unedited original over its restored main clip, the divider, and the
+  /// captions of a before/after comparison.
+  static Iterable<PlanLayer> _compareLayers(
+    TimelineEntry entry, {
+    required List<TransformKey> motion,
+    required double nextOverlap,
+    required int width,
+    required int height,
+    required TitleAspectResolver? titleAspect,
+  }) sync* {
+    final clip = entry.clip;
+    final compare = clip.compare;
+    final duration = entry.duration;
+    // The part of the clip outside its crossfades.
+    final from = entry.overlapIn, until = duration - nextOverlap;
+    final length = until - from;
+    if (!compare.isEnabled || length < 0.3) return;
+    final w = width.toDouble(), h = height.toDouble();
+    final aspect = compare.mediaAspect;
+    // The main clip is contained when still and covers the canvas when moving.
+    final wide = aspect > w / h;
+    final fitW = wide == motion.isEmpty ? w : h * aspect;
+    final fitH = fitW / aspect;
+
+    // When the change happens, and how long the original stays.
+    final (change, changeEnd) = switch (compare.mode) {
+      ClipCompareMode.reveal => (
+        from + math.min(2.0, 0.4 * length),
+        from + math.min(2.0, 0.4 * length) + math.min(0.8, 0.3 * length),
+      ),
+      ClipCompareMode.wipe => (
+        from + math.min(1.0, 0.2 * length),
+        from + math.min(1.0, 0.2 * length) + math.min(3.0, 0.55 * length),
+      ),
+      _ => (duration, duration),
+    };
+    final ramps = [
+      if (entry.overlapIn > 0) _Pwl([(0, 0), (entry.overlapIn, 1)]),
+      if (nextOverlap > 0) _Pwl([(duration - nextOverlap, 1), (duration, 0)]),
+      if (compare.mode == ClipCompareMode.reveal)
+        _Pwl([(change, 1), (changeEnd, 0)]),
+    ];
+    LayerKey at(double t) {
+      final m = motion.isEmpty
+          ? TransformKey(t: t)
+          : TransformKey._fromValues(
+              TimelineRenderPlan._interpolate([
+                for (final k in motion) k._values,
+              ], t),
+            );
+      final rw = fitW * m.scale, rh = fitH * m.scale;
+      return LayerKey(
+        t: t,
+        x: w / 2 + m.x - rw / 2,
+        y: h / 2 + m.y - rh / 2,
+        w: rw,
+        h: rh,
+        rotation: m.rotation,
+        opacity: _product(ramps, t),
+      );
+    }
+
+    yield PlanLayer(
+      id: '${clip.id}.before',
+      kind: clip.isVideo ? PlanLayerKind.video : PlanLayerKind.image,
+      source: FileSource(clip.path),
+      start: entry.start,
+      duration: changeEnd,
+      sourceStart: clip.isVideo ? clip.sourceStart : 0,
+      sourceDuration: changeEnd * clip.playbackSpeed,
+      speed: clip.playbackSpeed,
+      keys: _simplifyLayerKeys([
+        for (final t in _sampleTimes(
+          changeEnd,
+          breaks: [
+            for (final ramp in ramps) ...ramp.breaks,
+            for (final k in motion) k.t,
+          ],
+          dense: _overlaps(ramps),
+        ))
+          at(t),
+      ]),
+      ownerClipId: clip.id,
+      edge: switch (compare.mode) {
+        ClipCompareMode.wipe => [
+          EdgeKey(t: change, x: w),
+          EdgeKey(t: changeEnd, x: 0),
+        ],
+        ClipCompareMode.split => [EdgeKey(t: 0, x: w / 2)],
+        _ => const [],
+      },
+    );
+
+    final line = math.max(2.0, math.min(w, h) * 0.004);
+    LayerKey divider(double t, double x, double opacity) =>
+        LayerKey(t: t, x: x - line / 2, y: 0, w: line, h: h, opacity: opacity);
+    if (compare.mode == ClipCompareMode.wipe) {
+      yield _layer(
+        '${clip.id}.divider',
+        clip.id,
+        const ColorSource(0xFFFFFFFF),
+        entry.start + change,
+        changeEnd - change,
+        [divider(0, w, 1), divider(changeEnd - change, 0, 1)],
+      );
+    } else if (compare.mode == ClipCompareMode.split) {
+      yield _layer(
+        '${clip.id}.divider',
+        clip.id,
+        const ColorSource(0xFFFFFFFF),
+        entry.start,
+        duration,
+        _opacityKeys(duration, ramps, (t, o) => divider(t, w / 2, o)),
+      );
+    }
+
+    final side = math.min(w, h);
+    final margin = side * 0.04, captionH = side * 0.055;
+    const fade = 0.25;
+    PlanLayer? caption(
+      String id,
+      String text, {
+      required bool right,
+      required double Function(double captionWidth) start,
+      required double Function(double captionWidth) end,
+    }) {
+      if (text.trim().isEmpty) return null;
+      final title = TitleSpec(text: text, style: TitleStyle.caption);
+      final ratio = titleAspect?.call(title, width, height) ?? 3.0;
+      final cw = captionH * ratio;
+      final a = start(cw), b = end(cw);
+      if (b - a < 0.1) return null;
+      return _overlayLayer(
+        TimelineOverlay(
+          id: id,
+          kind: OverlayKind.text,
+          title: title,
+          mediaAspect: ratio,
+          centerX: right ? (w - margin - cw / 2) / w : (margin + cw / 2) / w,
+          centerY: (margin + captionH / 2) / h,
+          widthFraction: cw / w,
+          fadeIn: a <= 0 ? entry.overlapIn : fade,
+          fadeOut: b >= duration ? nextOverlap : fade,
+        ),
+        start: entry.start + a,
+        duration: b - a,
+        width: width,
+        height: height,
+        titleAspect: titleAspect,
+      );
+    }
+
+    // When the wipe's divider reaches canvas position x.
+    double passes(double x) =>
+        change + (changeEnd - change) * (1 - (x / w).clamp(0.0, 1.0));
+    final middle = (change + changeEnd) / 2;
+    final before = caption(
+      '${clip.id}.beforeLabel',
+      compare.beforeLabel,
+      right: false,
+      start: (_) => 0,
+      end: (cw) => switch (compare.mode) {
+        ClipCompareMode.reveal => middle,
+        ClipCompareMode.wipe => passes(margin + cw),
+        _ => duration,
+      },
+    );
+    final after = caption(
+      '${clip.id}.afterLabel',
+      compare.afterLabel,
+      right: compare.mode != ClipCompareMode.reveal,
+      start: (cw) => switch (compare.mode) {
+        ClipCompareMode.reveal => middle,
+        ClipCompareMode.wipe => passes(w - margin - cw),
+        _ => 0,
+      },
+      end: (_) => duration,
+    );
+    if (before != null) yield before;
+    if (after != null) yield after;
   }
 
   static Iterable<PlanLayer> _clipLayers(

@@ -116,6 +116,9 @@ editor and fits a phone held in portrait:
   end, reorder, duplicate, mute, choose cut or fade, and give photos a
   duration and a slow zoom. The playhead stays centred and the timeline scrolls
   under it; pinch to zoom the timeline.
+- **Before/After**: show a clip's unedited original in the movie. It dissolves
+  into the restored picture, gives way to a moving line, or stays beside it,
+  with optional captions.
 - **Color**: pick a preset per clip, tune one parameter at a time on a precision
   wheel (recovery, red, balance, exposure, contrast, saturation, haze, shadows,
   highlights, hue), add a look, and match every clip to the current grade.

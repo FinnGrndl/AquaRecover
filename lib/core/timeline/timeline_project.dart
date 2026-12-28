@@ -2,12 +2,14 @@ import 'dart:math' as math;
 
 import '../models/lut_profile.dart';
 import '../models/restoration_settings.dart';
+import 'clip_compare.dart';
 import 'timeline_audio.dart';
 import 'timeline_effects.dart';
 import 'timeline_json.dart';
 import 'timeline_overlay.dart';
 import 'timeline_timing.dart';
 
+export 'clip_compare.dart';
 export 'timeline_audio.dart';
 export 'timeline_effects.dart';
 export 'timeline_overlay.dart';
@@ -118,6 +120,7 @@ class TimelineClip {
     this.fadeColor = FadeColor.black,
     this.effects = const [],
     this.readings = const [],
+    this.compare = ClipCompare.none,
   });
 
   static const defaultStillSeconds = 3.0;
@@ -166,6 +169,9 @@ class TimelineClip {
   /// Dive computer readings by source time, shown when the project's
   /// [TimelineProject.showReadings] is on.
   final List<ClipReading> readings;
+
+  /// Shows the unedited original beside or before the restored picture.
+  final ClipCompare compare;
 
   bool get isVideo => kind == TimelineClipKind.video;
 
@@ -219,6 +225,7 @@ class TimelineClip {
     FadeColor? fadeColor,
     List<ClipEffect>? effects,
     List<ClipReading>? readings,
+    ClipCompare? compare,
   }) => TimelineClip(
     id: id ?? this.id,
     path: path ?? this.path,
@@ -239,13 +246,15 @@ class TimelineClip {
     fadeColor: fadeColor ?? this.fadeColor,
     effects: effects ?? this.effects,
     readings: readings ?? this.readings,
+    compare: compare ?? this.compare,
   );
 
   /// Splits the clip at [localSeconds] from its start, or returns `null` when
   /// either half would be shorter than [minSeconds]. A video is cut at source
   /// time `sourceStart + localSeconds × speed`. Both halves keep speed,
   /// volume, effects, grade, and look; the first keeps the transition and the
-  /// fade in, the second the fade out and enters with a cut.
+  /// fade in, the second the fade out and enters with a cut. A comparison
+  /// that moves plays in the first half only.
   (TimelineClip, TimelineClip)? splitAt(
     double localSeconds, {
     required String newId,
@@ -258,6 +267,9 @@ class TimelineClip {
       id: newId,
       transition: ClipTransition.cut,
       fadeIn: 0,
+      compare: compare.mode == ClipCompareMode.split
+          ? compare
+          : ClipCompare.none,
     );
     if (isVideo) {
       final cut = sourceTimeAt(localSeconds);
@@ -293,6 +305,7 @@ class TimelineClip {
     'effects': [for (final effect in effects) effect.toJson()],
     if (readings.isNotEmpty)
       'readings': [for (final reading in readings) reading.toJson()],
+    if (compare.isEnabled) 'compare': compare.toJson(),
   };
 
   factory TimelineClip.fromJson(Map<String, Object?> json) => TimelineClip(
@@ -337,6 +350,7 @@ class TimelineClip {
       for (final reading in jsonMaps(json, 'readings'))
         ClipReading.fromJson(reading),
     ],
+    compare: ClipCompare.fromJson(json['compare']),
   );
 }
 

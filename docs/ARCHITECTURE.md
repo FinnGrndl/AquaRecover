@@ -226,6 +226,13 @@ the accurate still renderer for photos and the platform player with a
 colour-matrix approximation for video, so scrubbing stays real time while the
 render applies the full grade.
 
+A clip's `ClipCompare` shows its original in the movie. `TimelineCompiler` turns
+it into an ordinary ungraded layer of the same file directly above the clip, a
+thin colour layer as the divider, and two titles. The layer's `edge` keys give
+the canvas x beyond which it is cut off, which every renderer and the preview
+apply. The preview draws the layer from the clip's own player, so both halves
+show the same frame.
+
 `TimelineGradeBaker` caches baked tables by source range, grade, and look, so a
 second export after a small edit only re-bakes the clips that changed.
 

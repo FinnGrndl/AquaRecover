@@ -81,11 +81,21 @@ typedef OverlayMediaInfo = ({double aspect, double? duration});
 /// Reads a photo's or clip's shape (width / height) and a clip's length.
 /// Unreadable files fall back to 16:9 so the overlay still appears.
 Future<OverlayMediaInfo> probeOverlayMedia(String path) async {
+  final info = await _probeMedia(path);
+  return (aspect: info.aspect ?? 16 / 9, duration: info.duration);
+}
+
+/// A photo's or clip's width / height as shown, or `null` when the file
+/// cannot be read.
+Future<double?> probeMediaAspect(String path) async =>
+    (await _probeMedia(path)).aspect;
+
+Future<({double? aspect, double? duration})> _probeMedia(String path) async {
   final MediaKind kind;
   try {
     kind = MediaClassifier.classify(path);
   } on UnsupportedError {
-    return (aspect: 16 / 9, duration: null);
+    return (aspect: null, duration: null);
   }
   if (kind == MediaKind.video) {
     final player = VideoPlayerController.file(File(path));
@@ -96,12 +106,12 @@ Future<OverlayMediaInfo> probeOverlayMedia(String path) async {
       return (
         aspect: size.width > 0 && size.height > 0
             ? size.width / size.height
-            : 16 / 9,
+            : null,
         duration: seconds > 0 ? seconds : null,
       );
     } on Object {
       final probe = await _probeWithFfmpeg(path);
-      return (aspect: probe?.aspect ?? 16 / 9, duration: probe?.duration);
+      return (aspect: probe?.aspect, duration: probe?.duration);
     } finally {
       unawaited(player.dispose());
     }
@@ -111,12 +121,12 @@ Future<OverlayMediaInfo> probeOverlayMedia(String path) async {
     final descriptor = await ui.ImageDescriptor.encoded(buffer);
     final aspect = descriptor.height > 0
         ? descriptor.width / descriptor.height
-        : 16 / 9;
+        : null;
     descriptor.dispose();
     buffer.dispose();
     return (aspect: aspect, duration: null);
   } on Object {
-    return (aspect: 16 / 9, duration: null);
+    return (aspect: null, duration: null);
   }
 }
 

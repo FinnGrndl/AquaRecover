@@ -634,11 +634,31 @@ class _GraphBuilder {
 
     final x = 'floor(${centerX.expression('t')}-w/2+0.5)';
     final y = 'floor(${centerY.expression('t')}-h/2+0.5)';
-    graph.add(
-      "[$below][l$j]overlay=x='$x':y='$y':eof_action=pass:format=gbrp:"
-      "enable='between(t,${_n((a - 0.5) / fps)},${_n((b - 0.5) / fps)})'"
-      '[v$j]',
-    );
+    final enable =
+        "enable='between(t,${_n((a - 0.5) / fps)},${_n((b - 0.5) / fps)})'";
+    final draw = "overlay=x='$x':y='$y':eof_action=pass:format=gbrp:$enable";
+    if (layer.edge.isEmpty) {
+      graph.add('[$below][l$j]$draw[v$j]');
+      return 'v$j';
+    }
+    // Only what is left of the edge shows: the finished canvas slides through
+    // a window one canvas wide that ends at the edge, over the canvas below.
+    final edge = _Pwl([
+      for (final k in layer.edge)
+        (layer.start + k.t, k.x.clamp(0, width) * 1.0),
+    ]).expression('t');
+    final column = 'floor($edge+0.5)';
+    graph
+      ..add('[$below]split=2[u$j][w$j]')
+      ..add('[u$j][l$j]$draw[f$j]')
+      ..add(
+        '[f$j]pad=${2 * width}:$height:$width:0,'
+        "crop=$width:$height:x='$column':y=0[e$j]",
+      )
+      ..add(
+        "[w$j][e$j]overlay=x='$column-$width':y=0:eof_action=pass:format=gbrp:"
+        '$enable[v$j]',
+      );
     return 'v$j';
   }
 
