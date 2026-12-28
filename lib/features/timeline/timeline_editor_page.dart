@@ -853,11 +853,19 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
     final keyboard = _keyboardOpen;
     // Landscape phones use the inspector layout too: below the viewer there
     // is no height left for a tool panel.
-    final wide =
+    final roomy =
         constraints.maxWidth >= TimelineEditorPage.wideLayoutWidth ||
         (constraints.maxWidth > constraints.maxHeight &&
             constraints.maxWidth >= TimelineEditorPage.landscapeLayoutWidth);
-    final gutter = wide ? 20.0 : 12.0;
+    // In an upright window (iPad in portrait) a column would squeeze a wide
+    // movie into a small picture with empty space around it, so the panel
+    // goes below the viewer as on a phone. An upright movie keeps the column.
+    final size = _controller.project.outputSize;
+    final wide =
+        roomy &&
+        !(constraints.maxHeight > constraints.maxWidth &&
+            size.width >= size.height);
+    final gutter = roomy ? 20.0 : 12.0;
     final items = _toolbarItems();
     final tool = _openTool(items);
     final project = _controller.project;
