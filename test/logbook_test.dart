@@ -93,6 +93,16 @@ void main() {
       expect(dive.waterTemperature, isNull);
     });
 
+    test('knows a dive whose start another program rounded', () {
+      DiveLog at(DateTime start) => DiveLog(
+        dives: [Dive(id: 'x', number: 1, start: start)],
+      );
+      final log = at(DateTime(2026, 5, 1, 9, 59, 58));
+      expect(log.merge(at(DateTime(2026, 5, 1, 10))).$2, 0);
+      expect(log.merge(at(DateTime(2026, 5, 1, 10, 0, 57))).$2, 0);
+      expect(log.merge(at(DateTime(2026, 5, 1, 10, 0, 58))).$2, 1);
+    });
+
     test('rejects files that are not UDDF', () {
       expect(() => parseUddf('not xml'), throwsA(isA<UddfFormatException>()));
       expect(
