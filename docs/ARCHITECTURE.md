@@ -76,6 +76,22 @@ iPad and macOS 12 or older use `PhotoLibrarySheet`, the in-app PhotoKit
 browser. It pages albums in groups of 120 assets, caches thumbnail requests per
 asset, and downloads iCloud originals with progress feedback.
 
+## Dive logbook sync
+
+`LogbookSync` keeps the logbook in step with one file the user chose in their
+own cloud storage. `SyncFileAccess` opens it through the document picker
+(`SyncFileBridge.swift` with security-scoped bookmarks on iOS and macOS,
+`SyncFileBridge.kt` with the Storage Access Framework on Android) or as a plain
+path on Windows. The provider app moves the file; AquaRecover has no account,
+server, or network code for it.
+
+`syncDiveLogs` merges two logs without a common ancestor: the later `updatedAt`
+of a dive or site wins, and deletions are kept with their time. The merge gives
+the same result in any order, so a sync is read, merge, write, and a write that
+another device overtakes is repaired by the next sync. Media links are left out
+of the file because they only mean something on one device. A damaged file or
+one from a newer version is reported and never overwritten.
+
 ## Still-image pipeline
 
 `ImageRestorationService` validates the encoded file before decoding. On iOS,

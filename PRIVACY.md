@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 2026-10-20
+Last updated: 2026-12-29
 
 AquaRecover processes selected photos and videos on the device. The app does not
 create an account and does not send media, edit settings, identifiers, usage
@@ -30,7 +30,7 @@ AirDrop, Messages, or Mail; AquaRecover itself sends nothing.
 
 ## Dive logbook
 
-The dive logbook is stored only on the device and links photos and videos
+The dive logbook is stored on the device and links photos and videos
 without copying them. When the user asks it to find photos taken during a
 dive, it requests photo-library access and reads capture times on the device.
 Its map loads map tiles from the OpenStreetMap Foundation's tile servers
@@ -39,7 +39,19 @@ the map area being viewed, which is around the dive sites in the logbook. The
 OpenStreetMap Foundation handles that data under its own privacy policy:
 <https://osmfoundation.org/wiki/Privacy_Policy>. No other logbook data is sent.
 This is the only network traffic the app makes. Logbook exports
-(GPX, UDDF, GeoJSON) are saved only where the user chooses.
+(GPX, UDDF, GeoJSON) and backups are saved only where the user chooses.
+
+## Logbook sync
+
+Sync is off until the user sets it up. The user then chooses one file in a
+storage service they already use, such as iCloud Drive, Google Drive or
+OneDrive, through the operating system's file dialog. AquaRecover reads and
+writes only that file. It holds dives, dive sites, notes and buddy names, but no
+photos or videos and no links to them. The storage service uploads the file and
+handles it under its own privacy policy and the user's agreement with it.
+AquaRecover needs no account for this, makes no network request itself, and
+never receives the file. Sync can be stopped at any time; the file stays in the
+user's storage until they delete it there.
 
 ## Collection and sharing
 
