@@ -163,6 +163,24 @@ void main() {
     expect(log.dives, hasLength(3));
   });
 
+  test('a damaged file never stops the good ones', () {
+    final zip = ZipEncoder().encodeBytes(
+      Archive()..add(ArchiveFile.bytes('dive.fit', _fit)),
+    );
+    final bad = [
+      for (var cut = 1; cut < zip.length; cut += 7)
+        Uint8List.sublistView(zip, 0, cut),
+      for (var at = 4; at < zip.length; at += 11)
+        Uint8List.fromList(zip)..[at] ^= 0xff,
+      for (var at = 4; at < _fit.length; at += 13)
+        Uint8List.fromList(_fit)..[at] ^= 0xff,
+    ];
+    for (final bytes in bad) {
+      final (log, _) = parseDiveLogs([bytes, _ssrf]);
+      expect(log.dives.length, greaterThanOrEqualTo(2));
+    }
+  });
+
   test('a watch position joins the named site next to it', () {
     final named = DiveLog(
       sites: const [

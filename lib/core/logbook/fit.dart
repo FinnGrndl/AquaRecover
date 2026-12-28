@@ -47,7 +47,8 @@ DiveLog parseFitDives(Uint8List bytes) {
 
   final sites = <DiveSite>[];
   final dives = <Dive>[];
-  for (final session in of(_session)) {
+  final sessions = of(_session).toList();
+  for (final session in sessions) {
     final begin = session.integer(2);
     if (begin == null) continue;
     final elapsed = session.scaled(7, 1000);
@@ -63,7 +64,8 @@ DiveLog parseFitDives(Uint8List bytes) {
           ),
     ]..sort((a, b) => a.seconds.compareTo(b.seconds));
 
-    // The summary of this session names it; older files only have one.
+    // The summary of this session names it; older files only have one. With
+    // several sessions it would turn a swim beside the dive into a dive.
     final summary =
         summaries
             .where(
@@ -72,7 +74,7 @@ DiveLog parseFitDives(Uint8List bytes) {
                   m.integer(1) == session.integer(_messageIndex),
             )
             .firstOrNull ??
-        summaries.firstOrNull;
+        (sessions.length == 1 ? summaries.firstOrNull : null);
     final isDive =
         session.integer(5) == _divingSport ||
         summary != null ||

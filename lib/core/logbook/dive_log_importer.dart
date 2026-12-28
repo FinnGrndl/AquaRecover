@@ -46,24 +46,25 @@ DiveLog parseDiveLog(Uint8List bytes) {
   return (log, skipped);
 }
 
-/// `null` when the format is unknown.
+/// `null` when the format is unknown or the file is damaged. Parsers of
+/// damaged files also throw errors such as [RangeError], and one bad file
+/// must not stop the good ones.
 DiveLog? _parse(Uint8List bytes, {required bool insideZip}) {
+  try {
+    return _parseContent(bytes, insideZip: insideZip);
+  } on Object {
+    return null;
+  }
+}
+
+DiveLog? _parseContent(Uint8List bytes, {required bool insideZip}) {
   if (isFit(bytes)) {
-    try {
-      return parseFitDives(bytes);
-    } on FitFormatException {
-      return null;
-    }
+    return parseFitDives(bytes);
   }
   if (bytes.length > 4 && bytes[0] == 0x50 && bytes[1] == 0x4b) {
     return insideZip ? null : _parseZip(bytes);
   }
-  final XmlElement root;
-  try {
-    root = XmlDocument.parse(decodeLogText(bytes)).rootElement;
-  } on Exception {
-    return null;
-  }
+  final root = XmlDocument.parse(decodeLogText(bytes)).rootElement;
   return switch (root.localName) {
     'uddf' => parseUddfDocument(root),
     'divelog' || 'dives' => parseSubsurface(root),
@@ -76,13 +77,8 @@ DiveLog? _parse(Uint8List bytes, {required bool insideZip}) {
 const _maxEntryBytes = 64 * 1024 * 1024;
 const _logExtensions = ['.fit', '.uddf', '.ssrf', '.xml'];
 
-DiveLog? _parseZip(Uint8List bytes) {
-  final Archive archive;
-  try {
-    archive = ZipDecoder().decodeBytes(bytes);
-  } on Exception {
-    return null;
-  }
+DiveLog _parseZip(Uint8List bytes) {
+  final archive = ZipDecoder().decodeBytes(bytes);
   var log = const DiveLog();
   for (final file in archive.files) {
     final name = file.name.toLowerCase();
@@ -91,7 +87,12 @@ DiveLog? _parseZip(Uint8List bytes) {
         !_logExtensions.any(name.endsWith)) {
       continue;
     }
-    final content = file.readBytes();
+    final Uint8List? content;
+    try {
+      content = file.readBytes();
+    } on Object {
+      continue;
+    }
     if (content == null) continue;
     final parsed = _parse(content, insideZip: true);
     if (parsed != null) (log, _) = log.merge(parsed);
