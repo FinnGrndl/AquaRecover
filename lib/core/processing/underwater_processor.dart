@@ -586,6 +586,12 @@ class UnderwaterProcessor {
 double _clampD(double value, double lower, double upper) =>
     value < lower ? lower : (value > upper ? upper : value);
 
+/// Eases from 0 at [from] to 1 at [to].
+double _smoothstep(double from, double to, double value) {
+  final t = _clampD((value - from) / (to - from), 0.0, 1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
+
 class _FusionGuide {
   const _FusionGuide({
     required this.width,
@@ -758,6 +764,10 @@ class _ImageStats {
       highB,
       highLuma;
 
+  /// How much red the average pixel lacks relative to green or blue, 0 to 1.
+  double get redStarvation =>
+      _clampD(1.0 - meanR / math.max(1.0, math.max(meanG, meanB)), 0.0, 1.0);
+
   factory _ImageStats.from(_Rgba8 image) {
     final data = image.bytes;
     final histR = List<int>.filled(256, 0),
@@ -920,6 +930,108 @@ class _PowerCurve {
   }
 }
 
+/// Keeps the correction from inventing hues that light absorption cannot
+/// explain.
+///
+/// Water removes red first. Restoring it is guesswork wherever almost none is
+/// left, and strong settings used to turn open water purple, shadows red, and
+/// sunlight yellow. The guard compares each corrected pixel with its source:
+///
+/// * a red-starved pixel may become neutral, but not redder than green;
+/// * a red-starved pixel that is also bluer than the scene is open water and
+///   keeps a blue or cyan hue;
+/// * a blue-leaning pixel does not flip to yellow.
+///
+/// It is a pure function of the source and corrected colour, so photos and the
+/// baked video tables share it. `AquaMediaPipeline.swift` mirrors the maths.
+class _WaterGuard {
+  const _WaterGuard({
+    required this.strength,
+    required this.waterBlueStart,
+    required this.sceneStarvation,
+  });
+
+  factory _WaterGuard.from(RestorationSettings settings, _ImageStats stats) {
+    // A deliberate hue rotation must stay visible, so the guard steps back.
+    final hueRelease = 1.0 - _clampD(settings.hue.abs() * 6.0, 0.0, 1.0);
+    final blueGreenRatio = stats.meanB / math.max(1.0, stats.meanG);
+    return _WaterGuard(
+      strength: _clampD(settings.recovery / 0.5, 0.0, 1.0) * hueRelease,
+      waterBlueStart: _clampD(blueGreenRatio * 0.98, 1.0, 1.14),
+      sceneStarvation: stats.redStarvation,
+    );
+  }
+
+  final double strength;
+
+  /// Blue/green ratio from which red-starved pixels start to count as water.
+  final double waterBlueStart;
+
+  /// See [_ImageStats.redStarvation].
+  final double sceneStarvation;
+
+  /// Writes the guarded colour to [out]. [texture] is 0 in smooth regions and
+  /// 1 on detailed subjects, which may turn more neutral than open water.
+  void apply(
+    double sourceR,
+    double sourceG,
+    double sourceB,
+    double r,
+    double g,
+    double b,
+    double texture,
+    Float64List out,
+  ) {
+    final blueGreen = math.max(sourceG, sourceB);
+    if (strength > 0.0 && blueGreen > 1.0) {
+      final starvation = (blueGreen - sourceR) / blueGreen;
+      if (starvation > 0.25) {
+        final starved = _smoothstep(0.35, 0.75, starvation);
+        final water =
+            _smoothstep(
+              waterBlueStart,
+              waterBlueStart + 0.30,
+              sourceB / math.max(1.0, sourceG),
+            ) *
+            _smoothstep(0.55, 0.90, starvation) *
+            (1.0 - texture * 0.55);
+        // Skin, coral, and other warm subjects keep more red than the scene.
+        final warm = _clampD((sceneStarvation - starvation) / 0.25, 0.0, 1.0);
+        final luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        final redCeiling =
+            math.max(g, 0.0) *
+                UnderwaterProcessor._mix(
+                  1.05 + texture * 0.08 + warm * 0.40,
+                  0.54,
+                  water,
+                ) +
+            2.0;
+        if (r > redCeiling) {
+          r = UnderwaterProcessor._mix(r, redCeiling, starved * strength);
+        }
+        if (sourceB > sourceG) {
+          final bright = _smoothstep(110.0, 220.0, luma);
+          final blueFloor =
+              g * UnderwaterProcessor._mix(0.88, 1.0, math.max(bright, water));
+          if (b < blueFloor) {
+            b = UnderwaterProcessor._mix(b, blueFloor, starved * strength);
+          }
+        }
+        final guardedLuma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        if (guardedLuma > 1.0 && luma > 1.0) {
+          final scale = _clampD(luma / guardedLuma, 0.8, 1.35);
+          r *= scale;
+          g *= scale;
+          b *= scale;
+        }
+      }
+    }
+    out[0] = r;
+    out[1] = g;
+    out[2] = b;
+  }
+}
+
 /// Every scene- and settings-derived constant of the global correction pass.
 ///
 /// The plan is computed once per image and is sendable to worker isolates, so
@@ -966,6 +1078,8 @@ class _CorrectionPlan {
     required this.centerX,
     required this.centerY,
     required this.maxRadius,
+    required this.sceneStarvation,
+    required this.guard,
   });
 
   factory _CorrectionPlan.from(
@@ -1104,6 +1218,8 @@ class _CorrectionPlan {
       centerX: centerX,
       centerY: centerY,
       maxRadius: maxRadius,
+      sceneStarvation: stats.redStarvation,
+      guard: _WaterGuard.from(settings, stats),
     );
   }
 
@@ -1148,6 +1264,14 @@ class _CorrectionPlan {
   final double centerY;
   final double maxRadius;
 
+  /// Very dark scenes have a narrow tonal range. Stretching it all the way
+  /// blows out the water and multiplies sensor noise.
+  static const _maxStretchGain = 2.4;
+
+  /// See [_ImageStats.redStarvation].
+  final double sceneStarvation;
+  final _WaterGuard guard;
+
   /// Corrects rows `[yStart, yEnd)`. [s] holds source rows from [sRow] on and
   /// must include row `yStart - 1` when `yStart > 0`, because the structure
   /// weight compares each pixel with its upper neighbour. [out] receives
@@ -1161,6 +1285,7 @@ class _CorrectionPlan {
     int yEnd,
   ) {
     final hue = this.hue;
+    final guarded = Float64List(3);
     for (var y = yStart; y < yEnd; y++) {
       for (var x = 0; x < width; x++) {
         final index = ((y - sRow) * width + x) * 4;
@@ -1199,9 +1324,12 @@ class _CorrectionPlan {
           g = math.max(0.0, g - haze);
           b = math.max(0.0, b - haze * 0.75);
         }
-        r *= rGain;
-        g *= gGain;
-        b *= bGain;
+        // Subjects close to the camera or lit by a torch still have their red.
+        // They did not go through the water the scene gains undo.
+        final castWeight = _castWeight(originalR, originalG, originalB);
+        r *= 1.0 + (rGain - 1.0) * castWeight;
+        g *= 1.0 + (gGain - 1.0) * castWeight;
+        b *= 1.0 + (bGain - 1.0) * castWeight;
         if (contrastStretch > 0) {
           final lumaBefore = math.max(
             1.0,
@@ -1214,7 +1342,7 @@ class _CorrectionPlan {
           );
           final lumaScale = UnderwaterProcessor._mix(
             1.0,
-            lumaAfter / lumaBefore,
+            math.min(lumaAfter / lumaBefore, _maxStretchGain),
             contrastStretch,
           );
           r *= lumaScale;
@@ -1330,7 +1458,15 @@ class _CorrectionPlan {
           g -= dim;
           b -= dim * 0.86;
         }
-        if (originalB > originalG * 1.12) {
+        // Blue water and green-tinted surfaces are treated differently. The
+        // two blend into each other, because a hard limit leaves speckles and
+        // contour lines wherever smooth water crosses it.
+        final blueSide = _smoothstep(
+          1.02,
+          1.22,
+          originalB / math.max(1.0, originalG),
+        );
+        if (blueSide > 0.001) {
           final structure = UnderwaterProcessor._localStructureWeight(
             s,
             width,
@@ -1346,11 +1482,13 @@ class _CorrectionPlan {
               0.0,
               1.0,
             );
-            final materialWeight = _clampD(
-              (structure * redDeficit * (1.0 - openWater * 0.32)),
-              0.0,
-              0.55,
-            );
+            final materialWeight =
+                _clampD(
+                  (structure * redDeficit * (1.0 - openWater * 0.32)),
+                  0.0,
+                  0.55,
+                ) *
+                blueSide;
             final warmRedTarget = math.min(g, b) * 0.82;
             final blueTarget = g * 1.12;
             if (r < warmRedTarget) {
@@ -1369,7 +1507,7 @@ class _CorrectionPlan {
             }
           }
         }
-        if (originalB <= originalG * 1.12) {
+        if (blueSide < 0.999) {
           final surfaceRedTarget = math.min(g, b) * 0.94;
           if (r < surfaceRedTarget) {
             final inputRedLoss = _clampD(
@@ -1377,11 +1515,13 @@ class _CorrectionPlan {
               0.0,
               1.0,
             );
-            final neutralWeight = _clampD(
-              ((0.18 + inputRedLoss * 0.62) * (1.0 - openWater * 0.25)),
-              0.0,
-              0.82,
-            );
+            final neutralWeight =
+                _clampD(
+                  ((0.18 + inputRedLoss * 0.62) * (1.0 - openWater * 0.25)),
+                  0.0,
+                  0.82,
+                ) *
+                (1.0 - blueSide);
             r = UnderwaterProcessor._mix(r, surfaceRedTarget, neutralWeight);
           }
         }
@@ -1425,6 +1565,10 @@ class _CorrectionPlan {
             r = UnderwaterProcessor._mix(r, redCeiling, openWater * 0.78);
           }
         }
+        guard.apply(originalR, originalG, originalB, r, g, b, 0.0, guarded);
+        r = guarded[0];
+        g = guarded[1];
+        b = guarded[2];
         if (vignette > 0.0001) {
           final dx = x - centerX;
           final dy = y - centerY;
@@ -1445,6 +1589,18 @@ class _CorrectionPlan {
       }
     }
   }
+
+  /// 0 for pixels whose red is intact, 1 for pixels with the scene's cast.
+  double _castWeight(double r, double g, double b) {
+    if (sceneStarvation < 0.05) return 1.0;
+    final blueGreen = math.max(g, b);
+    if (blueGreen <= 1.0) return 1.0;
+    return _clampD(
+      (blueGreen - r) / blueGreen / (sceneStarvation * 0.5) + 0.25,
+      0.0,
+      1.0,
+    );
+  }
 }
 
 /// Scene constants of the local (Retinex-style) fusion pass; sendable to
@@ -1463,6 +1619,7 @@ class _FusionPlan {
     required this.redRetinex,
     required this.greenRetinex,
     required this.blueRetinex,
+    required this.guard,
   });
 
   factory _FusionPlan.from(
@@ -1497,6 +1654,7 @@ class _FusionPlan {
       redRetinex: redRetinex,
       greenRetinex: greenRetinex,
       blueRetinex: blueRetinex,
+      guard: _WaterGuard.from(settings, stats),
     );
   }
 
@@ -1512,6 +1670,7 @@ class _FusionPlan {
   final _PowerCurve redRetinex;
   final _PowerCurve greenRetinex;
   final _PowerCurve blueRetinex;
+  final _WaterGuard guard;
 
   /// Fuses rows `[yStart, yEnd)` in place. [src] holds original rows from
   /// [srcRow] on and [dst] holds corrected rows from [dstRow] on.
@@ -1526,6 +1685,7 @@ class _FusionPlan {
     int yStart,
     int yEnd,
   ) {
+    final guarded = Float64List(3);
     for (var y = yStart; y < yEnd; y++) {
       final guideRow = guideY[y] * guide.width;
       for (var x = 0; x < width; x++) {
@@ -1709,9 +1869,10 @@ class _FusionPlan {
             b *= scale;
           }
         }
-        dst[index] = UnderwaterProcessor._byte(r);
-        dst[index + 1] = UnderwaterProcessor._byte(g);
-        dst[index + 2] = UnderwaterProcessor._byte(b);
+        guard.apply(originalR, originalG, originalB, r, g, b, texture, guarded);
+        dst[index] = UnderwaterProcessor._byte(guarded[0]);
+        dst[index + 1] = UnderwaterProcessor._byte(guarded[1]);
+        dst[index + 2] = UnderwaterProcessor._byte(guarded[2]);
       }
     }
   }

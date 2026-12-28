@@ -160,6 +160,14 @@ representative frame position and uses it in both the editor and export review;
 the position does not trim or otherwise change the exported timeline. Local
 video exports open with the app's video player.
 
+Scene statistics for a video come from five frames across the trimmed range, as
+on Android and Windows. `test/fixtures/water_colours.json` holds reference
+colours for both renderers: a Dart test checks `UnderwaterProcessor` against it,
+and `tool/apple_colour_check` runs the Core Image kernels against it in CI. Core
+Image compiles kernels at run time, so an app build alone cannot show that a
+kernel is broken. After an intended colour change, update the file and both
+renderers together.
+
 On iOS 26 and later, the native bridge submits a user-initiated
 `BGContinuedProcessingTask` and reports `AVAssetExportSession` progress. iOS
 15–25 use a finite `UIApplication` background task as a fallback. Neither path
