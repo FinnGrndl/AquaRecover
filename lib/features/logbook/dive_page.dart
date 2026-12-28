@@ -10,6 +10,7 @@ import '../../l10n/l10n.dart';
 import '../../l10n/model_labels.dart';
 import '../timeline/timeline_theme.dart';
 import 'dive_edit_page.dart';
+import 'dive_profile_chart.dart';
 import 'logbook_controller.dart';
 import 'logbook_media.dart';
 import 'logbook_widgets.dart';
@@ -162,6 +163,10 @@ class _DivePageState extends State<DivePage> {
           ),
         if (dive.rating > 0) _rating(dive.rating),
       ]),
+      if (DiveProfileChart.canShow(dive)) ...[
+        LogbookHeading(l10n.profile),
+        DiveProfileChart(dive: dive),
+      ],
       if (dive.sightings.isNotEmpty) ...[
         LogbookHeading(l10n.sightings),
         Wrap(
