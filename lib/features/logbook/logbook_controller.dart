@@ -3,13 +3,17 @@ import 'package:flutter/foundation.dart';
 import '../../core/logbook/dive_log.dart';
 import '../../core/logbook/dive_log_store.dart';
 import '../../core/logbook/dive_log_sync.dart';
+import '../../core/logbook/dive_media_vault.dart';
 import '../../core/logbook/media_matching.dart';
 
 /// Holds the logbook while its screens are open and saves every change.
 class LogbookController extends ChangeNotifier {
-  LogbookController({DiveLogStore? store}) : _store = store ?? DiveLogStore();
+  LogbookController({DiveLogStore? store, DiveMediaVault? vault})
+    : _store = store ?? DiveLogStore(),
+      _vault = vault ?? DiveMediaVault();
 
   final DiveLogStore _store;
+  final DiveMediaVault _vault;
   DiveLog _log = const DiveLog();
   bool _loading = true;
 
@@ -38,9 +42,12 @@ class LogbookController extends ChangeNotifier {
 
   Future<void> _set(DiveLog log) async {
     if (_loadError case final error?) throw error;
+    final before = _log;
     _log = log;
     notifyListeners();
     await _store.save(log);
+    // Only once the saved log no longer needs them.
+    await _vault.dropUnused(before, _log);
   }
 
   Dive? dive(String id) {

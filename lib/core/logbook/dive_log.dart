@@ -27,8 +27,8 @@ class DiveSample {
   );
 }
 
-/// A photo or video linked to a dive. It is never copied: [assetId] names a
-/// photo-library asset and [path] a file the user chose.
+/// A photo or video linked to a dive: [assetId] names a photo-library asset
+/// and [path] a file the user chose, or the copy `DiveMediaVault` keeps of it.
 class DiveMedia {
   const DiveMedia({
     this.assetId,
@@ -48,6 +48,13 @@ class DiveMedia {
 
   /// Identifies the medium across dives.
   String get key => assetId != null ? 'asset:$assetId' : 'file:$path';
+
+  DiveMedia withPath(String path) => DiveMedia(
+    path: path,
+    isVideo: isVideo,
+    capturedAt: capturedAt,
+    depth: depth,
+  );
 
   Map<String, Object?> toJson() => {
     if (assetId != null) 'assetId': assetId,

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/cupertino.dart';
 
 import '../../core/logbook/dive_log.dart';
+import '../../core/logbook/dive_media_vault.dart';
 import '../../core/logbook/media_matching.dart';
 import '../../core/timeline/timeline_project.dart';
 import '../timeline/timeline_media_picker.dart';
@@ -489,18 +490,25 @@ class _DivePageState extends State<DivePage> {
   Future<void> _addFiles(Dive dive) => _busyWhile(() async {
     final picked = await widget.media.pickFiles();
     if (picked.isEmpty) return;
+    final linked = widget.controller.dive(dive.id) ?? dive;
+    final keys = {for (final m in linked.media) m.key};
+    final fresh =
+        [
+          for (final c in picked)
+            DiveMedia(
+              path: c.path,
+              assetId: c.assetId,
+              isVideo: c.isVideo,
+              capturedAt: c.capturedAt,
+              depth: depthAt(linked, c.capturedAt),
+            ),
+        ].where(
+          (m) =>
+              keys.add(m.key) &&
+              !linked.media.any((old) => DiveMediaVault.sameFile(old, m)),
+        );
+    final added = await widget.media.keep(fresh.toList());
     final current = widget.controller.dive(dive.id) ?? dive;
-    final keys = {for (final m in current.media) m.key};
-    final added = [
-      for (final c in picked)
-        DiveMedia(
-          path: c.path,
-          assetId: c.assetId,
-          isVideo: c.isVideo,
-          capturedAt: c.capturedAt,
-          depth: depthAt(current, c.capturedAt),
-        ),
-    ].where((m) => keys.add(m.key));
     await widget.controller.updateDive(
       current.copyWith(media: [...current.media, ...added]),
     );

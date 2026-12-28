@@ -7,6 +7,7 @@ import 'package:photo_manager/photo_manager.dart';
 
 import '../../core/logbook/dive_log.dart';
 import '../../core/logbook/dive_log_importer.dart';
+import '../../core/logbook/dive_media_vault.dart';
 import '../../core/logbook/media_matching.dart';
 import '../../core/logbook/sync_file.dart';
 import '../../core/media/capture_metadata.dart';
@@ -83,6 +84,14 @@ class LogbookMedia {
     return candidates;
   }
 
+  /// [media] with files that would not last, such as a phone picker's
+  /// temporary ones, moved into the app's own storage.
+  Future<List<DiveMedia>> keep(List<DiveMedia> media) =>
+      DiveMediaVault().keep(media);
+
+  static Future<File> _file(DiveMedia media) async =>
+      File(await DiveMediaVault().resolve(media.path!));
+
   Future<Uint8List?> thumbnail(DiveMedia media) async {
     try {
       if (media.assetId != null) {
@@ -90,7 +99,7 @@ class LogbookMedia {
         return asset?.thumbnailDataWithSize(const ThumbnailSize(240, 240));
       }
       if (media.isVideo) return null;
-      final file = File(media.path!);
+      final file = await _file(media);
       return await file.exists() ? await file.readAsBytes() : null;
     } on Object {
       return null;
@@ -107,7 +116,7 @@ class LogbookMedia {
           quality: 95,
         );
       }
-      final file = File(media.path!);
+      final file = await _file(media);
       return await file.exists() ? await file.readAsBytes() : null;
     } on Object {
       return null;
@@ -117,7 +126,8 @@ class LogbookMedia {
   /// A local file for [media], downloading an iCloud original if needed.
   Future<String?> filePath(DiveMedia media) async {
     if (media.path != null) {
-      return await File(media.path!).exists() ? media.path : null;
+      final file = await _file(media);
+      return await file.exists() ? file.path : null;
     }
     try {
       final asset = await AssetEntity.fromId(media.assetId!);

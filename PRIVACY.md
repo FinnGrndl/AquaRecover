@@ -30,8 +30,11 @@ AirDrop, Messages, or Mail; AquaRecover itself sends nothing.
 
 ## Dive logbook
 
-The dive logbook is stored on the device and links photos and videos
-without copying them. When the user asks it to find photos taken during a
+The dive logbook is stored on the device. It links photos and videos from the
+photo library without copying them. Files picked for a dive are copied into the
+app's own storage where the operating system would otherwise delete them or
+withdraw access; removing the file or the dive from the logbook deletes that
+copy. When the user asks it to find photos taken during a
 dive, it requests photo-library access and reads capture times on the device.
 Its map loads map tiles from the OpenStreetMap Foundation's tile servers
 (`tile.openstreetmap.org`). Those servers receive the device's IP address and

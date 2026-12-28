@@ -8,7 +8,8 @@ import '../persistence/atomic_file_writer.dart';
 import 'dive_log.dart';
 
 /// Keeps the logbook as one JSON file in the app documents directory, like
-/// the timeline project store. Photos and videos are only referenced.
+/// the timeline project store. It refers to photos and videos; see
+/// `DiveMediaVault`.
 class DiveLogStore {
   DiveLogStore({Future<Directory> Function()? directory})
     : _directory = directory ?? _defaultDirectory;

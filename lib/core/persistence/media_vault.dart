@@ -104,6 +104,9 @@ class MediaVault {
     }
   }
 
+  /// Whether [path] is a stored [reference] to a file in a vault.
+  static bool isReference(String path) => path.startsWith(_scheme);
+
   /// What a document stores for [path]: a reference that survives a move of
   /// the app's folder for a file directly in [folder], else the path itself.
   static String reference(Directory folder, String path) =>
