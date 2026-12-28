@@ -220,7 +220,7 @@ The first red lift is proportional to the missing red, remaining highlight
 headroom, the Water correction and Red recovery controls, and highlight
 protection. Its coefficient moves from `0.42` for likely material toward `0.18`
 for likely water. Open-water weight also reduces excess saturation and imposes
-a soft red ceiling, which is the main defense against magenta water.
+a soft red ceiling.
 
 ```text
 highlight headroom = 1 - highlight protection × (max(R, G, B) / 255)²
@@ -255,10 +255,29 @@ small luma-preserving warm correction through a separate brightness term, while
 very dark or nearly neutral regions receive little intervention. These are
 overlapping responses, not four segmented regions.
 
-### 5. Rebuild tone and finish the requested edit
+### 5. Keep hues that water can explain
+
+Water removes red first, so restoring red is guesswork where almost none is
+left. A water guard compares each corrected pixel with its source, once after
+the global pass and once after the local one:
+
+- a red-starved pixel may turn neutral, but not redder than green;
+- a red-starved pixel that is also bluer than the scene is open water and keeps
+  a blue or cyan hue;
+- a pixel that kept more red than the scene, such as skin or coral, may turn
+  warm;
+- blue-leaning light does not flip to yellow.
+
+Scene white-balance gains also fade out for pixels whose red is intact, because
+a torch-lit or very close subject did not go through the same water. The guard
+works on colour alone, so video tables contain it too. It steps back when you
+rotate the hue on purpose.
+
+### 6. Rebuild tone and finish the requested edit
 
 The 1st and 99.5th luminance percentiles drive contrast stretch, ignoring most
-isolated black or clipped pixels. Gamma, exposure, highlights, shadows, black
+isolated black or clipped pixels. The stretch brightens a pixel at most 2.4
+times, so a very dark scene does not blow out. Gamma, exposure, highlights, shadows, black
 point, brightness, hue, saturation, haze reduction, and vignette then follow
 the visible editor values. Local fusion restores separation and controlled haze
 lift; export quality adds the final clarity and sharpening pass. Crop,
