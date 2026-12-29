@@ -444,7 +444,8 @@ class _TimelineStripState extends State<TimelineStrip> {
     // One child for all bands, so adding or dropping a track mid-drag does
     // not shift the items' places in the stack and lose the gesture.
     if (!_compact) {
-      Widget band(double top, double h, bool dim) => Positioned(
+      // The track's name sits at the band's start, where items leave room.
+      Widget band(double top, double h, bool dim, String name) => Positioned(
         left: half,
         width: math.max(contentWidth, 1),
         top: top,
@@ -453,6 +454,24 @@ class _TimelineStripState extends State<TimelineStrip> {
           decoration: BoxDecoration(
             color: dim ? const Color(0x06ffffff) : const Color(0x0dffffff),
             borderRadius: BorderRadius.circular(8),
+          ),
+          child: ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.clip,
+                  softWrap: false,
+                  style: const TextStyle(
+                    color: Color(0x66ffffff),
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       );
@@ -468,6 +487,12 @@ class _TimelineStripState extends State<TimelineStrip> {
                     _overlayH,
                     project.videoTrack(lane).hidden ||
                         project.videoTrack(lane).locked,
+                    trackLabel(
+                      context,
+                      TrackKind.video,
+                      lane,
+                      project.videoTrack(lane),
+                    ),
                   ),
                 for (var lane = 0; lane < _audioLanes; lane++)
                   band(
@@ -475,6 +500,12 @@ class _TimelineStripState extends State<TimelineStrip> {
                     _audioH,
                     project.audioTrack(lane).muted ||
                         project.audioTrack(lane).locked,
+                    trackLabel(
+                      context,
+                      TrackKind.audio,
+                      lane,
+                      project.audioTrack(lane),
+                    ),
                   ),
               ],
             ),
