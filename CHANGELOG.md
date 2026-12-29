@@ -32,6 +32,7 @@ semantic versioning; the number after `+` is the platform build number.
 - Keep the header from crowding the shortcuts
 - Show Back instead of a cut-off back title
 - Give the title room on phones
+- Keep audio assets alive so exported movies have sound
 ## 1.7.0 - 2026-12-29
 
 ### Added
