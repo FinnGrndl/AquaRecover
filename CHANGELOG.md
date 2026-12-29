@@ -3,6 +3,73 @@
 Changes are generated from Conventional Commit messages. AquaRecover follows
 semantic versioning; the number after `+` is the platform build number.
 
+## 1.7.0 - 2026-12-29
+
+### Added
+
+- Log tank, gas, visibility, weight, rating and sightings
+- Draw the dive profile with depth, temperature and media
+- Statistics page and dive search
+- Read Garmin FIT, Subsurface and zipped dive logs
+- Import several logs of any supported format at once
+- Merge the logbooks of several devices
+- Open a file in the user's cloud storage on every platform
+- Sync and backup page
+- Show depth and temperature in dive movies
+- Share a dive as an image
+- Open a dive's photos and videos in the editor
+- Keep a movie's media with the movie
+- Carry clip trims from the queue into a movie
+- Keep the colours of torch-lit and nearby subjects
+- Keep open water blue instead of purple or grey
+- Match iPhone and Mac colours to the photo correction
+- Render a clip's original for before/after comparisons
+- Add the Before/After tool to the movie editor
+- Write a damaged sync file again
+- Measure the light along a clip
+- Follow the depth in ffmpeg exports
+- Follow the depth in Android exports
+- Follow the depth in iPhone and Mac exports
+- Learn how water changes colours from simulated dives
+- Restore photos and baked tables with the water colour model
+- Run the water colour model in the Apple pipeline
+- Train on pale and dry scenes too, and keep checkpoints
+- Ship the fully trained water colour model
+- Calm the default contrast and saturation
+
+### Documentation
+
+- Describe logbook sync
+- Describe the water guard and the shared reference colours
+- Describe the dive log, depth display, and logbook sync
+- Describe the correction that follows the depth
+- Explain the water colour model
+
+### Fixed
+
+- Keep positions, durations and saves intact
+- Read clip lengths on Windows
+- Leave no partial movies and keep letters in file names
+- Keep the last edit when leaving the movie editor
+- Keep colours in ffmpeg exports and clean up after failures
+- Trim each video on its own and make exports cancellable
+- Read missing video lengths before making a movie
+- Restore videos in the previewed colours and never lose a file
+- Remove colour speckles where cyan water turns blue
+- Stop very dark scenes from blowing out
+- Write the comparison image's captions in the app's language
+- Use the full width of an upright iPad
+- Keep picked photos and videos of a dive
+- Skip damaged files instead of stopping the import
+- Keep photos, notes and site names when devices join dives
+- Keep notes when joined dives have the same change time
+- Recognise a dive whose start another program rounded
+- Rename a reserved word so the Apple kernel compiles
+- Leave scenes without colour alone
+
+### Performance
+
+- Merge long logbooks away from the interface
 ## 1.6.0 - 2026-10-31
 
 ### Added

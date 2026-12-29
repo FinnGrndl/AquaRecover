@@ -11,7 +11,6 @@ import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.effect.SingleColorLut
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -30,8 +29,9 @@ import java.util.concurrent.Executors
  * Android video export on the `aqua_recover/video` channel.
  *
  * Dart samples frames with [sampleFrames], bakes the AquaRecover restoration
- * plus any creative LUT into one 3D colour table, and hands it to
- * [exportWithLut], which renders it on the GPU with Media3 Transformer.
+ * plus any creative LUT into 3D colour tables, one for a short clip and several
+ * along a long one, and hands them to [exportWithLut], which renders them on
+ * the GPU with Media3 Transformer.
  */
 @OptIn(UnstableApi::class)
 class VideoExportBridge private constructor(private val context: Context) :
@@ -41,10 +41,11 @@ class VideoExportBridge private constructor(private val context: Context) :
     private val worker = Executors.newSingleThreadExecutor()
     private var activeTransformer: Transformer? = null
     private var activeResult: MethodChannel.Result? = null
-    private var cancelled = false
+    @Volatile private var cancelled = false
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "videoDuration" -> videoDuration(call, result)
             "sampleFrames" -> sampleFrames(call, result)
             "exportWithLut" -> exportWithLut(call, result)
             "cancelRestoreVideo" -> {
@@ -59,6 +60,31 @@ class VideoExportBridge private constructor(private val context: Context) :
         }
     }
 
+    /** Replies with the clip length in seconds, 0 when it is unknown. */
+    private fun videoDuration(call: MethodCall, result: MethodChannel.Result) {
+        val inputPath = call.argument<String>("inputPath")
+        if (inputPath.isNullOrBlank() || !File(inputPath).isFile) {
+            result.error("BAD_ARGS", "inputPath must be an existing file", null)
+            return
+        }
+        // The first step of an export, so an earlier cancel no longer counts.
+        cancelled = false
+        worker.execute {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(inputPath)
+                val milliseconds = retriever
+                    .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                    ?.toLongOrNull() ?: 0L
+                mainHandler.post { result.success(milliseconds / 1000.0) }
+            } catch (error: Throwable) {
+                mainHandler.post { result.error("FRAME_SAMPLE_FAILED", error.message, null) }
+            } finally {
+                retriever.release()
+            }
+        }
+    }
+
     private fun sampleFrames(call: MethodCall, result: MethodChannel.Result) {
         val inputPath = call.argument<String>("inputPath")
         if (inputPath.isNullOrBlank() || !File(inputPath).isFile) {
@@ -66,6 +92,9 @@ class VideoExportBridge private constructor(private val context: Context) :
             return
         }
         val count = (call.argument<Int>("count") ?: 5).coerceIn(1, 12)
+        // Source times in seconds. With them the reply has one entry per time,
+        // empty where no frame could be read.
+        val times = call.argument<DoubleArray>("times")
         val maxDimension = (call.argument<Int>("maxDimension") ?: 384).coerceIn(64, 1024)
         val startSeconds = call.argument<Double>("startSeconds") ?: 0.0
         val endSeconds = call.argument<Double>("endSeconds")
@@ -80,12 +109,23 @@ class VideoExportBridge private constructor(private val context: Context) :
                 val endUs = (endSeconds?.let { (it * 1_000_000).toLong() } ?: (durationMs * 1000))
                     .coerceAtMost(durationMs * 1000)
                     .coerceAtLeast(startUs)
-                val frames = ArrayList<ByteArray>(count)
-                for (i in 0 until count) {
-                    // Sample the middle of evenly sized slices, never the very
-                    // first frame, which is often a black fade-in.
-                    val timeUs = startUs + ((endUs - startUs) * (2 * i + 1)) / (2 * count)
-                    val bitmap = frameAt(retriever, timeUs, maxDimension) ?: continue
+                // Sample the middle of evenly sized slices, never the very
+                // first frame, which is often a black fade-in.
+                val timesUs = times?.map { (it * 1_000_000).toLong() }
+                    ?: List(count) { i -> startUs + ((endUs - startUs) * (2 * i + 1)) / (2 * count) }
+                val frames = ArrayList<ByteArray>(timesUs.size)
+                for (timeUs in timesUs) {
+                    if (times != null && cancelled) {
+                        mainHandler.post {
+                            result.error("CANCELLED", "Video export was cancelled.", null)
+                        }
+                        return@execute
+                    }
+                    val bitmap = frameAt(retriever, timeUs, maxDimension)
+                    if (bitmap == null) {
+                        if (times != null) frames.add(ByteArray(0))
+                        continue
+                    }
                     try {
                         val bytes = ByteArrayOutputStream()
                         bitmap.compress(Bitmap.CompressFormat.JPEG, 90, bytes)
@@ -95,7 +135,7 @@ class VideoExportBridge private constructor(private val context: Context) :
                     }
                 }
                 mainHandler.post {
-                    if (frames.isEmpty()) {
+                    if (frames.all { it.isEmpty() }) {
                         result.error("NO_FRAMES", "No video frame could be read.", null)
                     } else {
                         result.success(frames)
@@ -136,13 +176,16 @@ class VideoExportBridge private constructor(private val context: Context) :
         val inputPath = call.argument<String>("inputPath")
         val outputPath = call.argument<String>("outputPath")
         val size = call.argument<Int>("lutSize") ?: 0
-        val lut = call.argument<IntArray>("lut")
+        val luts = call.argument<List<IntArray>>("luts")
+        val lutTimes = call.argument<DoubleArray>("lutTimes")
         if (inputPath.isNullOrBlank() || outputPath.isNullOrBlank() || !File(inputPath).isFile) {
             result.error("BAD_ARGS", "inputPath and outputPath are required", null)
             return
         }
-        if (size !in 2..65 || lut == null || lut.size != size * size * size) {
-            result.error("BAD_ARGS", "lut must hold lutSize³ ARGB values", null)
+        if (size !in 2..65 || luts.isNullOrEmpty() || luts.any { it.size != size * size * size } ||
+            lutTimes == null || lutTimes.size != luts.size
+        ) {
+            result.error("BAD_ARGS", "luts must hold lutSize³ ARGB values per time", null)
             return
         }
         if (activeTransformer != null) {
@@ -158,11 +201,6 @@ class VideoExportBridge private constructor(private val context: Context) :
             output.parentFile?.mkdirs()
             if (output.exists()) output.delete()
 
-            // The baked table arrives in .cube order (red fastest); Media3
-            // indexes its cube as [red][green][blue].
-            val cube = Array(size) { r ->
-                Array(size) { g -> IntArray(size) { b -> lut[r + g * size + b * size * size] } }
-            }
             val clipping = MediaItem.ClippingConfiguration.Builder()
                 .setStartPositionMs((startSeconds * 1000).toLong().coerceAtLeast(0L))
             if (endSeconds != null) clipping.setEndPositionMs((endSeconds * 1000).toLong())
@@ -172,7 +210,7 @@ class VideoExportBridge private constructor(private val context: Context) :
                 .build()
             val edited = EditedMediaItem.Builder(mediaItem)
                 .setRemoveAudio(!keepAudio)
-                .setEffects(Effects(emptyList(), listOf(SingleColorLut.createFromCube(cube))))
+                .setEffects(Effects(emptyList(), listOf(TrackColorLut(size, luts, lutTimes))))
                 .build()
             // The colour table is built for SDR; tone-map HDR clips first so
             // HLG/PQ footage is graded in the space the table expects.

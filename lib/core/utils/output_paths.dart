@@ -85,6 +85,19 @@ class OutputPaths {
     return p.join(dir.path, '${stem}_${suffix}_$stamp.$safeExtension');
   }
 
+  /// [name] as a file name without extension: every script's letters stay,
+  /// characters some file system forbids go, and long names are cut.
+  static String fileStem(String name, {String fallback = 'AquaRecover movie'}) {
+    final clean = name
+        .replaceAll(RegExp(r'[\x00-\x1f\x7f<>:"/\\|?*]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll(RegExp(r'^[. ]+|[. ]+$'), '');
+    if (clean.isEmpty) return fallback;
+    // File systems count 255 bytes, and a letter takes up to four.
+    final short = String.fromCharCodes(clean.runes.take(50)).trimRight();
+    return short;
+  }
+
   static String _safeStem(String inputPath) {
     final rawStem = p.basenameWithoutExtension(inputPath).trim();
     final sanitized = rawStem.replaceAll(_unsafeStemCharacters, '_').trim();

@@ -3,12 +3,17 @@ import 'dart:typed_data';
 import 'package:flutter/cupertino.dart';
 
 import '../../core/logbook/dive_log.dart';
+import '../../core/logbook/dive_media_vault.dart';
 import '../../core/logbook/media_matching.dart';
+import '../../core/timeline/timeline_project.dart';
 import '../timeline/timeline_media_picker.dart';
 import '../timeline/timeline_projects_page.dart';
 import '../../l10n/l10n.dart';
+import '../../l10n/model_labels.dart';
 import '../timeline/timeline_theme.dart';
+import 'dive_card_page.dart';
 import 'dive_edit_page.dart';
+import 'dive_profile_chart.dart';
 import 'logbook_controller.dart';
 import 'logbook_media.dart';
 import 'logbook_widgets.dart';
@@ -22,6 +27,7 @@ class DivePage extends StatefulWidget {
     required this.controller,
     required this.diveId,
     required this.media,
+    this.onEditMedia,
     this.embedded = false,
   });
 
@@ -32,6 +38,9 @@ class DivePage extends StatefulWidget {
   final LogbookController controller;
   final String diveId;
   final LogbookMedia media;
+
+  /// Opens files in the photo editor and leaves the logbook.
+  final ValueChanged<List<String>>? onEditMedia;
 
   @override
   State<DivePage> createState() => _DivePageState();
@@ -99,43 +108,84 @@ class _DivePageState extends State<DivePage> {
         (a, b) =>
             (a.capturedAt ?? dive.start).compareTo(b.capturedAt ?? dive.start),
       );
-    final depths = dive.samples.where((s) => s.depth != null).length;
     final l10n = context.l10n;
     return [
-      _section([
-        _field(l10n.date, formatDiveDate(l10n, dive.start)),
-        _field(l10n.site, site?.name ?? l10n.notSet),
+      LogbookSection([
+        LogbookField(l10n.date, formatDiveDate(l10n, dive.start)),
+        LogbookField(l10n.site, site?.name ?? l10n.notSet),
         if (site?.hasPosition ?? false)
-          _field(
+          LogbookField(
             l10n.position,
             l10n.coordinatePair(
               l10n.decimal(site!.latitude!, digits: 5),
               l10n.decimal(site.longitude!, digits: 5),
             ),
           ),
-        _field(
+        LogbookField(
           l10n.maxDepth,
           dive.maxDepth == null ? '–' : l10n.depthValue(dive.maxDepth!),
         ),
-        _field(
+        LogbookField(
           l10n.duration,
           dive.duration == null
               ? '–'
               : l10n.minutesValue(dive.duration!.inMinutes),
         ),
-        _field(
+        LogbookField(
           l10n.waterTemperature,
           dive.waterTemperature == null
               ? '–'
               : l10n.temperatureValue(dive.waterTemperature!, digits: 1),
         ),
-        _field(l10n.buddy, dive.buddy.isEmpty ? '–' : dive.buddy),
-        if (depths > 0) _field(l10n.profile, l10n.depthReadings(depths)),
+        LogbookField(l10n.buddy, dive.buddy.isEmpty ? '–' : dive.buddy),
+        if (dive.tankVolume != null)
+          LogbookField(
+            l10n.tank,
+            l10n.litersValue(l10n.compactDecimal(dive.tankVolume!)),
+          ),
+        if (dive.oxygenPercent != null)
+          LogbookField(l10n.gas, gasName(l10n, dive.oxygenPercent!)),
+        if (dive.startPressure != null && dive.endPressure != null)
+          LogbookField(
+            l10n.tankPressure,
+            l10n.pressureRange(
+              l10n.decimal(dive.startPressure!, digits: 0),
+              l10n.decimal(dive.endPressure!, digits: 0),
+            ),
+          ),
+        if (dive.surfaceAirConsumption case final sac?)
+          LogbookField(
+            l10n.gasConsumption,
+            l10n.litersPerMinute(l10n.decimal(sac)),
+          ),
+        if (dive.visibility != null)
+          LogbookField(
+            l10n.visibility,
+            l10n.depthValue(dive.visibility!, digits: 0),
+          ),
+        if (dive.weight != null)
+          LogbookField(
+            l10n.weight,
+            l10n.kilogramsValue(l10n.compactDecimal(dive.weight!)),
+          ),
+        if (dive.rating > 0) _rating(dive.rating),
       ]),
+      if (DiveProfileChart.canShow(dive)) ...[
+        LogbookHeading(l10n.profile),
+        DiveProfileChart(dive: dive),
+      ],
+      if (dive.sightings.isNotEmpty) ...[
+        LogbookHeading(l10n.sightings),
+        Wrap(
+          key: const Key('dive_sightings'),
+          spacing: 8,
+          runSpacing: 8,
+          children: [for (final name in dive.sightings) _chip(name)],
+        ),
+      ],
       if (dive.notes.isNotEmpty) ...[
-        const SizedBox(height: 16),
-        _heading(l10n.notes),
-        _section([
+        LogbookHeading(l10n.notes),
+        LogbookSection([
           Padding(
             padding: const EdgeInsets.all(14),
             child: Text(
@@ -145,8 +195,7 @@ class _DivePageState extends State<DivePage> {
           ),
         ]),
       ],
-      const SizedBox(height: 20),
-      _heading(l10n.photosAndVideos),
+      LogbookHeading(l10n.photosAndVideos),
       if (sorted.isEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -186,72 +235,93 @@ class _DivePageState extends State<DivePage> {
                 ? null
                 : () => _makeMovie(dive, site, sorted),
           ),
+          if (widget.onEditMedia != null && sorted.isNotEmpty)
+            LogbookActionButton(
+              key: const Key('dive_edit_media'),
+              icon: CupertinoIcons.wand_stars,
+              label: l10n.restoreDiveMedia,
+              onPressed: _busy ? null : () => _editMedia(sorted),
+            ),
           LogbookActionButton(
             key: const Key('dive_add_media'),
             icon: CupertinoIcons.plus_rectangle_on_rectangle,
             label: l10n.addPhotosAndVideos,
             onPressed: _busy ? null : () => _addFiles(dive),
           ),
-          if (dive.duration != null)
+          if (dive.duration != null && widget.media.hasPhotoLibrary)
             LogbookActionButton(
               key: const Key('dive_find_photos'),
               icon: CupertinoIcons.photo_on_rectangle,
               label: l10n.findInPhotos,
               onPressed: _busy ? null : () => _findInLibrary(dive),
             ),
+          LogbookActionButton(
+            key: const Key('dive_share'),
+            icon: CupertinoIcons.share,
+            label: l10n.shareDive,
+            onPressed: _busy
+                ? null
+                : () => Navigator.of(context).push(
+                    CupertinoPageRoute<void>(
+                      builder: (_) => DiveCardPage(
+                        dive: dive.copyWith(media: sorted),
+                        site: site,
+                        media: widget.media,
+                      ),
+                    ),
+                  ),
+          ),
         ],
       ),
     ];
   }
 
-  Widget _heading(String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Semantics(
-      header: true,
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: TimelineColors.text,
-          fontSize: 17,
-          fontWeight: FontWeight.w600,
-        ),
+  Widget _rating(int rating) => Semantics(
+    label: context.l10n.ratingValue(rating),
+    excludeSemantics: true,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 12,
+        runSpacing: 6,
+        children: [
+          Text(
+            context.l10n.rating,
+            style: const TextStyle(
+              color: TimelineColors.secondaryText,
+              fontSize: 15,
+            ),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 1; i <= Dive.maxRating; i++)
+                Icon(
+                  i <= rating ? CupertinoIcons.star_fill : CupertinoIcons.star,
+                  color: i <= rating
+                      ? TimelineColors.text
+                      : TimelineColors.secondaryText,
+                  size: 17,
+                ),
+            ],
+          ),
+        ],
       ),
     ),
   );
 
-  Widget _section(List<Widget> children) => DecoratedBox(
+  Widget _chip(String text) => DecoratedBox(
     decoration: BoxDecoration(
       color: TimelineColors.fill,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(99),
       border: Border.all(color: TimelineColors.stroke),
     ),
-    child: Column(children: children),
-  );
-
-  Widget _field(String label, String value) => MergeSemantics(
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: TimelineColors.secondaryText,
-                fontSize: 15,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: const TextStyle(color: TimelineColors.text, fontSize: 15),
-            ),
-          ),
-        ],
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      child: Text(
+        text,
+        style: const TextStyle(color: TimelineColors.text, fontSize: 15),
       ),
     ),
   );
@@ -322,15 +392,22 @@ class _DivePageState extends State<DivePage> {
                                 color: CupertinoColors.white,
                                 size: 13,
                               ),
-                            const Spacer(),
-                            if (media.depth != null)
-                              Text(
-                                l10n.depthValue(media.depth!),
-                                style: const TextStyle(
-                                  color: CupertinoColors.white,
-                                  fontSize: 11,
-                                ),
-                              ),
+                            Expanded(
+                              child: media.depth == null
+                                  ? const SizedBox.shrink()
+                                  // The tile does not grow with the text.
+                                  : FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerRight,
+                                      child: Text(
+                                        l10n.depthValue(media.depth!),
+                                        style: const TextStyle(
+                                          color: CupertinoColors.white,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ),
+                            ),
                           ],
                         ),
                       ),
@@ -349,6 +426,14 @@ class _DivePageState extends State<DivePage> {
       context: context,
       builder: (popup) => CupertinoActionSheet(
         actions: [
+          if (widget.onEditMedia != null)
+            CupertinoActionSheetAction(
+              onPressed: () {
+                Navigator.of(popup).pop();
+                _editMedia([media]);
+              },
+              child: Text(context.l10n.restoreMedia),
+            ),
           CupertinoActionSheetAction(
             isDestructiveAction: true,
             onPressed: () {
@@ -395,7 +480,7 @@ class _DivePageState extends State<DivePage> {
     try {
       await action();
     } on Object catch (e) {
-      await _alert(l10n.somethingWentWrong, '$e');
+      await _alert(l10n.somethingWentWrong, localizedErrorMessage(l10n, e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -405,18 +490,25 @@ class _DivePageState extends State<DivePage> {
   Future<void> _addFiles(Dive dive) => _busyWhile(() async {
     final picked = await widget.media.pickFiles();
     if (picked.isEmpty) return;
+    final linked = widget.controller.dive(dive.id) ?? dive;
+    final keys = {for (final m in linked.media) m.key};
+    final fresh =
+        [
+          for (final c in picked)
+            DiveMedia(
+              path: c.path,
+              assetId: c.assetId,
+              isVideo: c.isVideo,
+              capturedAt: c.capturedAt,
+              depth: depthAt(linked, c.capturedAt),
+            ),
+        ].where(
+          (m) =>
+              keys.add(m.key) &&
+              !linked.media.any((old) => DiveMediaVault.sameFile(old, m)),
+        );
+    final added = await widget.media.keep(fresh.toList());
     final current = widget.controller.dive(dive.id) ?? dive;
-    final keys = {for (final m in current.media) m.key};
-    final added = [
-      for (final c in picked)
-        DiveMedia(
-          path: c.path,
-          assetId: c.assetId,
-          isVideo: c.isVideo,
-          capturedAt: c.capturedAt,
-          depth: depthAt(current, c.capturedAt),
-        ),
-    ].where((m) => keys.add(m.key));
     await widget.controller.updateDive(
       current.copyWith(media: [...current.media, ...added]),
     );
@@ -433,18 +525,33 @@ class _DivePageState extends State<DivePage> {
     await _alert(l10n.photosTitle, l10n.diveMediaLinkedBody(linked));
   });
 
+  /// Opens [media] in the photo editor, all at once so they can be restored
+  /// and exported together.
+  Future<void> _editMedia(List<DiveMedia> media) => _busyWhile(() async {
+    final l10n = context.l10n;
+    final paths = [for (final m in media) ?await widget.media.filePath(m)];
+    if (!mounted) return;
+    if (paths.isEmpty) {
+      await _alert(l10n.mediaNotFound, l10n.mediaNotFoundBody);
+    } else {
+      widget.onEditMedia!(paths);
+    }
+  });
+
   Future<void> _makeMovie(Dive dive, DiveSite? site, List<DiveMedia> media) =>
       _busyWhile(() async {
         final l10n = context.l10n;
         final items = <({String path, bool isVideo, double? seconds})>[];
+        final readings = <List<ClipReading>>[];
         for (final m in media) {
           final path = await widget.media.filePath(m);
           if (path == null) continue;
-          items.add((
-            path: path,
-            isVideo: m.isVideo,
-            seconds: m.isVideo ? await probeVideoDuration(path) : null,
-          ));
+          final seconds = m.isVideo ? await probeVideoDuration(path) : null;
+          items.add((path: path, isVideo: m.isVideo, seconds: seconds));
+          readings.add([
+            if (m.capturedAt case final at?)
+              ...clipReadings(l10n, dive, at, seconds: seconds ?? 0),
+          ]);
         }
         if (items.isEmpty) {
           await _alert(l10n.mediaNotFound, l10n.mediaNotFoundBody);
@@ -455,6 +562,7 @@ class _DivePageState extends State<DivePage> {
           items,
           id: TimelineProjectsPage.newProjectId(),
           name: diveTitleIn(l10n, dive, site),
+          readings: readings,
         );
         await TimelineProjectsPage.open(context, project);
       });

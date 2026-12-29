@@ -28,6 +28,7 @@ class TimelineAudioClip {
     this.sourceStart = 0,
     this.sourceEnd,
     this.sourceDuration,
+    this.speed = 1,
     this.volume = 1,
     this.fadeIn = 0,
     this.fadeOut = 0,
@@ -59,6 +60,12 @@ class TimelineAudioClip {
   /// Full length of the source when known.
   final double? sourceDuration;
 
+  /// Playback speed with the pitch kept. Audio extracted from a sped-up or
+  /// slowed clip carries the clip's speed so the two stay in sync.
+  final double speed;
+
+  double get playbackSpeed => TimelineSpeed.clamp(speed);
+
   /// 0…1.
   final double volume;
 
@@ -73,7 +80,7 @@ class TimelineAudioClip {
   }
 
   /// Seconds the sound occupies on the timeline.
-  double get duration => math.max(minSeconds, sourceSpan);
+  double get duration => math.max(minSeconds, sourceSpan / playbackSpeed);
 
   double get end => math.max(0, start) + duration;
 
@@ -92,6 +99,7 @@ class TimelineAudioClip {
     double? sourceEnd,
     bool clearSourceEnd = false,
     double? sourceDuration,
+    double? speed,
     double? volume,
     double? fadeIn,
     double? fadeOut,
@@ -105,6 +113,7 @@ class TimelineAudioClip {
     sourceStart: sourceStart ?? this.sourceStart,
     sourceEnd: clearSourceEnd ? null : sourceEnd ?? this.sourceEnd,
     sourceDuration: sourceDuration ?? this.sourceDuration,
+    speed: speed ?? this.speed,
     volume: volume ?? this.volume,
     fadeIn: fadeIn ?? this.fadeIn,
     fadeOut: fadeOut ?? this.fadeOut,
@@ -120,7 +129,7 @@ class TimelineAudioClip {
     if (localSeconds < minSeconds || duration - localSeconds < minSeconds) {
       return null;
     }
-    final cut = sourceStart + localSeconds;
+    final cut = sourceStart + localSeconds * playbackSpeed;
     return (
       copyWith(sourceEnd: cut, fadeOut: 0),
       copyWith(
@@ -142,6 +151,7 @@ class TimelineAudioClip {
     'sourceStart': sourceStart,
     'sourceEnd': sourceEnd,
     'sourceDuration': sourceDuration,
+    'speed': speed,
     'volume': volume,
     'fadeIn': fadeIn,
     'fadeOut': fadeOut,
@@ -158,6 +168,7 @@ class TimelineAudioClip {
         sourceStart: math.max(0, jsonDouble(json, 'sourceStart', 0)),
         sourceEnd: jsonOptionalDouble(json, 'sourceEnd'),
         sourceDuration: jsonOptionalDouble(json, 'sourceDuration'),
+        speed: TimelineSpeed.clamp(jsonDouble(json, 'speed', 1)),
         volume: jsonDouble(json, 'volume', 1).clamp(0.0, 1.0).toDouble(),
         fadeIn: jsonDouble(
           json,

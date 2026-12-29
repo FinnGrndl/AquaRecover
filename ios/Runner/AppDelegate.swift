@@ -14,6 +14,9 @@ import UIKit
     if let registrar = registrar(forPlugin: "AquaRecoverVideoProcessor") {
       IosVideoProcessor.register(binaryMessenger: registrar.messenger())
     }
+    if let registrar = registrar(forPlugin: "AquaRecoverSyncFile") {
+      SyncFileBridge.register(binaryMessenger: registrar.messenger())
+    }
     if let registrar = registrar(forPlugin: "AquaRecoverDeviceInfo") {
       let deviceChannel = FlutterMethodChannel(
         name: "aqua_recover/device",

@@ -852,6 +852,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get queueCancelled => 'Warteschlange abgebrochen.';
 
   @override
+  String get exportCancelled => 'Export abgebrochen.';
+
+  @override
   String batchFinished(int count) {
     return 'Stapelexport beendet: $count exportiert und entfernt';
   }
@@ -1404,7 +1407,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get noDivesYetBody =>
-      'Importiere ein UDDF-Log von deinem Tauchcomputer oder aus Subsurface oder füge einen Tauchgang von Hand hinzu. Dein Logbuch bleibt auf diesem Gerät.';
+      'Importiere ein Log von deinem Tauchcomputer, aus Garmin Connect oder Subsurface, oder trage einen Tauchgang von Hand ein. Dein Logbuch bleibt auf diesem Gerät.';
 
   @override
   String get importLog => 'Log importieren';
@@ -1439,9 +1442,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get importUddfLog => 'UDDF-Log importieren';
-
-  @override
   String get linkPhotosByTime => 'Fotos nach Aufnahmezeit verknüpfen';
 
   @override
@@ -1470,6 +1470,21 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get cannotImportFile => 'Datei kann nicht importiert werden';
+
+  @override
+  String get notADiveLog =>
+      'Die Datei enthält keine Tauchgänge, die AquaRecover lesen kann. UDDF-, Subsurface- und Garmin-FIT-Dateien funktionieren, auch als ZIP.';
+
+  @override
+  String logFilesSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Dateien enthielten keine Tauchgänge.',
+      one: '1 Datei enthielt keine Tauchgänge.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get noDiveTimes => 'Keine Tauchzeiten';
@@ -1581,17 +1596,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get profile => 'Profil';
 
   @override
-  String depthReadings(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count Tiefenwerte',
-      one: '1 Tiefenwert',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get photosAndVideos => 'Fotos und Videos';
 
   @override
@@ -1602,10 +1606,37 @@ class AppLocalizationsDe extends AppLocalizations {
   String get makeMovieFromDive => 'Film aus diesem Tauchgang erstellen';
 
   @override
+  String get restoreDiveMedia => 'Farben im Editor wiederherstellen';
+
+  @override
+  String get restoreMedia => 'Farben wiederherstellen';
+
+  @override
   String get addPhotosAndVideos => 'Fotos und Videos hinzufügen';
 
   @override
   String get findInPhotos => 'In Fotos suchen';
+
+  @override
+  String get shareDive => 'Tauchgang teilen';
+
+  @override
+  String get cardPhoto => 'Foto';
+
+  @override
+  String get cardNoPhoto => 'Kein Foto';
+
+  @override
+  String cardPhotoNumber(int number, int count) {
+    return 'Foto $number von $count';
+  }
+
+  @override
+  String get saveAsFile => 'Als Datei sichern';
+
+  @override
+  String get cardPrivacyNote =>
+      'Das Bild zeigt den Namen des Tauchplatzes, aber weder Position noch Buddy noch Notizen.';
 
   @override
   String mediaDepthSuffix(String depth) {
@@ -1614,6 +1645,244 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get removeFromDive => 'Aus Tauchgang entfernen';
+
+  @override
+  String profileSemantics(String depth, String duration) {
+    return 'Tauchprofil, bis $depth, $duration';
+  }
+
+  @override
+  String maxDepthShort(String depth) {
+    return 'Max. $depth';
+  }
+
+  @override
+  String averageDepthShort(String depth) {
+    return 'Mittel $depth';
+  }
+
+  @override
+  String get statistics => 'Statistik';
+
+  @override
+  String get diveTimeTotal => 'Zeit unter Wasser';
+
+  @override
+  String get diveSites => 'Tauchplätze';
+
+  @override
+  String get averageMaxDepth => 'Mittlere Maximaltiefe';
+
+  @override
+  String get gasConsumption => 'Luftverbrauch';
+
+  @override
+  String litersPerMinute(String value) {
+    return '$value l/min';
+  }
+
+  @override
+  String get divesPerYear => 'Tauchgänge pro Jahr';
+
+  @override
+  String get records => 'Rekorde';
+
+  @override
+  String get deepestDive => 'Tiefster Tauchgang';
+
+  @override
+  String get longestDive => 'Längster Tauchgang';
+
+  @override
+  String get coldestDive => 'Kältester Tauchgang';
+
+  @override
+  String get mostDivedSites => 'Häufigste Tauchplätze';
+
+  @override
+  String speciesSeen(int count) {
+    return 'Tiere und Funde ($count)';
+  }
+
+  @override
+  String hoursMinutes(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String get tank => 'Flasche';
+
+  @override
+  String get tankVolumeLiters => 'Flaschenvolumen (l)';
+
+  @override
+  String get gas => 'Gas';
+
+  @override
+  String get gasAir => 'Luft';
+
+  @override
+  String get oxygenPercentLabel => 'Sauerstoff (%)';
+
+  @override
+  String gasNitrox(String percent) {
+    return 'Nitrox $percent';
+  }
+
+  @override
+  String get tankPressure => 'Flaschendruck';
+
+  @override
+  String get startPressureBar => 'Anfangsdruck (bar)';
+
+  @override
+  String get endPressureBar => 'Enddruck (bar)';
+
+  @override
+  String pressureRange(String start, String end) {
+    return '$start auf $end bar';
+  }
+
+  @override
+  String litersValue(String value) {
+    return '$value l';
+  }
+
+  @override
+  String get visibility => 'Sicht';
+
+  @override
+  String get visibilityMeters => 'Sicht (m)';
+
+  @override
+  String get weight => 'Blei';
+
+  @override
+  String get weightKilograms => 'Blei (kg)';
+
+  @override
+  String kilogramsValue(String value) {
+    return '$value kg';
+  }
+
+  @override
+  String get rating => 'Bewertung';
+
+  @override
+  String ratingValue(int stars) {
+    return 'Bewertung, $stars von 5';
+  }
+
+  @override
+  String get sightings => 'Tiere und Funde';
+
+  @override
+  String get sightingsHint => 'Schildkröte, Oktopus, Wrack';
+
+  @override
+  String get moreDetails => 'Weitere Angaben';
+
+  @override
+  String get searchDives => 'Tauchgänge suchen';
+
+  @override
+  String get syncAndBackup => 'Sync und Sicherung';
+
+  @override
+  String get sync => 'Sync';
+
+  @override
+  String get syncIntro =>
+      'Ein Logbuch auf all deinen Geräten: Lege eine Datei in deinem eigenen Cloud-Speicher ab, etwa in iCloud Drive, Google Drive oder OneDrive, und öffne dieselbe Datei auf deinen anderen Geräten.';
+
+  @override
+  String get syncPrivacy =>
+      'Kein Konto nötig. Nur deine Cloud-App überträgt die Datei. AquaRecover hat keinen Server und erhält dein Logbuch nie.';
+
+  @override
+  String get syncCreateFile => 'Sync-Datei anlegen';
+
+  @override
+  String get syncOpenFile => 'Vorhandene Datei öffnen';
+
+  @override
+  String get syncFile => 'Datei';
+
+  @override
+  String get lastSync => 'Letzter Sync';
+
+  @override
+  String get syncing => 'Wird abgeglichen …';
+
+  @override
+  String get syncNow => 'Jetzt abgleichen';
+
+  @override
+  String get syncRewrite => 'Datei neu schreiben';
+
+  @override
+  String get syncRewriteTitle => 'Beschädigte Datei ersetzen?';
+
+  @override
+  String get syncRewriteBody =>
+      'Die Datei wird aus dem Logbuch dieses Geräts neu geschrieben. Tauchgänge, die nur andere Geräte haben, kommen mit deren nächstem Abgleich dazu.';
+
+  @override
+  String get syncDisconnect => 'Sync beenden';
+
+  @override
+  String get syncDisconnectTitle => 'Sync auf diesem Gerät beenden?';
+
+  @override
+  String get syncDisconnectBody =>
+      'Dein Logbuch bleibt auf diesem Gerät, und die Datei bleibt in deinem Cloud-Speicher.';
+
+  @override
+  String get syncMediaNote =>
+      'Abgeglichen werden Tauchgänge, Plätze und Profile. Fotos und Videos bleiben auf dem jeweiligen Gerät. „Fotos nach Aufnahmezeit verknüpfen“ findet sie auf einem anderen wieder.';
+
+  @override
+  String get backup => 'Sicherung';
+
+  @override
+  String get backupBody =>
+      'Speichere das ganze Logbuch in einer Datei. Beim Wiederherstellen kommen fehlende Tauchgänge zurück, auch gelöschte. Alles Vorhandene bleibt.';
+
+  @override
+  String get createBackup => 'Sicherung anlegen';
+
+  @override
+  String get restoreBackup => 'Sicherung wiederherstellen';
+
+  @override
+  String get backupRestored => 'Sicherung wiederhergestellt';
+
+  @override
+  String backupRestoredBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Tauchgänge sind zurück.',
+      one: '1 Tauchgang ist zurück.',
+      zero: 'Alle Tauchgänge aus der Sicherung sind schon in deinem Logbuch.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncUnavailable =>
+      'Die Sync-Datei ist nicht erreichbar. Prüfe deine Verbindung und ob die Datei noch in deinem Cloud-Speicher liegt. Dein Logbuch auf diesem Gerät ist sicher.';
+
+  @override
+  String get syncNotALogbook =>
+      'Diese Datei ist kein AquaRecover-Logbuch oder sie ist beschädigt. Sie wurde nicht verändert.';
+
+  @override
+  String get syncNewerVersion =>
+      'Diese Datei stammt aus einer neueren Version von AquaRecover. Aktualisiere zuerst die App auf diesem Gerät.';
+
+  @override
+  String get noSearchResults => 'Keine passenden Tauchgänge';
 
   @override
   String get somethingWentWrong => 'Etwas ist schiefgelaufen';
@@ -2091,6 +2360,30 @@ class AppLocalizationsDe extends AppLocalizations {
   String get renderCancelled => 'Rendern abgebrochen.';
 
   @override
+  String get mediaMissing => 'Medien nicht gefunden';
+
+  @override
+  String get copyingMedia => 'Medien werden in den Film kopiert …';
+
+  @override
+  String get mediaNotKept => 'Medien konnten nicht kopiert werden';
+
+  @override
+  String get changesNotSaved => 'Änderungen konnten nicht gesichert werden.';
+
+  @override
+  String mediaMissingBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Fotos, Videos oder Töne dieses Films existieren nicht mehr.',
+      one: 'Ein Foto, Video oder Ton dieses Films existiert nicht mehr.',
+    );
+    return '$_temp0 Wähle den Clip aus und tippe auf „Mehr“ und „Ersetzen“, um eine neue Datei zu wählen.';
+  }
+
+  @override
   String get savedToPhotos => 'In Fotos gesichert.';
 
   @override
@@ -2168,10 +2461,56 @@ class AppLocalizationsDe extends AppLocalizations {
   String get toolFormat => 'Format';
 
   @override
+  String get toolDepth => 'Tiefe';
+
+  @override
+  String get toolDepthHint =>
+      'Blendet Tiefe und Temperatur im Film ein oder aus';
+
+  @override
   String get toolMotion => 'Bewegung';
 
   @override
   String get toolMore => 'Mehr';
+
+  @override
+  String get toolCompare => 'Vorher/Nachher';
+
+  @override
+  String get selectClipToCompare =>
+      'Wähle ein Foto oder einen Clip, um das Original zu zeigen.';
+
+  @override
+  String get compareNotForRaw =>
+      'RAW-Fotos können ihr Original im Film nicht zeigen. Exportiere das Foto zuerst und füge den Export hinzu.';
+
+  @override
+  String get compareOff => 'Aus';
+
+  @override
+  String get compareReveal => 'Aufblenden';
+
+  @override
+  String get compareWipe => 'Wischen';
+
+  @override
+  String get compareOffHint =>
+      'Zeige das unbearbeitete Original im Film, damit alle den Unterschied sehen.';
+
+  @override
+  String get compareRevealHint =>
+      'Beginnt mit dem Original, das dann in das korrigierte Bild überblendet.';
+
+  @override
+  String get compareWipeHint =>
+      'Eine Linie wandert über das Bild und legt die korrigierte Version frei.';
+
+  @override
+  String get cannotCompare => 'Vergleich nicht möglich';
+
+  @override
+  String get cannotCompareBody =>
+      'Die Größe des Clips konnte nicht gelesen werden.';
 
   @override
   String get toolTransition => 'Übergang';

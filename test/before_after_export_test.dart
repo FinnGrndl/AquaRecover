@@ -148,6 +148,41 @@ void main() {
       expect(_rgb(labelled, 300, 602), [180, 120, 100]);
     });
 
+    test('labels use the words of the export options', () {
+      const german = ExportOptions(
+        beforeAfter: true,
+        beforeCaption: 'Vorher',
+        afterCaption: 'Nachher',
+      );
+      // Exports run in another isolate, which gets the options as JSON.
+      final options = ExportOptions.fromJson(german.toJson());
+      expect(options.beforeCaption, 'Vorher');
+      expect(options.afterCaption, 'Nachher');
+      final before = _solid(1200, 800, _blue), after = _solid(1200, 800, _warm);
+      img.Image compose(ExportOptions options) =>
+          const StillRenderPipeline().composeBeforeAfter(
+            before,
+            after,
+            transform: const ImageTransformSettings(),
+            exportOptions: options,
+          );
+      expect(
+        compose(options).getBytes(),
+        isNot(compose(const ExportOptions(beforeAfter: true)).getBytes()),
+      );
+      expect(
+        compose(options).getBytes(),
+        _compositor
+            .compose(
+              before: before,
+              after: after,
+              beforeLabel: 'Vorher',
+              afterLabel: 'Nachher',
+            )
+            .getBytes(),
+      );
+    });
+
     test('photos too small for a label stay unlabelled', () {
       final tiny = _compositor.compose(
         before: _solid(16, 12, _blue),

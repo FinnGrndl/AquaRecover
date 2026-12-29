@@ -20,8 +20,8 @@ returns are sent to Claude by your MCP client as part of the conversation.
 | `describe_settings` | Lists presets, built-in LUTs and every adjustable parameter with its range |
 | `preview_restoration` | Returns a downscaled preview image (`after`, `before`, or `side_by_side`) for a look, without writing files |
 | `restore_image` | Writes a full-resolution JPEG or PNG and an `.aquarecover.json` sidecar |
-| `batch_restore` | Restores a list of photos or a whole folder, optionally with a per-photo suggested preset |
-| `restore_video` | Exports an H.264 MP4/MOV with ffmpeg, with optional trim and audio |
+| `batch_restore` | Restores a list of photos or a whole folder, optionally with a per-photo suggested preset. Photos that share a name get numbered outputs |
+| `restore_video` | Exports an H.264 MP4/MOV with ffmpeg, with optional trim and audio, in the colours `preview_restoration` shows. Sharpness, vignette and transform apply to photos only |
 | `read_sidecar` | Reads the settings of an earlier export so the same look can be reapplied |
 
 A look is a `preset` (`auto`, `natural`, `vivid`, `deep`, `macro`, `shallow`,

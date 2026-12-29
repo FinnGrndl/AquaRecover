@@ -3,6 +3,7 @@ import 'package:aqua_recover/core/models/media_edit_state.dart';
 import 'package:aqua_recover/core/models/media_job.dart';
 import 'package:aqua_recover/core/models/media_kind.dart';
 import 'package:aqua_recover/core/models/restoration_settings.dart';
+import 'package:aqua_recover/core/models/video_edit_settings.dart';
 import 'package:aqua_recover/core/timeline/timeline_project.dart';
 import 'package:aqua_recover/features/timeline/movie_from_queue.dart';
 import 'package:aqua_recover/features/timeline/timeline_controller.dart';
@@ -135,6 +136,25 @@ void main() {
     expect(project.clips.first.look.kind, LutKind.blueWater);
     expect(project.clips.last.duration, 8);
     expect(project.clips.last.transition, ClipTransition.crossfade);
+  });
+
+  test('movie from queue keeps trims the timeline can hold', () {
+    TimelineClip clip(VideoEditSettings trim) => movieFromQueue(
+      const [MediaJob(id: 'c', inputPath: '/m/c.mov', kind: MediaKind.video)],
+      editStates: const {},
+      videoDurations: const {'c': Duration(seconds: 8)},
+      trims: {'c': trim},
+      id: 'q',
+    ).clips.single;
+    VideoEditSettings trim(double start, [double? end]) =>
+        VideoEditSettings(enabled: true, startSeconds: start, endSeconds: end);
+
+    expect(clip(trim(2, 5)).duration, 3);
+    expect(clip(trim(2)).sourceEnd, 8);
+    expect(clip(trim(2, 20)).sourceEnd, 8);
+    // Past the end or shorter than any clip: the whole video.
+    expect(clip(trim(9)).duration, 8);
+    expect(clip(trim(2, 2.1)).duration, 8);
   });
 
   testWidgets('editor switches between Edit, Color, and Export', (

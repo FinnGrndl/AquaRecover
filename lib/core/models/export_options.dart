@@ -85,6 +85,8 @@ class ExportOptions {
     this.beforeAfter = false,
     this.beforeAfterLayout = BeforeAfterLayout.sideBySide,
     this.beforeAfterLabels = true,
+    this.beforeCaption = 'Before',
+    this.afterCaption = 'After',
   });
 
   final ImageOutputFormat imageFormat;
@@ -100,8 +102,11 @@ class ExportOptions {
   final bool beforeAfter;
   final BeforeAfterLayout beforeAfterLayout;
 
-  /// Draws small "Before" and "After" labels on the comparison image.
+  /// Draws small captions on the comparison image.
   final bool beforeAfterLabels;
+
+  /// The words of those labels, in the user's language.
+  final String beforeCaption, afterCaption;
 
   bool get outputPng => imageFormat == ImageOutputFormat.png;
 
@@ -116,6 +121,8 @@ class ExportOptions {
     bool? beforeAfter,
     BeforeAfterLayout? beforeAfterLayout,
     bool? beforeAfterLabels,
+    String? beforeCaption,
+    String? afterCaption,
   }) {
     return ExportOptions(
       imageFormat: imageFormat ?? this.imageFormat,
@@ -128,6 +135,8 @@ class ExportOptions {
       beforeAfter: beforeAfter ?? this.beforeAfter,
       beforeAfterLayout: beforeAfterLayout ?? this.beforeAfterLayout,
       beforeAfterLabels: beforeAfterLabels ?? this.beforeAfterLabels,
+      beforeCaption: beforeCaption ?? this.beforeCaption,
+      afterCaption: afterCaption ?? this.afterCaption,
     );
   }
 
@@ -176,6 +185,8 @@ class ExportOptions {
         orElse: () => defaults.beforeAfterLayout,
       ),
       beforeAfterLabels: flag('beforeAfterLabels', defaults.beforeAfterLabels),
+      beforeCaption: map['beforeCaption'] as String? ?? defaults.beforeCaption,
+      afterCaption: map['afterCaption'] as String? ?? defaults.afterCaption,
     );
   }
 
@@ -190,5 +201,7 @@ class ExportOptions {
     'beforeAfter': beforeAfter,
     'beforeAfterLayout': beforeAfterLayout.name,
     'beforeAfterLabels': beforeAfterLabels,
+    'beforeCaption': beforeCaption,
+    'afterCaption': afterCaption,
   };
 }

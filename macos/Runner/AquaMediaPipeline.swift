@@ -10,15 +10,54 @@ final class AquaMediaPipeline {
   private static let maxImagePixels: CGFloat = 120_000_000
   private static let maxImageDimension: CGFloat = 16_384
 
-  private static let baseRecoveryKernel = CIColorKernel(source: """
+  /// Mirrors `_WaterGuard` in underwater_processor.dart: red-starved pixels
+  /// may turn neutral but not red, open water keeps a blue or cyan hue, and
+  /// blue-leaning light does not flip to yellow.
+  private static let waterGuardSource = """
+    float aquaEase(float from, float to, float value) {
+      float t = clamp((value - from) / (to - from), 0.0, 1.0);
+      return t * t * (3.0 - 2.0 * t);
+    }
+
+    vec3 aquaWaterGuard(
+      vec3 source,
+      vec3 color,
+      float strength,
+      float waterBlueStart,
+      float sceneStarvation
+    ) {
+      float sourceBlueGreen = max(0.004, max(source.g, source.b));
+      float starvation = (sourceBlueGreen - source.r) / sourceBlueGreen;
+      float starved = aquaEase(0.35, 0.75, starvation) * strength * step(0.004, max(source.g, source.b));
+      float water = aquaEase(waterBlueStart, waterBlueStart + 0.30, source.b / max(0.004, source.g)) *
+        aquaEase(0.55, 0.90, starvation);
+      float warm = clamp((sceneStarvation - starvation) / 0.25, 0.0, 1.0);
+      vec3 weights = vec3(0.2126, 0.7152, 0.0722);
+      float luma = dot(color, weights);
+      float redCeiling = max(color.g, 0.0) * mix(1.05 + warm * 0.40, 0.54, water) + 0.0078431;
+      float r = mix(color.r, min(color.r, redCeiling), starved);
+      float bright = aquaEase(0.4313725, 0.8627451, luma);
+      float blueFloor = color.g * mix(0.88, 1.0, max(bright, water));
+      float blueLeaning = 1.0 - step(source.b, source.g);
+      float b = mix(color.b, max(color.b, blueFloor), starved * blueLeaning);
+      vec3 guarded = vec3(r, color.g, b);
+      float guardedLuma = max(0.004, dot(guarded, weights));
+      return guarded * mix(1.0, clamp(max(luma, 0.0) / guardedLuma, 0.8, 1.35), step(0.004, luma));
+    }
+
+  """
+
+  /// Mirrors `_CorrectionPlan.correctRows` in underwater_processor.dart.
+  /// `restored` is the source without the water, see `WaterColourModel`.
+  private static let baseRecoveryKernel = CIColorKernel(source: waterGuardSource + """
     kernel vec4 aquaBaseRecovery(
       __sample original,
-      float meanR,
-      float meanG,
-      float meanB,
-      float recovery,
-      float redRecovery,
-      float autoWhiteBalance,
+      __sample restored,
+      float amount,
+      float neutralize,
+      float redTrim,
+      float low,
+      float stretchGain,
       float contrastStretch,
       float contrast,
       float gamma,
@@ -31,232 +70,74 @@ final class AquaMediaPipeline {
       float highlights,
       float shadows,
       float blackPoint,
-      float lowMidLuma
+      float guardStrength,
+      float waterBlueStart,
+      float sceneStarvation
     ) {
-      float originalR = clamp(original.r, 0.0, 1.0);
-      float originalG = clamp(original.g, 0.0, 1.0);
-      float originalB = clamp(original.b, 0.0, 1.0);
-      float blueGreen = max(originalG, originalB);
-      float redDeficit = blueGreen <= 0.004 ? 0.0 : clamp((blueGreen - originalR) / 0.6470588, 0.0, 1.0);
-      float blueDominance = clamp((originalB - originalR) / 0.7058824, 0.0, 1.0);
-      float greenDominance = clamp((originalG - originalR) / 0.7058824, 0.0, 1.0);
-      float maxOriginal = max(originalR, max(originalG, originalB));
-      float minOriginal = min(originalR, min(originalG, originalB));
-      float chroma = clamp((maxOriginal - minOriginal) / 0.5490196, 0.0, 1.0);
-      float openWater = clamp(redDeficit * (0.58 * blueDominance + 0.42 * greenDominance) * chroma, 0.0, 1.0);
+      vec3 weights = vec3(0.2126, 0.7152, 0.0722);
+      vec3 source = clamp(original.rgb, vec3(0.0), vec3(1.0));
+      vec3 color = source;
+      if (amount > 0.0) {
+        // Keep the source's colour cast at the restored brightness.
+        vec3 tinted = source * (dot(restored.rgb, weights) / max(0.0039216, dot(source, weights)));
+        vec3 target = mix(tinted, restored.rgb, neutralize);
+        color += (target - color) * (min(1.0, amount) + max(0.0, amount - 1.0) * 0.35);
+        float starved = clamp((max(source.g, source.b) - source.r) * 1.9921875, 0.0, 1.0);
+        color.r *= 1.0 + redTrim * starved * min(1.0, amount);
+      }
 
-      float grayMean = (meanR + meanG + meanB) / 3.0;
-      float redGreenRatio = meanR / max(0.004, meanG);
-      float blueGreenRatio = meanB / max(0.004, meanG);
-      float severeRedLoss = 1.0 - step(0.12, redGreenRatio);
-      float blueNotDominant = severeRedLoss * (1.0 - step(meanG * 1.12, meanB));
-      float rGain = mix(1.0, clamp(grayMean / max(0.004, meanR), 0.75, 2.05), clamp(autoWhiteBalance, 0.0, 1.0));
-      float gGain = mix(1.0, clamp(grayMean / max(0.004, meanG), 0.82, 1.28), clamp(autoWhiteBalance * 0.45, 0.0, 1.0));
-      float bGainMin = mix(0.58, 0.90, blueNotDominant);
-      float bGainWeight = clamp(autoWhiteBalance * mix(0.62, 0.26, blueNotDominant), 0.0, 1.0);
-      float bGain = mix(1.0, clamp(grayMean / max(0.004, meanB), bGainMin, 1.14), bGainWeight);
+      // Haze adds the same light to every channel.
+      color -= vec3(min(color.r, min(color.g, color.b)) * 0.16 * hazeReduction);
 
-      float r = originalR;
-      float g = originalG;
-      float b = originalB;
-      float correctionScale = clamp(recovery / 1.18, 0.0, 1.2711864);
-      float highlightWeight = 1.0 - clamp(highlightProtection, 0.0, 1.0) * pow(maxOriginal, 2.0);
-      float redLiftScale = mix(0.42, 0.18, openWater);
-      r += clamp(recovery, 0.0, 1.5) * clamp(redRecovery, 0.0, 2.5) * redLiftScale * max(0.0, g - r) * (1.0 - r) * highlightWeight;
-      b += clamp(recovery, 0.0, 1.5) * 0.10 * max(0.0, g - b) * (1.0 - b) * highlightWeight;
+      float before = dot(color, weights);
+      if (before > 0.0039216) {
+        float after = max(0.0, before - low) * stretchGain;
+        color *= mix(1.0, min(after / before, 2.0), contrastStretch);
+      }
+      color = (color - vec3(0.5019608)) * contrast + vec3(0.5019608);
 
-      float haze = min(g, b) * 0.08 * clamp(hazeReduction, 0.0, 1.0);
-      r = max(0.0, r - haze * 0.25);
-      g = max(0.0, g - haze);
-      b = max(0.0, b - haze * 0.75);
-      r *= rGain;
-      g *= gGain;
-      b *= bGain;
+      // Bring bright colours back into range as a whole. Clipping each
+      // channel on its own would shift their hue.
+      float peak = max(color.r, max(color.g, color.b));
+      color *= mix(1.0, 1.0 / max(1.0, peak), highlightProtection);
+      color = clamp(color, vec3(0.0), vec3(1.0));
+      float invGamma = 1.0 / gamma;
+      color = vec3(pow(color.r, invGamma), pow(color.g, invGamma), pow(color.b, invGamma));
 
-      float lumaNow = dot(vec3(r, g, b), vec3(0.2126, 0.7152, 0.0722));
-      float redDeficitNow = max(0.0, max(g, b) - r);
-      float brightSurface = clamp((dot(vec3(originalR, originalG, originalB), vec3(0.2126, 0.7152, 0.0722)) - 0.1647059) / 0.5176471, 0.0, 1.0);
-      float notPureWater = clamp(1.0 - openWater * 0.52, 0.18, 1.0);
-      float cyanMaterial = clamp(redDeficit * brightSurface * notPureWater, 0.0, 1.0);
-      float neutralize = clamp(clamp(recovery, 0.0, 1.5) * (0.38 + clamp(redRecovery, 0.0, 2.5) * 0.16) * cyanMaterial, 0.0, 0.74);
-      r = mix(r, max(r, lumaNow + redDeficitNow * 0.18), neutralize);
-      g = mix(g, mix(g, lumaNow, 0.22), neutralize * 0.70);
-      b = mix(b, mix(b, lumaNow, 0.18), neutralize * 0.56);
+      float luma = dot(color, weights);
+      float maxChannel = max(color.r, max(color.g, color.b));
+      color = vec3(luma) + (color - vec3(luma)) * (saturation * (1.0 + vibrance * (1.0 - maxChannel)));
 
-      float contrastFactor = max(0.1, clamp(contrast, 0.1, 3.0) * (1.0 + clamp(contrastStretch, 0.0, 1.0) * 0.08));
-      r = (r - 0.5) * contrastFactor + 0.5;
-      g = (g - 0.5) * contrastFactor + 0.5;
-      b = (b - 0.5) * contrastFactor + 0.5;
+      float offset = shadows * 0.3529412 * (1.0 - luma) * (1.0 - luma) +
+        highlights * 0.3529412 * luma * luma - blackPoint * 0.4705882;
+      color = (color + vec3(offset)) * pow(2.0, exposure) + vec3(brightness * 0.2745098);
 
-      float invGamma = 1.0 / clamp(gamma, 0.1, 3.0);
-      r = pow(clamp(r, 0.0, 1.0), invGamma);
-      g = pow(clamp(g, 0.0, 1.0), invGamma);
-      b = pow(clamp(b, 0.0, 1.0), invGamma);
-
-      float maxChannel = max(r, max(g, b));
-      float luma = dot(vec3(r, g, b), vec3(0.2126, 0.7152, 0.0722));
-      float effectiveSat = clamp(saturation, 0.0, 3.0) * (1.0 + clamp(vibrance, 0.0, 1.0) * (1.0 - clamp(maxChannel, 0.0, 1.0)));
-      effectiveSat = mix(effectiveSat, min(effectiveSat, 0.96), openWater * 0.72 * correctionScale);
-      r = luma + (r - luma) * effectiveSat;
-      g = luma + (g - luma) * effectiveSat;
-      b = luma + (b - luma) * effectiveSat;
-
-      float tone = clamp(dot(vec3(r, g, b), vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
-      float shadowsLift = clamp(shadows, -1.0, 1.0) * 0.3529412 * pow(1.0 - tone, 2.0);
-      float highlightsLift = clamp(highlights, -1.0, 1.0) * 0.3529412 * pow(tone, 2.0);
-      float blackOffset = clamp(blackPoint, 0.0, 1.0) * 0.4705882;
-      float exposureGain = pow(2.0, clamp(exposure, -1.0, 1.0));
-      float brightnessOffset = clamp(brightness, -1.0, 1.0) * 0.2745098;
-      r = (r + shadowsLift + highlightsLift - blackOffset) * exposureGain + brightnessOffset;
-      g = (g + shadowsLift + highlightsLift - blackOffset) * exposureGain + brightnessOffset;
-      b = (b + shadowsLift + highlightsLift - blackOffset) * exposureGain + brightnessOffset;
-
-      float darkBlueSceneLift = clamp((0.2156863 - lowMidLuma) / 0.1176471, 0.0, 1.0) * clamp((blueGreenRatio - 1.25) / 0.20, 0.0, 1.0) * clamp((0.14 - redGreenRatio) / 0.14, 0.0, 1.0) * correctionScale;
-      float darkTone = clamp(dot(vec3(r, g, b), vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
-      float darkLift = darkBlueSceneLift * (0.0705882 + 0.4941176 * pow(darkTone, 1.42));
-      r += darkLift * 1.20;
-      g += darkLift * 1.04;
-      b += darkLift * 0.88;
-
-      float shallowLift = blueNotDominant * (1.0 - step(0.3215686, lowMidLuma)) * 0.0392157 * pow(clamp(dot(vec3(r, g, b), vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0), 2.2) * correctionScale;
-      r += shallowLift * 1.04;
-      g += shallowLift;
-      b += shallowLift;
-      float shallowWaterLiftScene = blueNotDominant * clamp((0.3215686 - lowMidLuma) / 0.1176471, 0.0, 1.0) * clamp((1.20 - blueGreenRatio) / 0.25, 0.0, 1.0) * correctionScale;
-      float waterTone = clamp(dot(vec3(r, g, b), vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
-      float waterLift = shallowWaterLiftScene * openWater * (0.0274510 + 0.1098039 * pow(1.0 - waterTone, 1.25));
-      r += waterLift * 0.52;
-      g += waterLift * 0.90;
-      b += waterLift * 1.18;
-
-      float brightShallowDim = blueNotDominant * clamp((lowMidLuma - 0.2980392) / 0.1411765, 0.0, 1.0) * clamp((1.20 - blueGreenRatio) / 0.25, 0.0, 1.0) * correctionScale;
-      float dimTone = clamp(dot(vec3(r, g, b), vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
-      float dim = brightShallowDim * (0.1333333 + 0.2274510 * pow(dimTone, 1.25));
-      r -= dim * 1.08;
-      g -= dim;
-      b -= dim * 0.86;
-
-      float surfaceMask = 1.0 - step(originalG * 1.12, originalB);
-      float surfaceRedTarget = min(g, b) * 0.94;
-      float inputRedLoss = clamp((min(originalG, originalB) - originalR) / 0.5098039, 0.0, 1.0);
-      float neutralWeight = clamp((0.18 + inputRedLoss * 0.62) * (1.0 - openWater * 0.25), 0.0, 0.82) * correctionScale;
-      r = mix(r, max(r, surfaceRedTarget), surfaceMask * neutralWeight);
-
-      float shallowChromaLuma = dot(vec3(r, g, b), vec3(0.2126, 0.7152, 0.0722));
-      float shallowChromaBoost = 1.0 + brightShallowDim * 0.62;
-      r = shallowChromaLuma + (r - shallowChromaLuma) * shallowChromaBoost;
-      g = shallowChromaLuma + (g - shallowChromaLuma) * shallowChromaBoost;
-      b = shallowChromaLuma + (b - shallowChromaLuma) * shallowChromaBoost;
-
-      float materialWarm = clamp(brightShallowDim * cyanMaterial * (1.0 - openWater * 0.55), 0.0, 1.0);
-      r *= 1.0 + materialWarm * 0.72;
-      g *= 1.0 + materialWarm * 0.08;
-      b *= 1.0 - materialWarm * 0.44;
-      float warmedLuma = dot(vec3(r, g, b), vec3(0.2126, 0.7152, 0.0722));
-      float warmScale = shallowChromaLuma / max(0.004, warmedLuma);
-      r *= warmScale;
-      g *= warmScale;
-      b *= warmScale;
-
-      float pureWaterCeiling = mix(1.32, 0.74, openWater);
-      float materialCeiling = mix(pureWaterCeiling, 1.05, cyanMaterial * 0.92);
-      float redCeiling = max(g, b) * materialCeiling + 0.0470588;
-      r = mix(r, min(r, redCeiling), openWater * 0.78 * correctionScale);
-
-      return vec4(clamp(vec3(r, g, b), vec3(0.0), vec3(1.0)), original.a);
+      vec3 guarded = aquaWaterGuard(source, color, guardStrength, waterBlueStart, sceneStarvation);
+      return vec4(clamp(guarded, vec3(0.0), vec3(1.0)), original.a);
     }
   """)
 
-  private static let retinexFusionKernel = CIColorKernel(source: """
-    kernel vec4 aquaRetinexFusion(
+  /// Mirrors `_FusionPlan.fuseRows` in underwater_processor.dart: lifts local
+  /// contrast that the water's haze flattened, without touching colours.
+  private static let localContrastKernel = CIColorKernel(source: waterGuardSource + """
+    kernel vec4 aquaLocalContrast(
       __sample original,
       __sample current,
-      __sample smallBlur,
-      __sample mediumBlur,
-      __sample largeBlur,
-      __sample localRgb,
-      float redGreenRatio,
-      float blueGreenRatio,
-      float recovery
+      __sample surround,
+      float amount
     ) {
-      float originalR = clamp(original.r, 0.0, 1.0);
-      float originalG = clamp(original.g, 0.0, 1.0);
-      float originalB = clamp(original.b, 0.0, 1.0);
-      float openBlueGreen = max(originalG, originalB);
-      float redDeficit = openBlueGreen <= 0.004 ? 0.0 : clamp((openBlueGreen - originalR) / 0.6470588, 0.0, 1.0);
-      float blueDominance = clamp((originalB - originalR) / 0.7058824, 0.0, 1.0);
-      float greenDominance = clamp((originalG - originalR) / 0.7058824, 0.0, 1.0);
-      float maxOriginal = max(originalR, max(originalG, originalB));
-      float minOriginal = min(originalR, min(originalG, originalB));
-      float chroma = clamp((maxOriginal - minOriginal) / 0.5490196, 0.0, 1.0);
-      float openWater = clamp(redDeficit * (0.58 * blueDominance + 0.42 * greenDominance) * chroma, 0.0, 1.0);
-
-      float luma = dot(current.rgb, vec3(0.2126, 0.7152, 0.0722));
-      float smallLuma = dot(smallBlur.rgb, vec3(0.2126, 0.7152, 0.0722));
-      float mediumLuma = dot(mediumBlur.rgb, vec3(0.2126, 0.7152, 0.0722));
-      float largeLuma = dot(largeBlur.rgb, vec3(0.2126, 0.7152, 0.0722));
-      float smallDetail = luma - smallLuma;
-      float mediumDetail = luma - mediumLuma;
-      float largeDetail = luma - largeLuma;
-      float localContrast = clamp(smallDetail * 0.12 + mediumDetail * 0.32 + largeDetail * 0.56, -0.45, 0.45);
-      float texture = clamp(abs(smallDetail) * 5.5 + abs(mediumDetail) * 3.0, 0.0, 1.0);
-
-      float blueScene = clamp((blueGreenRatio - 1.08) / 0.34, 0.0, 1.0);
-      float redLossScene = clamp((0.22 - redGreenRatio) / 0.20, 0.0, 1.0);
-      float waterSuppression = 1.0 - openWater * mix(0.88, 0.28, texture);
-      float material = clamp(redDeficit * (0.14 + texture * 1.72) * waterSuppression * mix(0.38, 1.0, redLossScene), 0.0, 1.0);
-      if (material <= 0.002 && abs(localContrast) <= 0.01) {
+      vec3 weights = vec3(0.2126, 0.7152, 0.0722);
+      float luma = dot(current.rgb, weights);
+      if (luma < 0.0039216) {
         return current;
       }
-
-      float localTone = localContrast * (18.0 + 42.0 * material) / 255.0 * (1.0 - openWater * 0.45);
-      float hazeLift = material * clamp(1.0 - luma, 0.0, 1.0) * mix(0.2, 13.0, max(blueScene, redLossScene * 0.35)) / 255.0;
-      float targetLuma = clamp(luma + localTone + hazeLift, 0.0, 1.0);
-      float targetRg = mix(1.00, 0.96, blueScene);
-      float targetBg = mix(0.96, 1.02, blueScene);
-      float targetG = targetLuma / max(0.001, 0.2126 * targetRg + 0.7152 + 0.0722 * targetBg);
-      vec3 target = vec3(targetG * targetRg, targetG, targetG * targetBg);
-
-      float localGray = (localRgb.r + localRgb.g + localRgb.b) / 3.0;
-      float retinexPower = mix(0.52, 0.72, blueScene) * (0.82 + clamp(recovery, 0.0, 1.5) * 0.12);
-      vec3 retinex;
-      retinex.r = current.r * pow(clamp(localGray / max(0.012, localRgb.r), 0.72, 1.52), retinexPower);
-      retinex.g = current.g * pow(clamp(localGray / max(0.012, localRgb.g), 0.78, 1.28), retinexPower * 0.82);
-      retinex.b = current.b * pow(clamp(localGray / max(0.012, localRgb.b), 0.68, 1.24), retinexPower);
-      float warmBias = clamp(material * (0.32 + texture * 0.68) * mix(0.48, 1.0, redLossScene), 0.0, 1.0);
-      retinex.r *= 1.0 + warmBias * mix(0.08, 0.13, blueScene);
-      retinex.g *= 1.0 - warmBias * 0.015;
-      retinex.b *= 1.0 - warmBias * mix(0.04, 0.08, blueScene);
-      float retinexLuma = dot(retinex, vec3(0.2126, 0.7152, 0.0722));
-      if (retinexLuma > 0.004) {
-        retinex *= targetLuma / retinexLuma;
-      }
-
-      vec3 fusedTarget = mix(target, retinex, 0.68);
-      float amount = clamp(0.46 + clamp(recovery, 0.0, 1.5) * 0.28, 0.0, 0.88);
-      float chromaWeight = clamp(material * amount * (0.56 + texture * 0.44), 0.0, 0.66);
-      float lumaWeight = clamp((material * 0.24 + texture * 0.10) * (1.0 - openWater * 0.55), 0.0, 0.32);
-      vec3 rgb = mix(current.rgb, fusedTarget, chromaWeight);
-      float adjustedLuma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-      if (adjustedLuma > 0.004) {
-        rgb *= mix(1.0, targetLuma / adjustedLuma, lumaWeight);
-      }
-      float brightSandWarm = clamp(blueScene * redLossScene * redDeficit * (1.0 - texture * 0.28) * (1.0 - openWater * 0.32) * clamp((luma - 0.42) / 0.34, 0.0, 1.0), 0.0, 1.0);
-      float blueMaterialWarm = clamp(
-        blueScene * redLossScene * redDeficit * (0.20 + texture * 0.62) * (1.0 - openWater * 0.72) * clamp((luma - 0.18) / 0.54, 0.0, 1.0) +
-        brightSandWarm * 0.24,
-        0.0,
-        1.0
-      );
-      float preserveLuma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-      rgb.r *= 1.0 + blueMaterialWarm * 0.46;
-      rgb.g *= 1.0 + blueMaterialWarm * 0.07;
-      rgb.b *= 1.0 - blueMaterialWarm * 0.32;
-      float blueWarmLuma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
-      if (blueWarmLuma > 0.004) {
-        rgb *= preserveLuma / blueWarmLuma;
-      }
-      return vec4(clamp(rgb, vec3(0.0), vec3(1.0)), current.a);
+      float blueGreen = max(original.g, original.b);
+      float starvation = blueGreen <= 0.004 ? 0.0 : (blueGreen - original.r) / blueGreen;
+      // Smooth open water has no detail to lift, only noise.
+      float water = 1.0 - 0.6 * aquaEase(0.55, 0.95, starvation);
+      float detail = clamp(luma - dot(surround.rgb, weights), -0.2509804, 0.2509804);
+      float scale = clamp(1.0 + detail * amount * water / luma, 0.6, 1.5);
+      return vec4(clamp(current.rgb * scale, vec3(0.0), vec3(1.0)), current.a);
     }
   """)
 
@@ -316,7 +197,7 @@ final class AquaMediaPipeline {
     let settings = VideoSettings(args["settings"] as? [String: Any] ?? [:])
     let exportOptions = ExportSettings(args["exportOptions"] as? [String: Any] ?? [:])
     let lut = try LutSettings(args["lutProfile"] as? [String: Any] ?? [:])
-    let sceneStats = estimateSceneStats(asset: asset, timeRange: timeRange)
+    let sceneTrack = estimateSceneTrack(asset: asset, timeRange: timeRange)
 
     let composition = AVMutableComposition()
     guard let videoTrack = composition.addMutableTrack(
@@ -351,7 +232,7 @@ final class AquaMediaPipeline {
         extent: extent,
         settings: settings,
         lut: lut,
-        sceneStats: sceneStats
+        sceneStats: sceneTrack.stats(at: request.compositionTime.seconds)
       )
       request.finish(with: filtered.cropped(to: extent), context: self.context)
     }
@@ -533,12 +414,11 @@ final class AquaMediaPipeline {
     }
 
     if settings.recovery > 0.000001 {
-      output = applyRetinexFusion(
+      output = applyLocalContrast(
         original: original,
         corrected: output,
         extent: extent,
-        settings: settings,
-        sceneStats: sceneStats
+        settings: settings
       )
     }
 
@@ -585,17 +465,30 @@ final class AquaMediaPipeline {
     sceneStats: VideoSceneStats
   ) -> CIImage {
     guard let kernel = Self.baseRecoveryKernel else { return image }
+    let amount = clamp(settings.recovery, 0.0, 1.5)
+    var restored = image
+    if amount > 0.0, let filter = CIFilter(name: "CIColorCube") {
+      filter.setValue(image, forKey: kCIInputImageKey)
+      filter.setValue(WaterColourModel.latticeSize, forKey: "inputCubeDimension")
+      filter.setValue(
+        sceneStats.lattice.withUnsafeBufferPointer { Data(buffer: $0) },
+        forKey: "inputCubeData"
+      )
+      restored = filter.outputImage?.cropped(to: extent) ?? image
+    }
+    let (low, high) = sceneStats.restoredRange(amount: amount)
+    let hasRange = high > low + 1.0 / 255.0
     return kernel.apply(
       extent: extent,
       arguments: [
         image,
-        sceneStats.meanRUnit,
-        sceneStats.meanGUnit,
-        sceneStats.meanBUnit,
-        clamp(settings.recovery, 0.0, 1.5),
-        clamp(settings.redRecovery, 0.0, 2.5),
-        clamp(settings.autoWhiteBalance, 0.0, 1.0),
-        clamp(settings.contrastStretch, 0.0, 1.0),
+        restored,
+        amount,
+        clamp(settings.autoWhiteBalance / 0.6, 0.0, 1.0),
+        (clamp(settings.redRecovery, 0.0, 2.5) - 1.24) * 0.16,
+        low,
+        hasRange ? min(1.0 / (high - low), 2.0) : 1.0,
+        hasRange ? clamp(settings.contrastStretch, 0.0, 1.0) : 0.0,
         clamp(settings.contrast, 0.1, 3.0),
         clamp(settings.gamma, 0.1, 3.0),
         clamp(settings.saturation, 0.0, 3.0),
@@ -607,37 +500,36 @@ final class AquaMediaPipeline {
         clamp(settings.highlights, -1.0, 1.0),
         clamp(settings.shadows, -1.0, 1.0),
         clamp(settings.blackPoint, 0.0, 1.0),
-        sceneStats.lowMidLumaUnit,
+        waterGuardStrength(settings),
+        sceneStats.waterBlueStart,
+        sceneStats.redStarvation,
       ]
     )?.cropped(to: extent) ?? image
   }
 
-  private func applyRetinexFusion(
+  private func applyLocalContrast(
     original: CIImage,
     corrected: CIImage,
     extent: CGRect,
-    settings: VideoSettings,
-    sceneStats: VideoSceneStats
+    settings: VideoSettings
   ) -> CIImage {
-    guard let kernel = Self.retinexFusionKernel else { return corrected }
+    guard let kernel = Self.localContrastKernel else { return corrected }
     let shortSide = max(8.0, min(extent.width, extent.height))
-    let smallBlur = blurred(corrected, extent: extent, radius: max(1.0, shortSide / 70.0))
-    let mediumBlur = blurred(corrected, extent: extent, radius: max(2.0, shortSide / 36.0))
-    let largeBlur = blurred(corrected, extent: extent, radius: max(3.0, shortSide / 18.0))
+    let amount = clamp(settings.recovery, 0.0, 1.5) * (0.14 + 0.30 * clamp(settings.clarity, 0.0, 1.0))
     return kernel.apply(
       extent: extent,
       arguments: [
         original,
         corrected,
-        smallBlur,
-        mediumBlur,
-        largeBlur,
-        largeBlur,
-        sceneStats.redGreenRatio,
-        sceneStats.blueGreenRatio,
-        clamp(settings.recovery, 0.0, 1.5),
+        blurred(corrected, extent: extent, radius: max(1.0, shortSide / 29.0)),
+        amount,
       ]
     )?.cropped(to: extent) ?? corrected
+  }
+
+  /// A deliberate hue rotation must stay visible, so the guard steps back.
+  private func waterGuardStrength(_ settings: VideoSettings) -> Double {
+    clamp(settings.recovery / 0.5, 0.0, 1.0) * (1.0 - clamp(abs(settings.hue) * 6.0, 0.0, 1.0))
   }
 
   private func blurred(_ image: CIImage, extent: CGRect, radius: Double) -> CIImage {
@@ -651,14 +543,64 @@ final class AquaMediaPipeline {
     let generator = AVAssetImageGenerator(asset: asset)
     generator.appliesPreferredTrackTransform = false
     generator.maximumSize = CGSize(width: 256, height: 256)
-    let midpoint = CMTimeAdd(
-      timeRange.start,
-      CMTimeMultiplyByFloat64(timeRange.duration, multiplier: 0.5)
-    )
-    guard let cgImage = try? generator.copyCGImage(at: midpoint, actualTime: nil) else {
-      return .fallback
+    // The middle of five equal slices, like the Android and Windows export, so
+    // one unusual moment does not decide the colours of the whole clip.
+    let slices = 5
+    var samples = SceneSamples()
+    for index in 0..<slices {
+      let time = CMTimeAdd(
+        timeRange.start,
+        CMTimeMultiplyByFloat64(
+          timeRange.duration,
+          multiplier: Double(2 * index + 1) / Double(2 * slices)
+        )
+      )
+      if let cgImage = try? generator.copyCGImage(at: time, actualTime: nil) {
+        addSamples(from: cgImage, to: &samples)
+      }
     }
-    return sceneStats(for: cgImage)
+    return samples.stats ?? .fallback
+  }
+
+  /// The light along a clip, so a long one follows a descent. Sampling and
+  /// averaging match `VideoSceneSampling` in `video_cube_track.dart`.
+  func estimateSceneTrack(asset: AVAsset, timeRange: CMTimeRange) -> SceneStatsTrack {
+    let duration = timeRange.duration.seconds
+    guard duration.isFinite, duration >= 40.0 else {
+      return SceneStatsTrack(steady: estimateSceneStats(asset: asset, timeRange: timeRange))
+    }
+    let count = min(40, max(5, Int((duration / 4.0).rounded(.up))))
+    let halfWindow = max(12.0, duration / Double(count) * 1.5)
+    let times = (0..<count).map { duration * Double(2 * $0 + 1) / Double(2 * count) }
+
+    let generator = AVAssetImageGenerator(asset: asset)
+    generator.appliesPreferredTrackTransform = false
+    generator.maximumSize = CGSize(width: 192, height: 192)
+    let frames = times.map { seconds -> SceneSamples in
+      var samples = SceneSamples()
+      let time = CMTimeAdd(
+        timeRange.start,
+        CMTime(seconds: seconds, preferredTimescale: 600)
+      )
+      autoreleasepool {
+        if let cgImage = try? generator.copyCGImage(at: time, actualTime: nil) {
+          addSamples(from: cgImage, to: &samples)
+        }
+      }
+      return samples
+    }
+
+    var keys: [(time: Double, stats: VideoSceneStats)] = []
+    for time in times {
+      var around = SceneSamples()
+      for (index, frame) in frames.enumerated() where abs(times[index] - time) <= halfWindow {
+        around.add(frame)
+      }
+      if let stats = around.stats {
+        keys.append((time, stats))
+      }
+    }
+    return SceneStatsTrack(keys: keys)
   }
 
   func estimateSceneStats(image: CIImage, extent: CGRect) -> VideoSceneStats {
@@ -671,13 +613,15 @@ final class AquaMediaPipeline {
     guard let cgImage = context.createCGImage(sample, from: sample.extent) else {
       return .fallback
     }
-    return sceneStats(for: cgImage)
+    var samples = SceneSamples()
+    addSamples(from: cgImage, to: &samples)
+    return samples.stats ?? .fallback
   }
 
-  private func sceneStats(for cgImage: CGImage) -> VideoSceneStats {
+  private func addSamples(from cgImage: CGImage, to samples: inout SceneSamples) {
     let width = cgImage.width
     let height = cgImage.height
-    guard width > 0 && height > 0 else { return .fallback }
+    guard width > 0 && height > 0 else { return }
     var rgba = [UInt8](repeating: 0, count: width * height * 4)
     let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue |
       CGBitmapInfo.byteOrder32Big.rawValue
@@ -690,45 +634,12 @@ final class AquaMediaPipeline {
       space: CGColorSpaceCreateDeviceRGB(),
       bitmapInfo: bitmapInfo
     ) else {
-      return .fallback
+      return
     }
     bitmap.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
-    var sumR = 0.0
-    var sumG = 0.0
-    var sumB = 0.0
-    var lumaHistogram = [Int](repeating: 0, count: 256)
-    let count = width * height
     for index in stride(from: 0, to: rgba.count, by: 4) {
-      let r = Int(rgba[index])
-      let g = Int(rgba[index + 1])
-      let b = Int(rgba[index + 2])
-      sumR += Double(r)
-      sumG += Double(g)
-      sumB += Double(b)
-      let luma = min(
-        255,
-        max(0, Int((0.2126 * Double(r) + 0.7152 * Double(g) + 0.0722 * Double(b)).rounded()))
-      )
-      lumaHistogram[luma] += 1
+      samples.add(r: Int(rgba[index]), g: Int(rgba[index + 1]), b: Int(rgba[index + 2]))
     }
-    return VideoSceneStats(
-      meanR: sumR / Double(max(1, count)),
-      meanG: sumG / Double(max(1, count)),
-      meanB: sumB / Double(max(1, count)),
-      lowMidLuma: percentile(lumaHistogram, total: count, percentile: 0.10)
-    )
-  }
-
-  private func percentile(_ histogram: [Int], total: Int, percentile: Double) -> Double {
-    let target = max(1, Int((Double(total) * percentile).rounded()))
-    var running = 0
-    for (index, count) in histogram.enumerated() {
-      running += count
-      if running >= target {
-        return Double(index)
-      }
-    }
-    return Double(histogram.count - 1)
   }
 
   private func applyBuiltInLut(_ image: CIImage, extent: CGRect, lut: LutSettings) -> CIImage {
@@ -908,46 +819,214 @@ final class AquaMediaPipeline {
   }
 }
 
-struct VideoSceneStats {
-  static let fallback = VideoSceneStats(meanR: 80.0, meanG: 112.0, meanB: 150.0, lowMidLuma: 55.0)
+/// Colour statistics over one or more sampled frames, the same numbers as
+/// `WaterSceneSamples` in water_colour_model.dart.
+private struct SceneSamples {
+  private var histograms = [Int](repeating: 0, count: 3 * 256)
+  private var sum = [Double](repeating: 0, count: 3)
+  private var products = [Double](repeating: 0, count: 6)
+  private var starvedSum = [Double](repeating: 0, count: 3)
+  private var intactSum = [Double](repeating: 0, count: 3)
+  private var starvedWeight = 0.0
+  private var intactWeight = 0.0
+  private var deficitSum = 0.0
+  private var deficit4Sum = 0.0
+  private var count = 0
 
-  init(meanR: Double, meanG: Double, meanB: Double, lowMidLuma: Double) {
-    self.meanR = max(1.0, meanR)
-    self.meanG = max(1.0, meanG)
-    self.meanB = max(1.0, meanB)
-    self.lowMidLuma = min(255.0, max(0.0, lowMidLuma))
+  mutating func add(r red: Int, g green: Int, b blue: Int) {
+    histograms[red] += 1
+    histograms[256 + green] += 1
+    histograms[512 + blue] += 1
+    let r = Double(red) / 255.0
+    let g = Double(green) / 255.0
+    let b = Double(blue) / 255.0
+    sum[0] += r
+    sum[1] += g
+    sum[2] += b
+    products[0] += r * r
+    products[1] += g * g
+    products[2] += b * b
+    products[3] += r * g
+    products[4] += r * b
+    products[5] += g * b
+    // How much red the pixel lacks compared with its strongest channel.
+    let strongest = max(r, max(g, b))
+    let deficit = strongest <= 0.0 ? 0.0 : (strongest - r) / max(strongest, 1.0 / 255.0)
+    let deficit2 = deficit * deficit
+    let intact2 = (1.0 - deficit) * (1.0 - deficit)
+    let starved = deficit2 * deficit2 + 1e-4
+    let intact = intact2 * intact2 + 1e-4
+    starvedSum[0] += r * starved
+    starvedSum[1] += g * starved
+    starvedSum[2] += b * starved
+    intactSum[0] += r * intact
+    intactSum[1] += g * intact
+    intactSum[2] += b * intact
+    starvedWeight += starved
+    intactWeight += intact
+    deficitSum += deficit
+    deficit4Sum += deficit2 * deficit2
+    count += 1
   }
 
-  let meanR: Double
-  let meanG: Double
-  let meanB: Double
-  let lowMidLuma: Double
+  mutating func add(_ other: SceneSamples) {
+    for index in histograms.indices { histograms[index] += other.histograms[index] }
+    for index in 0..<3 {
+      sum[index] += other.sum[index]
+      starvedSum[index] += other.starvedSum[index]
+      intactSum[index] += other.intactSum[index]
+    }
+    for index in 0..<6 { products[index] += other.products[index] }
+    starvedWeight += other.starvedWeight
+    intactWeight += other.intactWeight
+    deficitSum += other.deficitSum
+    deficit4Sum += other.deficit4Sum
+    count += other.count
+  }
 
-  var meanRUnit: Double { meanR / 255.0 }
-  var meanGUnit: Double { meanG / 255.0 }
-  var meanBUnit: Double { meanB / 255.0 }
-  var lowMidLumaUnit: Double { lowMidLuma / 255.0 }
-  var redGreenRatio: Double { meanR / max(1.0, meanG) }
-  var blueGreenRatio: Double { meanB / max(1.0, meanG) }
+  /// Nil when no frame could be read.
+  var stats: VideoSceneStats? {
+    guard count > 0 else { return nil }
+    return VideoSceneStats(features: features)
+  }
+
+  private var features: [Double] {
+    let n = Double(count)
+    var out: [Double] = []
+    for fraction in [0.01, 0.10, 0.25, 0.50, 0.75, 0.90, 0.99] {
+      for channel in 0..<3 { out.append(percentile(channel, fraction) / 255.0) }
+    }
+    out += sum.map { $0 / n }
+    out += starvedSum.map { $0 / starvedWeight }
+    out += intactSum.map { $0 / intactWeight }
+    out.append(deficitSum / n)
+    out.append(deficit4Sum / n)
+    let pairs: [(Int, Int)] = [(0, 0), (1, 1), (2, 2), (0, 1), (0, 2), (1, 2)]
+    for (index, pair) in pairs.enumerated() {
+      let expected: Double = (sum[pair.0] / n) * (sum[pair.1] / n)
+      out.append(10.0 * (products[index] / n - expected))
+    }
+    return out
+  }
+
+  private func percentile(_ channel: Int, _ fraction: Double) -> Double {
+    let target = max(1, Int((Double(count) * fraction).rounded()))
+    var running = 0
+    for value in 0..<256 {
+      running += histograms[channel * 256 + value]
+      if running >= target { return Double(value) }
+    }
+    return 255.0
+  }
+}
+
+/// Scene statistics along a clip, in seconds from the start of the export.
+struct SceneStatsTrack {
+  init(steady: VideoSceneStats) {
+    keys = [(time: 0.0, stats: steady)]
+  }
+
+  init(keys: [(time: Double, stats: VideoSceneStats)]) {
+    self.keys = keys.isEmpty ? [(time: 0.0, stats: VideoSceneStats.fallback)] : keys
+  }
+
+  let keys: [(time: Double, stats: VideoSceneStats)]
+
+  func stats(at seconds: Double) -> VideoSceneStats {
+    guard let next = keys.firstIndex(where: { $0.time > seconds }) else {
+      return keys[keys.count - 1].stats
+    }
+    guard next > 0 else { return keys[0].stats }
+    let from = keys[next - 1]
+    let to = keys[next]
+    return from.stats.blended(with: to.stats, amount: (seconds - from.time) / (to.time - from.time))
+  }
+}
+
+/// What the renderer needs to know about a scene.
+struct VideoSceneStats {
+  /// Typical blue water, for the rare clip without a readable frame.
+  static let fallback: VideoSceneStats = {
+    var samples = SceneSamples()
+    for shade in 2...14 { samples.add(r: shade * 8, g: shade * 11, b: shade * 15) }
+    return samples.stats!
+  }()
+
+  init(features: [Double]) {
+    self.init(
+      features: features,
+      lattice: WaterColourModel.lattice(features: features) ?? WaterColourModel.identity
+    )
+  }
+
+  private init(features: [Double], lattice: [Float]) {
+    self.features = features
+    self.lattice = lattice
+  }
+
+  private let features: [Double]
+
+  /// Colours without the water, see `WaterColourModel`.
+  let lattice: [Float]
+
+  func blended(with other: VideoSceneStats, amount: Double) -> VideoSceneStats {
+    var mixedFeatures = features
+    for index in features.indices {
+      mixedFeatures[index] += (other.features[index] - features[index]) * amount
+    }
+    let share = Float(amount)
+    var mixedLattice = lattice
+    for index in lattice.indices {
+      mixedLattice[index] += (other.lattice[index] - lattice[index]) * share
+    }
+    return VideoSceneStats(features: mixedFeatures, lattice: mixedLattice)
+  }
+
+  /// The brightness from 0 to 1 that the scene's darkest and brightest
+  /// percentiles have once the water is gone.
+  func restoredRange(amount: Double) -> (low: Double, high: Double) {
+    func luma(at index: Int) -> Double {
+      let source: [Double] = Array(features[index..<(index + 3)])
+      let restored = WaterColourModel.sample(lattice, r: source[0], g: source[1], b: source[2])
+      let weights: [Double] = [0.2126, 0.7152, 0.0722]
+      var result = 0.0
+      for channel in 0..<3 {
+        let change = (restored[channel] - source[channel]) * min(1.0, amount)
+        result += (source[channel] + change) * weights[channel]
+      }
+      return result
+    }
+    return (luma(at: 0), luma(at: 18))
+  }
+
+  private var meanR: Double { features[21] }
+  private var meanG: Double { features[22] }
+  private var meanB: Double { features[23] }
+
+  /// How much red the average pixel lacks relative to green or blue, 0 to 1.
+  var redStarvation: Double { clamp(1.0 - meanR / max(1.0 / 255.0, max(meanG, meanB)), 0.0, 1.0) }
+
+  /// Blue/green ratio from which red-starved pixels start to count as water.
+  var waterBlueStart: Double { clamp(meanB / max(1.0 / 255.0, meanG) * 0.98, 1.0, 1.14) }
 }
 
 struct VideoSettings {
   init(_ values: [String: Any]) {
-    recovery = double(values, key: "recovery", fallback: 1.18)
+    recovery = double(values, key: "recovery", fallback: 1.0)
     redRecovery = double(values, key: "redRecovery", fallback: 1.24)
     autoWhiteBalance = double(values, key: "autoWhiteBalance", fallback: 0.76)
-    contrastStretch = double(values, key: "contrastStretch", fallback: 0.52)
-    contrast = double(values, key: "contrast", fallback: 1.04)
-    gamma = double(values, key: "gamma", fallback: 0.98)
-    saturation = double(values, key: "saturation", fallback: 0.88)
-    vibrance = double(values, key: "vibrance", fallback: 0.06)
-    clarity = double(values, key: "clarity", fallback: 0.18)
-    sharpness = double(values, key: "sharpness", fallback: 0.18)
-    hazeReduction = double(values, key: "hazeReduction", fallback: 0.14)
+    contrastStretch = double(values, key: "contrastStretch", fallback: 0.18)
+    contrast = double(values, key: "contrast", fallback: 1.02)
+    gamma = double(values, key: "gamma", fallback: 1.0)
+    saturation = double(values, key: "saturation", fallback: 1.08)
+    vibrance = double(values, key: "vibrance", fallback: 0.05)
+    clarity = double(values, key: "clarity", fallback: 0.12)
+    sharpness = double(values, key: "sharpness", fallback: 0.15)
+    hazeReduction = double(values, key: "hazeReduction", fallback: 0.08)
     highlightProtection = double(values, key: "highlightProtection", fallback: 0.55)
     hue = double(values, key: "hue", fallback: 0.0)
     brightness = double(values, key: "brightness", fallback: 0.0)
-    exposure = double(values, key: "exposure", fallback: -0.04)
+    exposure = double(values, key: "exposure", fallback: 0.06)
     highlights = double(values, key: "highlights", fallback: 0.0)
     shadows = double(values, key: "shadows", fallback: 0.0)
     blackPoint = double(values, key: "blackPoint", fallback: 0.0)

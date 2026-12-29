@@ -151,7 +151,8 @@ class PreviewPlanIndex {
                 isMainClip: true,
               ),
           for (final layer in plan.layers)
-            if (layer.kind == PlanLayerKind.video)
+            // The original of a comparison plays from its clip's player.
+            if (layer.kind == PlanLayerKind.video && layer.ownerClipId == null)
               if (layer.source case FileSource(:final path))
                 PreviewVideoItem(
                   id: layer.id,
