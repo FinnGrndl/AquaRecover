@@ -2960,7 +2960,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String overlayLayerN(int index) {
-    return 'Video track $index';
+    return 'Overlay track $index';
   }
 
   @override
@@ -3029,6 +3029,56 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String videoTrackN(int index) {
+    return 'Video track $index';
+  }
+
+  @override
+  String get trackAddTitle => 'Add a track';
+
+  @override
+  String get trackAddVideo => 'Video track';
+
+  @override
+  String get trackAddOverlay => 'Overlay track';
+
+  @override
+  String get trackAddMediaHere => 'Add photo or video here';
+
+  @override
+  String get trackAddTitleHere => 'Add text here';
+
+  @override
+  String get trackAddAudioHere => 'Add audio here';
+
+  @override
+  String get trackAddVideoAbove => 'Add video track above';
+
+  @override
+  String get trackAddVideoBelow => 'Add video track below';
+
+  @override
+  String get trackAddOverlayAbove => 'Add overlay track above';
+
+  @override
+  String get trackAddOverlayBelow => 'Add overlay track below';
+
+  @override
+  String get trackAddAudioAbove => 'Add audio track above';
+
+  @override
+  String get trackAddAudioBelow => 'Add audio track below';
+
+  @override
+  String get magnetOn => 'Magnet on: clips on each track stay end to end';
+
+  @override
+  String get magnetOff => 'Magnet off: clips stay where you put them';
+
+  @override
+  String get magnetLabel => 'Magnet';
 
   @override
   String get trackEmpty => 'Empty track';

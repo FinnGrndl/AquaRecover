@@ -31,6 +31,7 @@ import '../library/export_library_page.dart';
 import 'timeline_controller.dart';
 import 'timeline_media_picker.dart';
 import 'timeline_theme.dart';
+import 'widgets/magnet_button.dart';
 import 'widgets/timeline_panels.dart';
 import 'widgets/timeline_strip.dart';
 import 'widgets/timeline_toolbar.dart';
@@ -333,7 +334,7 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
     }
   }
 
-  Future<void> _addOverlay() async {
+  Future<void> _addOverlay({int? lane}) async {
     _stop();
     final picker =
         widget.overlayPicker ?? widget.mediaPicker ?? pickTimelineMedia;
@@ -361,11 +362,29 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
       kind: kind == MediaKind.video ? OverlayKind.video : OverlayKind.image,
       mediaAspect: info.aspect,
       sourceDuration: info.duration,
+      lane: lane,
     );
     setState(() => _tool = null);
   }
 
-  Future<void> _addMusic() async {
+  /// A main clip dropped onto a video track: its aspect decides how it
+  /// fills the frame there.
+  Future<void> _moveClipToTrack(String clipId, int lane, double start) async {
+    final clip = _controller.clipById(clipId);
+    if (clip == null) return;
+    var aspect = 16 / 9;
+    try {
+      aspect = (await (widget.overlayProbe ?? probeOverlayMedia)(
+        clip.path,
+      )).aspect;
+    } catch (_) {
+      // Keep 16:9; the clip can be resized in the viewer.
+    }
+    if (!mounted) return;
+    _controller.moveClipToTrack(clipId, lane, start, mediaAspect: aspect);
+  }
+
+  Future<void> _addMusic({int? lane}) async {
     _stop();
     final paths = await (widget.audioPicker ?? pickTimelineAudio)();
     if (paths.isEmpty || !mounted) return;
@@ -376,6 +395,7 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
       path: path,
       name: p.basenameWithoutExtension(path),
       sourceDuration: seconds,
+      lane: lane,
     );
     setState(() => _tool = null);
   }
@@ -434,9 +454,9 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
     );
   }
 
-  void _addTitle() {
+  void _addTitle({int? lane}) {
     _stop();
-    _controller.addTitle(text: context.l10n.defaultTitleText);
+    _controller.addTitle(text: context.l10n.defaultTitleText, lane: lane);
     setState(() {
       _tool = 'text';
       _textAutofocus = true;
@@ -1031,19 +1051,25 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
       onClose: () => setState(() => _tool = null),
       child: KeyedSubtree(key: ValueKey(tool), child: _panelBody(tool)),
     );
-    TimelineStrip strip({bool compact = false}) => TimelineStrip(
-      key: const ValueKey('strip'),
-      controller: _controller,
-      zoom: _zoom,
-      compact: compact,
-      onScrubStart: _stop,
-      onAdd: empty ? null : _addMedia,
-      onAddText: empty ? null : _addTitle,
-      onAddOverlay: empty ? null : _addOverlay,
-      onAddAudio: empty ? null : () => _toggle('audio'),
-      onJunction: _openJunction,
-      activeJunction: tool == 'transition' ? _junction : null,
-    );
+    TimelineStrip strip({bool compact = false, double? viewport}) =>
+        TimelineStrip(
+          key: const ValueKey('strip'),
+          controller: _controller,
+          zoom: _zoom,
+          compact: compact,
+          viewportHeight: viewport,
+          onAddMediaToTrack: empty ? null : (lane) => _addOverlay(lane: lane),
+          onAddTitleToTrack: empty ? null : (lane) => _addTitle(lane: lane),
+          onAddAudioToTrack: empty ? null : (lane) => _addMusic(lane: lane),
+          onMoveClipToTrack: _moveClipToTrack,
+          onScrubStart: _stop,
+          onAdd: empty ? null : _addMedia,
+          onAddText: empty ? null : _addTitle,
+          onAddOverlay: empty ? null : _addOverlay,
+          onAddAudio: empty ? null : () => _toggle('audio'),
+          onJunction: _openJunction,
+          activeJunction: tool == 'transition' ? _junction : null,
+        );
 
     if (_sideBySide(constraints)) {
       return _sideBySideLayout(
@@ -1069,15 +1095,17 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
           (empty ? 12 : TimelineToolbar.height + 12) +
           insets.bottom;
       final roomWide = constraints.maxHeight - fixedWide;
-      final compactWide =
-          roomWide - TimelineStrip.heightOf(project) < _minViewerHeight;
+      final fullWide = _fullStripIn(project, roomWide - _minViewerHeight);
+      final compactWide = roomWide - fullWide < _minViewerHeight;
       final hideStripWide =
           roomWide - TimelineStrip.heightOf(project, compact: true) < 48;
       // Below the viewer: transport, gap and toolbar, then the strip.
       final restWide = fixedWide - insets.top - 62;
       final stripWide = hideStripWide
           ? 0.0
-          : TimelineStrip.heightOf(project, compact: compactWide);
+          : compactWide
+          ? TimelineStrip.heightOf(project, compact: true)
+          : fullWide;
       return Column(
         children: [
           topBar,
@@ -1166,8 +1194,11 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
         insets.bottom +
         6 +
         (tool == null ? 0 : panelHeight + 7);
-    final compact =
-        available - fixed - TimelineStrip.heightOf(project) < _minViewerHeight;
+    final fullStrip = _fullStripIn(
+      project,
+      available - fixed - _minViewerHeight,
+    );
+    final compact = available - fixed - fullStrip < _minViewerHeight;
     // With a panel open the strip gives way early; without one only when
     // the window is so short (a keyboard on iPhone SE, say) that even the
     // thin overview would push the toolbar off screen.
@@ -1181,7 +1212,9 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
     final rest = fixed - insets.top - 60 - (tool == null ? 0 : panelHeight);
     final defaultStrip = hideStrip
         ? 0.0
-        : TimelineStrip.heightOf(project, compact: compact);
+        : compact
+        ? TimelineStrip.heightOf(project, compact: true)
+        : fullStrip;
     return Column(
       children: [
         topBar,
@@ -1229,6 +1262,17 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
     );
   }
 
+  /// Least height of a full strip that scrolls through its tracks.
+  static double get _scrollingStripHeight =>
+      TimelineStrip.heightFor(overlayLanes: 1, audioLanes: 0);
+
+  /// Height of the full strip given [room]: all of it, or less but at
+  /// least [_scrollingStripHeight], scrolling.
+  static double _fullStripIn(TimelineProject project, double room) => math.min(
+    TimelineStrip.heightOf(project),
+    math.max(_scrollingStripHeight, room),
+  );
+
   /// Where a viewer of [extent] settles when [room] is what the viewer and
   /// the strip share: between two strip heights it goes on to the next fit
   /// rather than leave a gap above the toolbar.
@@ -1253,7 +1297,7 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
   /// overview, else none.
   ({TimelineStrip? strip, double height}) _stripFor(
     double room,
-    TimelineStrip Function({bool compact}) strip,
+    TimelineStrip Function({bool compact, double? viewport}) strip,
   ) {
     final project = _controller.project;
     final full = TimelineStrip.heightOf(project);
@@ -1261,6 +1305,11 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
     // A hair of slack keeps rounding from dropping a strip that fits.
     const slack = 1e-9;
     if (room + slack >= full) return (strip: strip(), height: full);
+    // Many tracks: the full strip scrolls rather than shrinking to the thin
+    // overview, so its track headers and buttons stay usable.
+    if (room + slack >= _scrollingStripHeight) {
+      return (strip: strip(viewport: room), height: room);
+    }
     if (room + slack >= thin) {
       return (strip: strip(compact: true), height: thin);
     }
@@ -1282,7 +1331,7 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
     required Widget toolbar,
     required String? tool,
     required Widget Function(double height) panel,
-    required TimelineStrip Function({bool compact}) strip,
+    required TimelineStrip Function({bool compact, double? viewport}) strip,
   }) {
     final project = _controller.project;
     final empty = project.clips.isEmpty;
@@ -1314,10 +1363,13 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
         ),
       );
     } else if (room >= compactStrip + 4) {
+      final scrolls = room < fullStrip + 4;
       middle = Expanded(
         child: Align(
           alignment: Alignment.topCenter,
-          child: strip(compact: room < fullStrip + 4),
+          child: scrolls && room >= _scrollingStripHeight + 4
+              ? strip(viewport: room - 4)
+              : strip(compact: scrolls),
         ),
       );
     } else {
@@ -1623,6 +1675,14 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (!empty) ...[
+                    MagnetButton(
+                      key: const Key('timeline_magnet'),
+                      on: _controller.magnetic,
+                      onPressed: _rendering ? null : _controller.toggleMagnet,
+                    ),
+                    const SizedBox(width: 4),
+                  ],
                   GlassIconButton(
                     key: const Key('timeline_undo'),
                     icon: CupertinoIcons.arrow_uturn_left,
