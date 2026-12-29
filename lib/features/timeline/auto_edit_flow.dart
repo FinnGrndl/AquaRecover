@@ -309,11 +309,19 @@ class _AutoEditOptionsSheetState extends State<AutoEditOptionsSheet> {
         for (final entry in labels.entries)
           entry.key: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-            child: Text(
-              entry.value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: TimelineColors.text, fontSize: 13),
+            // Five equal segments on a phone: a long label ("Alle Medien")
+            // shrinks a little rather than being cut off.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                entry.value,
+                maxLines: 1,
+                softWrap: false,
+                style: const TextStyle(
+                  color: TimelineColors.text,
+                  fontSize: 13,
+                ),
+              ),
             ),
           ),
       },

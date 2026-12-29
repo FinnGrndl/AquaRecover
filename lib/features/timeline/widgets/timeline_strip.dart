@@ -514,49 +514,58 @@ class _TimelineStripState extends State<TimelineStrip> {
     if (!_compact) {
       // The track's name sits at the band's start, where items leave room.
       // A tap on the band, beside the items, opens the track's menu.
+      // A name peeking out from behind a lane's first item reads as a
+      // stray clip, so only empty lanes show it; the header still names it.
+      bool used(TrackKind kind, int lane) => kind == TrackKind.video
+          ? project.overlays.any((o) => o.lane == lane)
+          : project.audioClips.any((a) => a.lane == lane);
       Widget band(
         double top,
         double h,
         bool dim,
-        String name,
+        String label,
         TrackKind kind,
         int lane,
-      ) => Positioned(
-        left: half,
-        width: math.max(contentWidth, 1),
-        top: top,
-        height: h,
-        child: GestureDetector(
-          key: Key('timeline_band_${kind.name}_$lane'),
-          behavior: HitTestBehavior.opaque,
-          onTap: () => _trackMenu(kind, lane),
-          onSecondaryTap: () => _trackMenu(kind, lane),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: dim ? const Color(0x06ffffff) : const Color(0x0dffffff),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: ExcludeSemantics(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.clip,
-                    softWrap: false,
-                    style: const TextStyle(
-                      color: Color(0x66ffffff),
-                      fontSize: 11,
+      ) {
+        final name = used(kind, lane) ? '' : label;
+        return Positioned(
+          left: half,
+          width: math.max(contentWidth, 1),
+          top: top,
+          height: h,
+          child: GestureDetector(
+            key: Key('timeline_band_${kind.name}_$lane'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _trackMenu(kind, lane),
+            onSecondaryTap: () => _trackMenu(kind, lane),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: dim ? const Color(0x06ffffff) : const Color(0x0dffffff),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.clip,
+                      softWrap: false,
+                      style: const TextStyle(
+                        color: Color(0x66ffffff),
+                        fontSize: 11,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      );
+        );
+      }
+
       children.add(
         Positioned.fill(
           child: IgnorePointer(
