@@ -109,6 +109,28 @@ void main() {
     expect(_colourError(colours), lessThan(.11));
   });
 
+  test('a picture without colour stays without colour', () {
+    for (final preset in RestorationPreset.values) {
+      for (final step in [0, 16]) {
+        final image = img.Image(width: 80, height: 80, numChannels: 4);
+        for (final pixel in image) {
+          final v = (pixel.x ~/ 5) * step;
+          pixel.setRgba(v, v, v, 255);
+        }
+        final out = const UnderwaterProcessor().restoreImage(
+          image,
+          preset.settings,
+        );
+        for (final p in out) {
+          final spread =
+              math.max(p.r, math.max(p.g, p.b)) -
+              math.min(p.r, math.min(p.g, p.b));
+          expect(spread, lessThanOrEqualTo(2), reason: preset.name);
+        }
+      }
+    }
+  });
+
   test('the table covers the whole range and changes smoothly', () {
     final samples = WaterSceneSamples();
     for (final [r, g, b] in _underWater(waters['blue ocean']!.$1, 10)) {

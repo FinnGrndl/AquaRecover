@@ -72,6 +72,7 @@ enum WaterColourModel {
     let midBias = tensors[9]
     let outWeights = tensors[10]
     let outBias = tensors[11]
+    let certainty = self.certainty(features: features)
     let n = latticeSize
     let last = Float(n - 1)
     var out = [Float](repeating: 1, count: n * n * n * 4)
@@ -106,10 +107,24 @@ enum WaterColourModel {
         // The network answers in logits, relative to the source colour.
         let v: Float = min(0.996, max(0.004, colour[c]))
         let lifted: Float = v * exp(change)
-        out[node * 4 + c] = lifted / (1 - v + lifted)
+        let restored: Float = lifted / (1 - v + lifted)
+        out[node * 4 + c] = colour[c] + (restored - colour[c]) * certainty
       }
     }
     return out
+  }
+
+  /// 0 for a scene without any colour, such as a black frame or a grey
+  /// picture, and 1 from a tint of 8 levels on. Water always leaves a tint, so
+  /// without one there is nothing to undo.
+  private static func certainty(features: [Double]) -> Float {
+    var tint = 0.0
+    // The mean colour, and those of the pixels with the least and most red.
+    for index in stride(from: 21, to: 30, by: 3) {
+      let colour = features[index..<(index + 3)]
+      tint = max(tint, (colour.max() ?? 0) - (colour.min() ?? 0))
+    }
+    return Float(min(1, tint * 255 / 8))
   }
 
   /// Leaves every colour as it is.

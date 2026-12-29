@@ -159,7 +159,8 @@ and camera settings. Two properties matter in practice:
 
 - Open water stays blue or teal while a red fish in front of it turns red,
   because the training goal keeps distant water as water.
-- Pictures that never went under water stay nearly as they are.
+- Pictures that never went under water stay nearly as they are, and a picture
+  without any colour stays without colour.
 
 [`tool/water_model`](tool/water_model/README.md) contains the training, the
 simulation, and a benchmark against published methods.
@@ -170,7 +171,8 @@ same treatment on every platform.
 
 ### 3. Apply your settings
 
-- **Water correction** blends between the original and the restored colour.
+- **Water correction** blends between the original and the restored colour. At
+  zero, red recovery and white balance have nothing to adjust.
 - **Red recovery** warms or cools the pixels that lack red.
 - **White balance** decides how much of the colour cast goes.
 - **Haze reduction** removes a little of the light that haze adds to all

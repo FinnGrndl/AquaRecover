@@ -185,6 +185,7 @@ class WaterColourModel {
       }
       sceneShare[h] = sum;
     }
+    final certainty = _certainty(features);
     const n = latticeSize;
     final out = Float64List(n * n * n * 3);
     final first = Float64List(_hidden);
@@ -218,10 +219,25 @@ class WaterColourModel {
         // The network answers in logits, relative to the source colour.
         final v = colour[c].clamp(.004, .996);
         final gain = math.exp(change);
-        out[o + c] = 255.0 * v * gain / (1 - v + v * gain);
+        final restored = v * gain / (1 - v + v * gain);
+        out[o + c] = 255.0 * (colour[c] + (restored - colour[c]) * certainty);
       }
     }
     return out;
+  }
+
+  /// 0 for a scene without any colour, such as a black frame or a grey
+  /// picture, and 1 from a tint of 8 levels on. Water always leaves a tint, so
+  /// without one there is nothing to undo.
+  static double _certainty(Float64List features) {
+    var tint = 0.0;
+    // The mean colour, and those of the pixels with the least and most red.
+    for (var i = 21; i < 30; i += 3) {
+      final r = features[i], g = features[i + 1], b = features[i + 2];
+      final spread = math.max(r, math.max(g, b)) - math.min(r, math.min(g, b));
+      tint = math.max(tint, spread);
+    }
+    return math.min(1.0, tint * 255.0 / 8.0);
   }
 
   static Float64List _layer(
