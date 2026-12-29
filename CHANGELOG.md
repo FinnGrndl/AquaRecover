@@ -15,11 +15,16 @@ semantic versioning; the number after `+` is the platform build number.
 - Video tracks, inserting tracks, moving clips between tracks, magnet
 - Track menus, scrolling tracks, drag between tracks, magnet button
 - Teal items on full-frame video tracks
+- Detect tempo and beats of a song on the device
+- Build a movie cut to the beat of a song
+- Decode songs to mono samples for beat detection
+- Cut photos and clips to music from the movie list
 
 ### Documentation
 
 - Describe video and audio tracks
 - Video tracks and the magnet
+- Describe Cut to music
 
 ### Fixed
 
