@@ -2963,12 +2963,88 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String overlayLayerN(int index) {
-    return 'Overlay layer $index';
+    return 'Video track $index';
   }
 
   @override
   String audioLaneN(int index) {
-    return 'Audio lane $index';
+    return 'Audio track $index';
+  }
+
+  @override
+  String get addVideoTrack => 'Add an empty video track';
+
+  @override
+  String get addAudioTrack => 'Add an empty audio track';
+
+  @override
+  String get trackOptionsHint => 'Shows the track\'s options';
+
+  @override
+  String get trackMute => 'Mute track';
+
+  @override
+  String get trackUnmute => 'Unmute track';
+
+  @override
+  String get trackHide => 'Hide track';
+
+  @override
+  String get trackShow => 'Show track';
+
+  @override
+  String get trackLock => 'Lock track';
+
+  @override
+  String get trackUnlock => 'Unlock track';
+
+  @override
+  String get trackRenameTitle => 'Rename track';
+
+  @override
+  String get trackVolume => 'Track volume';
+
+  @override
+  String get trackMoveUp => 'Move track up';
+
+  @override
+  String get trackMoveDown => 'Move track down';
+
+  @override
+  String get trackDelete => 'Delete track';
+
+  @override
+  String get trackStateMuted => 'muted';
+
+  @override
+  String get trackStateHidden => 'hidden';
+
+  @override
+  String get trackStateLocked => 'locked';
+
+  @override
+  String trackItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get trackEmpty => 'Empty track';
+
+  @override
+  String trackDeleteConfirm(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'its $count items',
+      one: 'its item',
+    );
+    return 'Delete $name with $_temp0?';
   }
 
   @override
