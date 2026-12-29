@@ -23,6 +23,7 @@ class TimelineTrack {
     this.locked = false,
     this.volume = 1,
     this.pinned = false,
+    this.fullFrame = false,
   });
 
   final String id;
@@ -47,12 +48,23 @@ class TimelineTrack {
   /// disappear with their last item, as before tracks could be managed.
   final bool pinned;
 
+  /// A video track whose new items fill the frame, like a second main
+  /// track; otherwise an overlay track whose items start as a smaller
+  /// picture in the picture. Audio tracks ignore it.
+  final bool fullFrame;
+
   /// Gain the track applies to its items' sound.
   double get gain => muted ? 0 : volume.clamp(0.0, 1.0).toDouble();
 
   /// Whether the track differs from a new one in anything but its id.
   bool get isDefault =>
-      name.isEmpty && !muted && !hidden && !locked && volume == 1 && !pinned;
+      name.isEmpty &&
+      !muted &&
+      !hidden &&
+      !locked &&
+      volume == 1 &&
+      !pinned &&
+      !fullFrame;
 
   TimelineTrack copyWith({
     String? id,
@@ -62,6 +74,7 @@ class TimelineTrack {
     bool? locked,
     double? volume,
     bool? pinned,
+    bool? fullFrame,
   }) => TimelineTrack(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -70,6 +83,7 @@ class TimelineTrack {
     locked: locked ?? this.locked,
     volume: volume ?? this.volume,
     pinned: pinned ?? this.pinned,
+    fullFrame: fullFrame ?? this.fullFrame,
   );
 
   Map<String, Object?> toJson() => {
@@ -80,6 +94,7 @@ class TimelineTrack {
     'locked': locked,
     'volume': volume,
     'pinned': pinned,
+    'fullFrame': fullFrame,
   };
 
   factory TimelineTrack.fromJson(Map<String, Object?> json, {String? id}) =>
@@ -91,6 +106,7 @@ class TimelineTrack {
         locked: json['locked'] == true,
         volume: jsonDouble(json, 'volume', 1).clamp(0.0, 1.0).toDouble(),
         pinned: json['pinned'] == true,
+        fullFrame: json['fullFrame'] == true,
       );
 
   @override
@@ -102,11 +118,12 @@ class TimelineTrack {
       other.hidden == hidden &&
       other.locked == locked &&
       other.volume == volume &&
-      other.pinned == pinned;
+      other.pinned == pinned &&
+      other.fullFrame == fullFrame;
 
   @override
   int get hashCode =>
-      Object.hash(id, name, muted, hidden, locked, volume, pinned);
+      Object.hash(id, name, muted, hidden, locked, volume, pinned, fullFrame);
 }
 
 /// Keeps a list of tracks and the lanes of the items on them in step.

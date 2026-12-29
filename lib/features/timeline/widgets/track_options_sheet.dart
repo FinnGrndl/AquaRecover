@@ -6,31 +6,89 @@ import '../timeline_controller.dart';
 import '../timeline_theme.dart';
 
 /// The name the editor shows for track [lane]: its own name, or "Video
-/// track 2" and the like.
+/// track 2", "Overlay track 1", "Audio track 3", counting the tracks of the
+/// same sort from the main track out.
 String trackLabel(
   BuildContext context,
   TrackKind kind,
   int lane,
-  TimelineTrack track,
-) {
+  TimelineTrack track, [
+  List<TimelineTrack> tracks = const [],
+]) {
   if (track.name.isNotEmpty) return track.name;
+  var n = 1;
+  for (var i = 0; i < lane && i < tracks.length; i++) {
+    if (tracks[i].fullFrame == track.fullFrame) n++;
+  }
+  if (tracks.isEmpty) n = lane + 1;
   return switch (kind) {
-    TrackKind.video => context.l10n.overlayLayerN(lane + 1),
-    TrackKind.audio => context.l10n.audioLaneN(lane + 1),
+    TrackKind.video when track.fullFrame => context.l10n.videoTrackN(n),
+    TrackKind.video => context.l10n.overlayLayerN(n),
+    TrackKind.audio => context.l10n.audioLaneN(n),
   };
 }
 
-/// CapCut's track menu: mute, hide, lock, volume, rename, move, delete.
+/// Asks which sort of video track to add: `true` for a video track whose
+/// clips fill the frame, `false` for an overlay track, `null` when
+/// cancelled.
+Future<bool?> chooseVideoTrackKind(BuildContext context) {
+  final l10n = context.l10n;
+  return showCupertinoModalPopup<bool>(
+    context: context,
+    builder: (sheetContext) => TimelineTheme(
+      child: CupertinoActionSheet(
+        title: Text(l10n.trackAddTitle),
+        actions: [
+          CupertinoActionSheetAction(
+            key: const Key('track_add_video'),
+            onPressed: () => Navigator.of(sheetContext).pop(true),
+            child: _row(CupertinoIcons.film, l10n.trackAddVideo),
+          ),
+          CupertinoActionSheetAction(
+            key: const Key('track_add_overlay'),
+            onPressed: () => Navigator.of(sheetContext).pop(false),
+            child: _row(CupertinoIcons.square_on_square, l10n.trackAddOverlay),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.of(sheetContext).pop(),
+          child: Text(l10n.cancel),
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _row(IconData icon, String label) => Row(
+  mainAxisAlignment: MainAxisAlignment.center,
+  children: [
+    Icon(icon, size: 20),
+    const SizedBox(width: 10),
+    Flexible(child: Text(label)),
+  ],
+);
+
+/// CapCut's track menu: add media here, add tracks above or below, mute,
+/// hide, lock, volume, rename, move, delete.
 Future<void> showTrackOptions(
   BuildContext context,
   TimelineController controller,
   TrackKind kind,
-  int lane,
-) {
+  int lane, {
+  ValueChanged<int>? onAddMedia,
+  ValueChanged<int>? onAddTitle,
+  ValueChanged<int>? onAddAudio,
+}) {
   final l10n = context.l10n;
   final track = controller.trackAt(kind, lane);
   final count = controller.tracksOf(kind).length;
-  final name = trackLabel(context, kind, lane, track);
+  final name = trackLabel(
+    context,
+    kind,
+    lane,
+    track,
+    controller.tracksOf(kind),
+  );
   final video = kind == TrackKind.video;
   // Video tracks count up from the main track, so "up" is the next lane;
   // audio tracks count down from it.
@@ -51,15 +109,12 @@ Future<void> showTrackOptions(
       Navigator.of(context).pop();
       onPressed();
     },
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(icon, size: 20),
-        const SizedBox(width: 10),
-        Flexible(child: Text(label)),
-      ],
-    ),
+    child: _row(icon, label),
   );
+  // Lane numbers grow away from the main track: above a video track is the
+  // next lane, above an audio track the one before.
+  final above = video ? lane + 1 : lane;
+  final below = video ? lane : lane + 1;
 
   return showCupertinoModalPopup<void>(
     context: context,
@@ -78,6 +133,66 @@ Future<void> showTrackOptions(
           ].join(' · '),
         ),
         actions: [
+          if (video && !track.locked && onAddMedia != null)
+            action(
+              'add_media',
+              CupertinoIcons.photo_on_rectangle,
+              l10n.trackAddMediaHere,
+              () => onAddMedia(lane),
+            ),
+          if (video && !track.locked && onAddTitle != null)
+            action(
+              'add_title',
+              CupertinoIcons.textformat,
+              l10n.trackAddTitleHere,
+              () => onAddTitle(lane),
+            ),
+          if (!video && !track.locked && onAddAudio != null)
+            action(
+              'add_audio',
+              CupertinoIcons.music_note,
+              l10n.trackAddAudioHere,
+              () => onAddAudio(lane),
+            ),
+          if (video) ...[
+            action(
+              'video_above',
+              CupertinoIcons.film,
+              l10n.trackAddVideoAbove,
+              () => controller.insertTrack(kind, above, fullFrame: true),
+            ),
+            action(
+              'video_below',
+              CupertinoIcons.film,
+              l10n.trackAddVideoBelow,
+              () => controller.insertTrack(kind, below, fullFrame: true),
+            ),
+            action(
+              'overlay_above',
+              CupertinoIcons.square_on_square,
+              l10n.trackAddOverlayAbove,
+              () => controller.insertTrack(kind, above),
+            ),
+            action(
+              'overlay_below',
+              CupertinoIcons.square_on_square,
+              l10n.trackAddOverlayBelow,
+              () => controller.insertTrack(kind, below),
+            ),
+          ] else ...[
+            action(
+              'audio_above',
+              CupertinoIcons.music_note_2,
+              l10n.trackAddAudioAbove,
+              () => controller.insertTrack(kind, above),
+            ),
+            action(
+              'audio_below',
+              CupertinoIcons.music_note_2,
+              l10n.trackAddAudioBelow,
+              () => controller.insertTrack(kind, below),
+            ),
+          ],
           action(
             'mute',
             track.muted
@@ -289,6 +404,7 @@ IconData trackIcon(TrackKind kind, TimelineTrack track) {
   if (track.hidden) return CupertinoIcons.eye_slash_fill;
   if (track.muted) return CupertinoIcons.speaker_slash_fill;
   return switch (kind) {
+    TrackKind.video when track.fullFrame => CupertinoIcons.film,
     TrackKind.video => CupertinoIcons.square_on_square,
     TrackKind.audio => CupertinoIcons.music_note,
   };
