@@ -1355,6 +1355,9 @@ class TimelineController extends ChangeNotifier {
     return (time: snappedTo ?? time, snappedTo: snappedTo);
   }
 
+  /// Seconds of a moved item that stay inside the movie at least.
+  static const _minInMovie = 0.5;
+
   /// Moves an overlay or sound to [start] and, optionally, [lane]. With
   /// [resolveConflicts], an item that would overlap another on its lane goes
   /// to the next free lane, as when a drag ends.
@@ -1364,9 +1367,13 @@ class TimelineController extends ChangeNotifier {
     int? lane,
     bool resolveConflicts = true,
   }) {
+    // Nothing past the movie's end plays, so an item keeps at least a
+    // moment inside it.
+    double inMovie(double s) =>
+        math.max(0.0, math.min(s, _project.duration - _minInMovie));
     final overlay = overlayById(id);
     if (overlay != null) {
-      final s = math.max(0.0, start ?? overlay.start);
+      final s = inMovie(start ?? overlay.start);
       var l = lane ?? overlay.lane;
       // With the magnet on, the item joins the row on its track instead.
       if (resolveConflicts && !_project.magnetic) {
@@ -1378,7 +1385,7 @@ class TimelineController extends ChangeNotifier {
     }
     final audio = audioById(id);
     if (audio != null) {
-      final s = math.max(0.0, start ?? audio.start);
+      final s = inMovie(start ?? audio.start);
       var l = lane ?? audio.lane;
       if (resolveConflicts && !_project.magnetic) {
         l = _freeAudioLane(s, s + audio.duration, from: l, exclude: id);
@@ -1671,8 +1678,15 @@ class TimelineController extends ChangeNotifier {
         if (c.id != clipId) c,
     ];
     clips[0] = clips[0].copyWith(transition: ClipTransition.cut);
+    // The movie is as long as its main track, which just got shorter: a clip
+    // dropped where it was (the last one, say) would start past the end and
+    // vanish from preview and export, so it slides back to end with it.
+    final mainEnd = project.copyWith(clips: clips).duration;
+    final fitted = overlay.copyWith(
+      start: math.min(overlay.start, math.max(0.0, mainEnd - overlay.duration)),
+    );
     _commit(
-      project.copyWith(clips: clips, overlays: [...project.overlays, overlay]),
+      project.copyWith(clips: clips, overlays: [...project.overlays, fitted]),
       select: TimelineSelection.overlay(overlay.id),
     );
     return overlay.id;

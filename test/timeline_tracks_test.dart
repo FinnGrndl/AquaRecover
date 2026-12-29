@@ -510,4 +510,34 @@ void main() {
     await tester.tap(find.byKey(const Key('timeline_magnet')));
     await tester.pump();
   });
+
+  test('a last clip moved up stays inside the shorter movie', () {
+    final c = TimelineController(
+      const TimelineProject(
+        id: 'end',
+        clips: [
+          TimelineClip(
+            id: 'a',
+            path: '/m/a.jpg',
+            kind: TimelineClipKind.image,
+            stillSeconds: 5,
+          ),
+          TimelineClip(
+            id: 'b',
+            path: '/m/b.jpg',
+            kind: TimelineClipKind.image,
+            stillSeconds: 5,
+          ),
+        ],
+      ),
+    );
+    addTearDown(c.dispose);
+    // Dropped where it was, at 5 s, past the end of the 5 s main track.
+    c.moveClipToTrack('b', 0, 5);
+    expect(c.overlayById('b')!.start, 0);
+    expect(c.plan.layers.map((l) => l.id), contains('b'));
+    // Dragging items past the end keeps a moment of them in the movie.
+    c.moveItem('b', start: 20);
+    expect(c.overlayById('b')!.start, closeTo(4.5, 1e-9));
+  });
 }
