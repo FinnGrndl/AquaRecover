@@ -11,10 +11,18 @@ semantic versioning; the number after `+` is the platform build number.
 - Manage video and audio tracks
 - Track headers and track menu in the strip
 - Show track names on their lanes
+- Explain the movie editor and the logbook on first open
 
 ### Documentation
 
 - Describe video and audio tracks
+
+### Fixed
+
+- Remove the tagline under the app name
+- Keep the header from crowding the shortcuts
+- Show Back instead of a cut-off back title
+- Give the title room on phones
 ## 1.7.0 - 2026-12-29
 
 ### Added
