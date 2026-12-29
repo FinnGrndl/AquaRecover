@@ -55,6 +55,10 @@ def dive(air, n):
     mirrored = torch.rand(n) < .5
     scene[mirrored] = scene[mirrored].flip(2)
     scene = to_linear(scene)
+    # Wrecks, sand, and black-and-white pictures: colour is not always there.
+    pale = torch.where(torch.rand(n) < .15, uniform(n, 0, .35), torch.ones(n))[b3]
+    grey = (scene @ LUMA)[..., None]
+    scene = grey + (scene - grey) * pale
     light = (scene @ LUMA).flatten(1).mean(1)
     scene = (scene * (uniform(n, .8, 1.25) * (.22 / light.clamp(min=.08)).clamp(.7, 1.8))[b3]).clamp(0, 1)
 
@@ -77,7 +81,7 @@ def dive(air, n):
     behind = torch.sigmoid(edge[:, None, :] - torch.arange(SIDE)[None, :, None])
     distance = distance + behind * 60 * (torch.rand(n) < .55).float()[b1]
     # Some pictures never went under water and should stay as they are.
-    dry = torch.rand(n) < .08
+    dry = torch.rand(n) < .12
     distance[dry] *= .02
     depth[dry] = 0
 
@@ -196,6 +200,7 @@ def main(work, minutes):
         running = value.item() if step == 1 else .98 * running + .02 * value.item()
         if step % 500 == 0:
             print(step, f"{running:.3f}", f"{progress:.0%}", flush=True)
+            torch.save(model.state_dict(), work / "partial.pt")
     torch.save(model.state_dict(), work / "model.pt")
 
 
