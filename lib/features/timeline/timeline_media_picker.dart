@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/media/media_classifier.dart';
@@ -14,17 +15,32 @@ import '../../core/processing/ffmpeg_video_backend.dart';
 /// a file dialog limited to supported formats.
 Future<List<String>> pickTimelineMedia() async {
   final mobile = Platform.isIOS || Platform.isAndroid;
-  final files = await FilePicker.pickFiles(
-    type: mobile ? FileType.media : FileType.custom,
-    allowedExtensions: mobile
-        ? null
-        : [
-            ...MediaClassifier.imageExtensions,
-            ...MediaClassifier.rawPhotoExtensions,
-            ...MediaClassifier.videoExtensions,
-          ],
+  final files = await _orNone(
+    () => FilePicker.pickFiles(
+      type: mobile ? FileType.media : FileType.custom,
+      allowedExtensions: mobile
+          ? null
+          : [
+              ...MediaClassifier.imageExtensions,
+              ...MediaClassifier.rawPhotoExtensions,
+              ...MediaClassifier.videoExtensions,
+            ],
+    ),
   );
   return files.map((f) => f.path).whereType<String>().toList();
+}
+
+/// [pick]'s files, or none when the platform refuses the picker (one is
+/// still open or closing), so the caller treats it as cancelled instead of
+/// failing.
+Future<List<PlatformFile>> _orNone(
+  Future<Iterable<PlatformFile>?> Function() pick,
+) async {
+  try {
+    return [...?await pick()];
+  } on PlatformException {
+    return const [];
+  }
 }
 
 /// Windows has no platform video player here, but exports with ffmpeg, which
@@ -67,9 +83,11 @@ Future<double?> probeVideoDuration(String path) async {
 
 /// Lets the user pick a song or sound for the movie's audio lanes.
 Future<List<String>> pickTimelineAudio() async {
-  final files = await FilePicker.pickFiles(
-    type: FileType.custom,
-    allowedExtensions: const ['mp3', 'm4a', 'aac', 'wav', 'aif', 'aiff'],
+  final files = await _orNone(
+    () => FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['mp3', 'm4a', 'aac', 'wav', 'aif', 'aiff'],
+    ),
   );
   return files.map((f) => f.path).whereType<String>().toList();
 }

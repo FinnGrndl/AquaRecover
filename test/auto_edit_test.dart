@@ -2,6 +2,7 @@ import 'package:aqua_recover/core/timeline/auto_edit.dart';
 import 'package:aqua_recover/core/timeline/beat_detection.dart';
 import 'package:aqua_recover/core/timeline/timeline_project.dart';
 import 'package:aqua_recover/core/timeline/timeline_render_plan.dart';
+import 'package:aqua_recover/core/timeline/timeline_textures.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 BeatGrid grid({
@@ -224,5 +225,58 @@ void main() {
     );
     expect(result.project.clips, isEmpty);
     expect(result.project.audioClips, isEmpty);
+  });
+
+  test('very short clips play slower instead of past their end', () {
+    for (final (bpm, videos, length) in [
+      (120.0, [0.8, 0.8, 0.8], AutoEditLength.media),
+      (140.0, [2.0, 0.3], AutoEditLength.media),
+      (70.0, [1.0, 0.5, 3.0], AutoEditLength.song),
+    ]) {
+      final g = grid(bpm: bpm);
+      final project = autoEditToBeat(
+        id: 'p',
+        name: 'Dive',
+        media: media(0, videos: videos),
+        song: song,
+        grid: g,
+        options: AutoEditOptions(pace: AutoEditPace.calm, length: length),
+      ).project;
+      for (final c in project.clips) {
+        expect(c.sourceEnd!, lessThanOrEqualTo(c.sourceDuration! + 1e-9));
+      }
+      expectCutsOnBeats(project, g);
+    }
+  });
+
+  test('a 9:16 intro title shrinks so no word breaks', () {
+    ({double width, double height}) measure(TitleSpec t, int w, int h) {
+      final size = measureTitle(t, canvasWidth: w, canvasHeight: h);
+      return (width: size.width, height: size.height);
+    }
+
+    final project = autoEditToBeat(
+      id: 'p',
+      name: 'Dive',
+      media: media(4),
+      song: song,
+      grid: grid(),
+      measureTitle: measure,
+      options: const AutoEditOptions(
+        introTitle: 'Tauchgang, 29. Dez.',
+        aspect: TimelineAspect.portrait,
+      ),
+    ).project;
+    final title = project.overlays.single.title!;
+    final size = project.outputSize;
+    final word = measure(
+      title.copyWith(text: 'Tauchgang,'),
+      size.width,
+      size.height,
+    );
+    final line = measure(title.copyWith(text: 'T'), size.width, size.height);
+    // One line high: the word did not wrap.
+    expect(word.height, closeTo(line.height, 1e-6));
+    expect(word.width, lessThanOrEqualTo(size.width * 0.9));
   });
 }

@@ -217,29 +217,33 @@ class _RestoredImagePreviewState extends State<RestoredImagePreview> {
     return ColoredBox(
       color: CupertinoColors.black,
       child: Center(
-        // Shrinks inside the small movie viewer of short windows.
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                _error == null
-                    ? CupertinoIcons.wand_stars
-                    : CupertinoIcons.exclamationmark_triangle,
-                color: secondary,
-                size: 34,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _error == null
-                    ? context.l10n.renderingPreview
-                    : context.l10n.previewUnavailable,
-                style: CupertinoTheme.of(
-                  context,
-                ).textTheme.textStyle.copyWith(color: secondary),
-              ),
-            ],
+        // Shrinks inside the small movie viewer of short windows, with room
+        // on the sides for a movie photo's slow zoom, which scales this too.
+        child: FractionallySizedBox(
+          widthFactor: .7,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  _error == null
+                      ? CupertinoIcons.wand_stars
+                      : CupertinoIcons.exclamationmark_triangle,
+                  color: secondary,
+                  size: 34,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _error == null
+                      ? context.l10n.renderingPreview
+                      : context.l10n.previewUnavailable,
+                  style: CupertinoTheme.of(
+                    context,
+                  ).textTheme.textStyle.copyWith(color: secondary),
+                ),
+              ],
+            ),
           ),
         ),
       ),

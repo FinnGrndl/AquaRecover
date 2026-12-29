@@ -259,11 +259,20 @@ AutoEditResult autoEditToBeat({
   final total = shots.isEmpty ? 0.0 : beats[shots.last.to] - t0;
 
   final overlays = <TimelineOverlay>[];
-  final title = _introTitle(options);
+  final measure = measureTitle ?? _roughMeasure;
+  final draft = empty;
+  final rawTitle = _introTitle(options);
+  final title = rawTitle == null
+      ? null
+      : _fitTitle(
+          rawTitle,
+          measure,
+          draft.outputSize.width,
+          draft.outputSize.height,
+        );
   if (title != null && shots.isNotEmpty) {
     final introSeconds = beats[shots.first.to] - t0;
-    final draft = empty;
-    final size = (measureTitle ?? _roughMeasure)(
+    final size = measure(
       title,
       draft.outputSize.width,
       draft.outputSize.height,
@@ -312,7 +321,8 @@ AutoEditResult autoEditToBeat({
     id: id,
     name: name,
     aspect: options.aspect,
-    transitionSeconds: 0.4,
+    // One of the lengths the export settings offer.
+    transitionSeconds: 0.3,
     clips: clips,
     overlays: overlays,
     audioClips: audio,
@@ -382,7 +392,9 @@ List<_Shot> _layShots({
     var to = math.min(at + length, endLimit);
     if (to <= at) break;
     // Leave no stub too short to cut to at the end.
-    if (endLimit - to > 0 && beats[endLimit] - beats[to] < _minShotSeconds) {
+    if (endLimit - to > 0 &&
+        beats[endLimit] - beats[to] < _minShotSeconds &&
+        _covers(piece, beats[endLimit] - beats[at])) {
       to = endLimit;
     }
     shots.add(_Shot(piece, at, to));
@@ -392,13 +404,16 @@ List<_Shot> _layShots({
   // End on a bar: stretch the last shot to the next downbeat.
   final last = shots.removeLast();
   var end = last.to;
-  while (end < endLimit && !_isDownbeat(grid, end)) {
+  while (end < endLimit &&
+      !_isDownbeat(grid, end) &&
+      _covers(last.piece, beats[end + 1] - beats[last.from])) {
     end++;
   }
   if (end == last.to &&
       last.to - last.from < grid.beatsPerBar &&
       end + grid.beatsPerBar <= endLimit &&
-      more == null) {
+      more == null &&
+      _covers(last.piece, beats[end + grid.beatsPerBar] - beats[last.from])) {
     // A final shot gets at least a bar so the movie can breathe out.
     end += grid.beatsPerBar;
   }
@@ -408,6 +423,11 @@ List<_Shot> _layShots({
 
 bool _isDownbeat(BeatGrid grid, int index) =>
     index >= grid.barPhase && (index - grid.barPhase) % grid.beatsPerBar == 0;
+
+/// Whether [piece] can fill [seconds] at the slowest speed.
+bool _covers(_Piece piece, double seconds) =>
+    !piece.media.isVideo ||
+    piece.media.duration! >= seconds * TimelineSpeed.min - 1e-9;
 
 bool _fits(_Piece piece, List<double> beats, int from, int length) {
   if (!piece.media.isVideo) return true;
@@ -520,8 +540,14 @@ List<AutoEditMedia> _introFirst(List<AutoEditMedia> media, double seconds) {
 (double, double) _videoRange(_Piece piece, double seconds) {
   final duration = piece.media.duration!;
   final partLength = duration / piece.parts;
-  final speed = (partLength / seconds).clamp(0.5, 1.0).toDouble();
-  final span = seconds * speed;
+  var speed = (partLength / seconds).clamp(0.5, 1.0).toDouble();
+  // A clip shorter than half the shot (a short shot stretched to the bar,
+  // say) plays slower still rather than read past its end, which the
+  // renderers cannot.
+  if (seconds * speed > duration) {
+    speed = math.max(TimelineSpeed.min, duration / seconds);
+  }
+  final span = math.min(seconds * speed, duration);
   // Later passes look at a different moment of the same part.
   final shift = (piece.pass * 0.37) % 1.0;
   final centre =
@@ -545,6 +571,39 @@ TitleSpec? _introTitle(AutoEditOptions options) {
     text: '$title\n$subtitle',
     style: TitleStyle.diveStamp,
     fontScale: 0.085,
+  );
+}
+
+/// [title] with its font made small enough that each line fits the frame
+/// (9:16 is narrow), or at least each word, never broken mid-word.
+TitleSpec _fitTitle(
+  TitleSpec title,
+  AutoEditTitleMeasure measure,
+  int canvasWidth,
+  int canvasHeight,
+) {
+  // Text width grows with the font; measured tiny, nothing wraps.
+  const probe = 0.005;
+  final room = canvasWidth * 0.86;
+  double fitting(String text) {
+    final width = measure(
+      title.copyWith(text: text, fontScale: probe),
+      canvasWidth,
+      canvasHeight,
+    ).width;
+    return width <= 0 ? title.fontScale : probe * room / width;
+  }
+
+  // Whole lines if the font stays readable, else the longest words.
+  final lines = fitting(title.text);
+  if (lines >= title.fontScale) return title;
+  if (lines >= title.fontScale * 0.6) return title.copyWith(fontScale: lines);
+  String longestWord(String line) => line
+      .split(RegExp(r'\s+'))
+      .fold('', (a, b) => b.length > a.length ? b : a);
+  final words = title.text.split('\n').map(longestWord).join('\n');
+  return title.copyWith(
+    fontScale: math.min(title.fontScale * 0.6, fitting(words)),
   );
 }
 

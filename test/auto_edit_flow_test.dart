@@ -1,3 +1,6 @@
+import 'package:aqua_recover/core/timeline/auto_edit.dart';
+import 'package:aqua_recover/features/timeline/widgets/timeline_panels.dart';
+import 'package:aqua_recover/features/timeline/timeline_controller.dart';
 import 'package:aqua_recover/core/timeline/beat_detection.dart';
 import 'package:aqua_recover/core/timeline/timeline_project.dart';
 import 'package:aqua_recover/core/timeline/timeline_project_store.dart';
@@ -84,6 +87,8 @@ void main() {
 
     await tester.tap(find.byKey(const Key('timeline_auto_edit')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('auto_edit_choose_song')));
+    await tester.pumpAndSettle();
     expect(find.text('Movie to the beat'), findsOneWidget);
     expect(find.textContaining('song · 3 photos and clips'), findsOneWidget);
 
@@ -119,6 +124,8 @@ void main() {
     await _pumpPage(tester, store, _services());
     await tester.tap(find.byKey(const Key('timeline_auto_edit_empty')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('auto_edit_choose_song')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('auto_edit_cancel')));
     await tester.pumpAndSettle();
     expect(store.projects, isEmpty);
@@ -129,6 +136,8 @@ void main() {
     final store = _MemoryStore();
     await _pumpPage(tester, store, _services(song: const []));
     await tester.tap(find.byKey(const Key('timeline_auto_edit')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('auto_edit_choose_song')));
     await tester.pumpAndSettle();
     expect(find.text('Movie to the beat'), findsNothing);
     expect(store.projects, isEmpty);
@@ -145,6 +154,8 @@ void main() {
     expect(find.text('Zur Musik schneiden'), findsOneWidget);
     await tester.tap(find.byKey(const Key('timeline_auto_edit')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('auto_edit_choose_song')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('auto_edit_create')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -155,5 +166,108 @@ void main() {
     expect(find.byType(TimelineEditorPage), findsOneWidget);
     final project = store.projects.values.single;
     expect(project.audioClips.single.sourceStart, 0);
+  });
+
+  testWidgets('asks for the song only after a tap, so iOS can close the '
+      'photo picker first', (tester) async {
+    final store = _MemoryStore();
+    var songAsked = false;
+    final base = _services();
+    await _pumpPage(
+      tester,
+      store,
+      AutoEditServices(
+        pickMedia: base.pickMedia,
+        pickSong: () async {
+          songAsked = true;
+          return const ['/m/song.m4a'];
+        },
+        videoDuration: base.videoDuration,
+        songDuration: base.songDuration,
+        songSamples: base.songSamples,
+        analyse: base.analyse,
+      ),
+    );
+    await tester.tap(find.byKey(const Key('timeline_auto_edit')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('auto_edit_song_step')), findsOneWidget);
+    expect(find.textContaining('3 photos and clips are ready'), findsOneWidget);
+    expect(songAsked, isFalse);
+    await tester.tap(find.byKey(const Key('auto_edit_song_step_cancel')));
+    await tester.pumpAndSettle();
+    expect(songAsked, isFalse);
+    expect(store.projects, isEmpty);
+  });
+
+  testWidgets('a picker that fails counts as cancelled', (tester) async {
+    final store = _MemoryStore();
+    final base = _services();
+    await _pumpPage(
+      tester,
+      store,
+      AutoEditServices(
+        pickMedia: () async =>
+            throw Exception('multiple_request, Cancelled by a second request'),
+        pickSong: base.pickSong,
+      ),
+    );
+    await tester.tap(find.byKey(const Key('timeline_auto_edit')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('auto_edit_song_step')), findsNothing);
+    // The button still works afterwards.
+    expect(
+      find.byKey(const Key('timeline_auto_edit')).hitTestable(),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('export settings open on a cut to music and odd values', (
+    tester,
+  ) async {
+    for (final project in [
+      autoEditToBeat(
+        id: 'p',
+        name: 'Dive',
+        media: const [
+          AutoEditMedia(path: '/m/a.jpg', kind: TimelineClipKind.image),
+        ],
+        song: const AutoEditSong(path: '/m/s.m4a', name: 's', duration: 20),
+        grid: BeatGrid(
+          bpm: 120,
+          duration: 20,
+          beats: [for (var t = 0.0; t < 20; t += 0.5) t],
+        ),
+      ).project,
+      // Values no segment offers, from older or hand-made projects.
+      const TimelineProject(
+        id: 'odd',
+        frameRate: 25,
+        transitionSeconds: 0.4,
+        clips: [
+          TimelineClip(id: 'a', path: '/m/a.jpg', kind: TimelineClipKind.image),
+        ],
+      ),
+    ]) {
+      final controller = TimelineController(project);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: CupertinoPageScaffold(
+            child: DeliverPanel(
+              controller: controller,
+              rendering: false,
+              progress: 0,
+              outputPath: null,
+              onRender: () {},
+              onCancel: () {},
+              onSaveToPhotos: null,
+              onOpenLibrary: () {},
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 }

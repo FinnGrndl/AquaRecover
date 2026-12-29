@@ -3205,6 +3205,25 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get autoEditSongStep => 'Now choose a song';
+
+  @override
+  String autoEditSongStepBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count photos and clips are ready. AquaRecover cuts them to the beat of the song you pick next.',
+      one:
+          '1 photo or clip is ready. AquaRecover cuts it to the beat of the song you pick next.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autoEditChooseSong => 'Choose song';
+
+  @override
   String get autoEditIntroTitle => 'Intro title';
 
   @override
