@@ -229,6 +229,8 @@ final class AquaTimelineRenderer {
   private struct AudioMix {
     let reader: AVAssetReader
     let output: AVAssetReaderAudioMixOutput
+    /// The source assets, kept alive while the mix is read.
+    let assets: [AVURLAsset]
   }
 
   /// Lays every audio segment out on one composition track per plan lane
@@ -245,6 +247,11 @@ final class AquaTimelineRenderer {
     var tracks: [Int: AVMutableCompositionTrack] = [:]
     var parameters: [Int: AVMutableAudioMixInputParameters] = [:]
     var sources: [String: AVAssetTrack] = [:]
+    // An AVAssetTrack does not keep its asset alive. Without these strong
+    // references the assets are released right after loading, and every
+    // insertTimeRange below fails with -11800 (-12780): the movie is
+    // written without any sound.
+    var assets: [String: AVURLAsset] = [:]
     var silent: Set<String> = []
     for (index, segment) in ordered.enumerated() {
       if sources[segment.path] == nil, !silent.contains(segment.path) {
@@ -253,6 +260,7 @@ final class AquaTimelineRenderer {
           options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]
         )
         if let track = asset.tracks(withMediaType: .audio).first {
+          assets[segment.path] = asset
           sources[segment.path] = track
         } else {
           silent.insert(segment.path)
@@ -353,7 +361,7 @@ final class AquaTimelineRenderer {
     output.audioTimePitchAlgorithm = .spectral
     guard reader.canAdd(output) else { return nil }
     reader.add(output)
-    return AudioMix(reader: reader, output: output)
+    return AudioMix(reader: reader, output: output, assets: Array(assets.values))
   }
 
   /// Gives [segment] its volume on its lane between the timeline times [from]
