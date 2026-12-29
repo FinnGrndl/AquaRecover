@@ -797,6 +797,8 @@ class _TimelineStripState extends State<TimelineStrip> {
               key: Key('timeline_overlay_${overlay.id}'),
               color: overlay.kind == OverlayKind.text
                   ? TimelineColors.titleItem
+                  : track.fullFrame
+                  ? TimelineColors.videoTrackItem
                   : TimelineColors.overlayItem,
               icon: switch (overlay.kind) {
                 OverlayKind.text => CupertinoIcons.textformat,
