@@ -152,7 +152,8 @@ void main() {
       for (final channel in colour) {
         expect(channel, inInclusiveRange(0, 255));
       }
-      expect((colour[1] - last).abs(), lessThan(24));
+      // White stays white, so the last cell before it may be steeper.
+      if (v < 240) expect((colour[1] - last).abs(), lessThan(12));
       last = colour[1];
     }
   });
