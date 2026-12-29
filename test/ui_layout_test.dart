@@ -32,10 +32,10 @@ void main() {
     await tester.pumpWidget(const CupertinoApp(home: EditorPage()));
     await tester.pump();
 
-    final subtitle = tester.getSize(
-      find.text('Private, on-device restoration'),
-    );
-    expect(subtitle.width, greaterThan(150));
+    final name = tester.getSize(find.text('AquaRecover'));
+    expect(name.width, greaterThan(120));
+    // The name stands alone: no tagline crowds it under the icon.
+    expect(find.text('Private, on-device restoration'), findsNothing);
     // The shortcuts sit below the brand instead of beside it.
     expect(
       tester.getTopLeft(find.byKey(const Key('start_movies'))).dy,

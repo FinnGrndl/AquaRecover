@@ -932,12 +932,6 @@ abstract class AppLocalizations {
   /// **'Fit entire image'**
   String get previewFitAction;
 
-  /// No description provided for @startTagline.
-  ///
-  /// In en, this message translates to:
-  /// **'Private, on-device restoration'**
-  String get startTagline;
-
   /// No description provided for @importHeroTitle.
   ///
   /// In en, this message translates to:

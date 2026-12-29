@@ -455,9 +455,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get previewFitAction => 'Ganzes Bild einpassen';
 
   @override
-  String get startTagline => 'Privat, direkt auf dem Gerät';
-
-  @override
   String get importHeroTitle => 'Unterwasserfarben zurückholen';
 
   @override

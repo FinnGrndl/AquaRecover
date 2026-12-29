@@ -559,35 +559,23 @@ class _EditorPageState extends State<EditorPage> {
   }
 
   Widget _brandName() {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Shrinks a little rather than breaking the name on narrow
-          // phones next to the four 44 pt buttons.
-          const FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'AquaRecover',
-              maxLines: 1,
-              style: TextStyle(
-                color: CupertinoColors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -.3,
-              ),
-            ),
+    // Shrinks a little rather than breaking the name on narrow phones next
+    // to the four 44 pt buttons. No tagline below it: the name stands
+    // alone next to the icon, so the header stays calm.
+    return const Expanded(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          'AquaRecover',
+          maxLines: 1,
+          style: TextStyle(
+            color: CupertinoColors.white,
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -.3,
           ),
-          const SizedBox(height: 2),
-          Text(
-            context.l10n.startTagline,
-            style: TextStyle(
-              color: CupertinoColors.white.withValues(alpha: .65),
-              fontSize: 12,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -455,9 +455,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get previewFitAction => 'Fit entire image';
 
   @override
-  String get startTagline => 'Private, on-device restoration';
-
-  @override
   String get importHeroTitle => 'Restore underwater color';
 
   @override
