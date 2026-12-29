@@ -82,6 +82,9 @@ class _LogbookPageState extends State<LogbookPage> {
   /// Mail and Notes on iPad and Mac.
   static const splitWidth = 900.0;
 
+  /// Below this width the title bar keeps only two buttons.
+  static const compactWidth = 500.0;
+
   /// The number of dives from which the list can be searched.
   static const searchFrom = 6;
 
@@ -107,6 +110,15 @@ class _LogbookPageState extends State<LogbookPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    // On phones three round buttons beside the title crowd it, so the
+    // statistics button moves next to the list and map switch.
+    final compact = MediaQuery.sizeOf(context).width < compactWidth;
+    final statistics = LogbookIconButton(
+      key: const Key('logbook_statistics'),
+      icon: CupertinoIcons.chart_bar,
+      label: l10n.statistics,
+      onPressed: _showStatistics,
+    );
     return TimelineTheme(
       child: CupertinoPageScaffold(
         backgroundColor: TimelineColors.background,
@@ -117,13 +129,7 @@ class _LogbookPageState extends State<LogbookPage> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              LogbookIconButton(
-                key: const Key('logbook_statistics'),
-                icon: CupertinoIcons.chart_bar,
-                label: l10n.statistics,
-                onPressed: _showStatistics,
-              ),
-              const SizedBox(width: 8),
+              if (!compact) ...[statistics, const SizedBox(width: 8)],
               LogbookIconButton(
                 key: const Key('logbook_more'),
                 icon: CupertinoIcons.ellipsis,
@@ -152,22 +158,30 @@ class _LogbookPageState extends State<LogbookPage> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: CupertinoSlidingSegmentedControl<_View>(
-                        groupValue: _view,
-                        onValueChanged: (v) => setState(() => _view = v!),
-                        children: {
-                          _View.list: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            child: Text(l10n.dives),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: CupertinoSlidingSegmentedControl<_View>(
+                            groupValue: _view,
+                            onValueChanged: (v) => setState(() => _view = v!),
+                            children: {
+                              _View.list: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                child: Text(l10n.dives),
+                              ),
+                              _View.map: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                child: Text(l10n.map),
+                              ),
+                            },
                           ),
-                          _View.map: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            child: Text(l10n.map),
-                          ),
-                        },
-                      ),
+                        ),
+                        if (compact) ...[const SizedBox(width: 8), statistics],
+                      ],
                     ),
                   ),
                   // A handful of dives is quicker to scan than to search.
