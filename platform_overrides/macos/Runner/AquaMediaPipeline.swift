@@ -79,8 +79,8 @@ final class AquaMediaPipeline {
       vec3 color = source;
       if (amount > 0.0) {
         // Keep the source's colour cast at the restored brightness.
-        vec3 cast = source * (dot(restored.rgb, weights) / max(0.0039216, dot(source, weights)));
-        vec3 target = mix(cast, restored.rgb, neutralize);
+        vec3 tinted = source * (dot(restored.rgb, weights) / max(0.0039216, dot(source, weights)));
+        vec3 target = mix(tinted, restored.rgb, neutralize);
         color += (target - color) * (min(1.0, amount) + max(0.0, amount - 1.0) * 0.35);
         float starved = clamp((max(source.g, source.b) - source.r) * 1.9921875, 0.0, 1.0);
         color.r *= 1.0 + redTrim * starved * min(1.0, amount);
