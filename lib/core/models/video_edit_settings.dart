@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 class VideoEditSettings {
   const VideoEditSettings({
     this.enabled = false,
@@ -12,6 +14,13 @@ class VideoEditSettings {
   final double? endSeconds;
 
   bool get hasTrim => enabled && (startSeconds > 0 || endSeconds != null);
+
+  /// Start and length in seconds of what remains of a clip this long.
+  ({double start, double duration}) rangeWithin(double clipSeconds) {
+    if (!hasTrim) return (start: 0, duration: clipSeconds);
+    final end = math.min(endSeconds ?? clipSeconds, clipSeconds);
+    return (start: startSeconds, duration: math.max(0, end - startSeconds));
+  }
 
   void validate() {
     if (!enabled) {

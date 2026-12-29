@@ -14,6 +14,7 @@ import '../core/models/media_kind.dart';
 import '../core/models/restoration_settings.dart';
 import '../core/models/video_edit_settings.dart';
 import '../core/persistence/sidecar_service.dart';
+import '../core/processing/ffmpeg_video_backend.dart';
 import '../core/processing/lut_service.dart';
 import '../core/processing/scene_analyzer.dart';
 import '../core/processing/still_render_pipeline.dart';
@@ -242,7 +243,8 @@ class AquaRecoverTools {
       title: 'Restore a video',
       description:
           'Exports a restored H.264 video with ffmpeg (needs ffmpeg on PATH). '
-          'Audio is kept unless keep_audio is false.',
+          'Audio is kept unless keep_audio is false. Colours match '
+          'preview_restoration; transform is not supported.',
       inputSchema: _object(
         {
           'path': _pathProperty('Video to restore.'),
@@ -407,6 +409,7 @@ class AquaRecoverTools {
     final autoPreset = args['auto_preset'] == true;
     final baseLook = await _resolveLook(args);
     final results = <Map<String, Object?>>[];
+    final outputs = <String>{};
     var failures = 0;
     for (var index = 0; index < inputs.length; index++) {
       final input = inputs[index];
@@ -428,11 +431,17 @@ class AquaRecoverTools {
             'preset_strength': analysis.suggestedStrength,
           });
         }
-        final output = _defaultOutput(
-          input,
-          options.extension,
-          outputDirectory,
-        );
+        // IMG_1.jpg and IMG_1.heic, or files of one name from two folders,
+        // must not end up as the same file.
+        var output = _defaultOutput(input, options.extension, outputDirectory);
+        for (var n = 2; !outputs.add(p.canonicalize(output)); n++) {
+          output = _defaultOutput(
+            input,
+            options.extension,
+            outputDirectory,
+            number: n,
+          );
+        }
         final written = await _renderStill(input, output, look, options);
         results.add({
           'input': p.basename(input),
@@ -476,7 +485,13 @@ class AquaRecoverTools {
     if (extension != '.mp4' && extension != '.mov') {
       throw const McpToolError('Video output must end in .mp4 or .mov.');
     }
-    _ensureWritable(output, args['overwrite'] == true);
+    _ensureWritable(output, args['overwrite'] == true, input: path);
+    if (!look.transform.isIdentity) {
+      throw const McpToolError(
+        'transform is not supported for videos. Leave it out, or crop and '
+        'rotate in the AquaRecover app or a video editor.',
+      );
+    }
     final start = (args['trim_start'] as num?)?.toDouble();
     final end = (args['trim_end'] as num?)?.toDouble();
     final trim = VideoEditSettings(
@@ -490,57 +505,52 @@ class AquaRecoverTools {
       throw McpToolError(error.message);
     }
     final keepAudio = args['keep_audio'] != false;
-    final filters = look.settings
-        .ffmpegFilters(extraFilters: LutService.videoFiltersFor(look.lut))
-        .join(',');
-    final ffmpegArgs = <String>[
-      '-hide_banner',
-      '-nostdin',
-      '-loglevel',
-      'error',
-      '-y',
-      ...trim.toFfmpegInputPrefixArgs(),
-      '-i',
-      path,
-      '-map',
-      '0:v:0',
-      if (keepAudio) ...['-map', '0:a?'],
-      '-map_metadata',
-      '-1',
-      '-vf',
-      filters,
-      '-c:v',
-      'libx264',
-      '-preset',
-      'medium',
-      '-crf',
-      '18',
-      '-pix_fmt',
-      'yuv420p',
-      if (keepAudio) ...['-c:a', 'aac', '-b:a', '192k'] else '-an',
-      ...trim.toFfmpegOutputArgs(),
-      '-movflags',
-      '+faststart',
-      output,
-    ];
-    context.progress(0, message: 'Encoding ${p.basename(path)}');
-    final result = await Process.run(ffmpeg, ffmpegArgs);
-    if (result.exitCode != 0) {
-      throw McpToolError(
-        'ffmpeg failed (exit ${result.exitCode}): '
-        '${(result.stderr as String).trim()}',
+    final exportOptions = ExportOptions(
+      videoFormat: extension == '.mov'
+          ? VideoOutputFormat.mov
+          : VideoOutputFormat.mp4,
+      keepAudio: keepAudio,
+    );
+    // The colour tables the app bakes on Windows and Android, so the video
+    // matches preview_restoration.
+    context.progress(0, message: 'Analysing ${p.basename(path)}');
+    final backend = FfmpegVideoBackend(ffmpeg);
+    // Encoded beside the destination first: a failed run must not cost the
+    // file that overwrite would replace.
+    final partial = p.join(
+      p.dirname(output),
+      '${p.basenameWithoutExtension(output)}.part$extension',
+    );
+    try {
+      final baked = await backend.bakeTrack(
+        path,
+        look.settings,
+        trim: trim,
+        lutProfile: look.lut,
       );
+      context.progress(0, message: 'Encoding ${p.basename(path)}');
+      await File(output).parent.create(recursive: true);
+      await backend.export(
+        inputPath: path,
+        outputPath: partial,
+        track: baked.track,
+        duration: baked.duration,
+        trim: trim,
+        exportOptions: exportOptions,
+        onStarted: (_) {},
+      );
+      await File(partial).rename(output);
+    } on StateError catch (error) {
+      throw McpToolError(error.message);
+    } finally {
+      final rest = File(partial);
+      if (await rest.exists()) await rest.delete();
     }
     final sidecar = await const SidecarService().write(
       inputPath: path,
       outputPath: output,
       settings: look.settings,
-      exportOptions: ExportOptions(
-        videoFormat: extension == '.mov'
-            ? VideoOutputFormat.mov
-            : VideoOutputFormat.mp4,
-        keepAudio: keepAudio,
-      ),
+      exportOptions: exportOptions,
       lutProfile: look.lut,
       trim: trim,
     );
@@ -598,7 +608,7 @@ class AquaRecoverTools {
     _Look look,
     _OutputOptions options,
   ) async {
-    _ensureWritable(output, options.overwrite);
+    _ensureWritable(output, options.overwrite, input: input);
     final source = await decoder.decodeStill(input);
     final rendered = await pipeline.render(
       source,
@@ -743,12 +753,30 @@ class AquaRecoverTools {
     );
   }
 
-  static String _defaultOutput(String input, String extension, String dir) {
+  static String _defaultOutput(
+    String input,
+    String extension,
+    String dir, {
+    int number = 1,
+  }) {
     final stem = p.basenameWithoutExtension(input);
-    return p.join(dir, '$stem AquaRecover.$extension');
+    final suffix = number == 1 ? '' : ' $number';
+    return p.join(dir, '$stem AquaRecover$suffix.$extension');
   }
 
-  static void _ensureWritable(String output, bool overwrite) {
+  static void _ensureWritable(
+    String output,
+    bool overwrite, {
+    required String input,
+  }) {
+    if (p.equals(output, input) ||
+        (File(output).existsSync() &&
+            FileSystemEntity.identicalSync(output, input))) {
+      throw const McpToolError(
+        'output_path is the original. AquaRecover never replaces originals; '
+        'choose another output_path.',
+      );
+    }
     if (!overwrite && File(output).existsSync()) {
       throw McpToolError(
         '$output already exists. Pass overwrite: true or choose another '

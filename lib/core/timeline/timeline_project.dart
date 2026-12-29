@@ -2,12 +2,14 @@ import 'dart:math' as math;
 
 import '../models/lut_profile.dart';
 import '../models/restoration_settings.dart';
+import 'clip_compare.dart';
 import 'timeline_audio.dart';
 import 'timeline_effects.dart';
 import 'timeline_json.dart';
 import 'timeline_overlay.dart';
 import 'timeline_timing.dart';
 
+export 'clip_compare.dart';
 export 'timeline_audio.dart';
 export 'timeline_effects.dart';
 export 'timeline_overlay.dart';
@@ -72,6 +74,28 @@ enum FadeColor {
 /// Slow zoom for stills, the classic "Ken Burns" move.
 enum ClipMotion { none, zoomIn, zoomOut }
 
+/// A reading shown over a clip from [seconds] of its source on, such as
+/// "18.4 m". Bound to source time, so it stays right however the clip is
+/// trimmed, split, sped up, or moved.
+class ClipReading {
+  const ClipReading(this.seconds, this.text);
+
+  final double seconds;
+  final String text;
+
+  Map<String, Object?> toJson() => {'t': seconds, 'text': text};
+
+  factory ClipReading.fromJson(Map<String, Object?> json) =>
+      ClipReading(jsonDouble(json, 't', 0), json['text'] as String? ?? '');
+
+  @override
+  bool operator ==(Object other) =>
+      other is ClipReading && other.seconds == seconds && other.text == text;
+
+  @override
+  int get hashCode => Object.hash(seconds, text);
+}
+
 /// One item on the main track: a photo shown for [stillSeconds] or the
 /// `[sourceStart, sourceEnd)` range of a video played at [speed], with its own
 /// grade, fades, and effects.
@@ -95,6 +119,8 @@ class TimelineClip {
     this.fadeOut = 0,
     this.fadeColor = FadeColor.black,
     this.effects = const [],
+    this.readings = const [],
+    this.compare = ClipCompare.none,
   });
 
   static const defaultStillSeconds = 3.0;
@@ -139,6 +165,13 @@ class TimelineClip {
 
   /// Effects in the order they apply.
   final List<ClipEffect> effects;
+
+  /// Dive computer readings by source time, shown when the project's
+  /// [TimelineProject.showReadings] is on.
+  final List<ClipReading> readings;
+
+  /// Shows the unedited original beside or before the restored picture.
+  final ClipCompare compare;
 
   bool get isVideo => kind == TimelineClipKind.video;
 
@@ -191,6 +224,8 @@ class TimelineClip {
     double? fadeOut,
     FadeColor? fadeColor,
     List<ClipEffect>? effects,
+    List<ClipReading>? readings,
+    ClipCompare? compare,
   }) => TimelineClip(
     id: id ?? this.id,
     path: path ?? this.path,
@@ -210,13 +245,16 @@ class TimelineClip {
     fadeOut: fadeOut ?? this.fadeOut,
     fadeColor: fadeColor ?? this.fadeColor,
     effects: effects ?? this.effects,
+    readings: readings ?? this.readings,
+    compare: compare ?? this.compare,
   );
 
   /// Splits the clip at [localSeconds] from its start, or returns `null` when
   /// either half would be shorter than [minSeconds]. A video is cut at source
   /// time `sourceStart + localSeconds × speed`. Both halves keep speed,
   /// volume, effects, grade, and look; the first keeps the transition and the
-  /// fade in, the second the fade out and enters with a cut.
+  /// fade in, the second the fade out and enters with a cut. A comparison
+  /// that moves plays in the first half only.
   (TimelineClip, TimelineClip)? splitAt(
     double localSeconds, {
     required String newId,
@@ -229,6 +267,9 @@ class TimelineClip {
       id: newId,
       transition: ClipTransition.cut,
       fadeIn: 0,
+      compare: compare.mode == ClipCompareMode.split
+          ? compare
+          : ClipCompare.none,
     );
     if (isVideo) {
       final cut = sourceTimeAt(localSeconds);
@@ -262,6 +303,9 @@ class TimelineClip {
     'fadeOut': fadeOut,
     'fadeColor': fadeColor.name,
     'effects': [for (final effect in effects) effect.toJson()],
+    if (readings.isNotEmpty)
+      'readings': [for (final reading in readings) reading.toJson()],
+    if (compare.isEnabled) 'compare': compare.toJson(),
   };
 
   factory TimelineClip.fromJson(Map<String, Object?> json) => TimelineClip(
@@ -302,6 +346,11 @@ class TimelineClip {
     ).clamp(0.0, maxFadeSeconds).toDouble(),
     fadeColor: enumByName(FadeColor.values, json['fadeColor'], FadeColor.black),
     effects: ClipEffect.listFromJson(json, 'effects'),
+    readings: [
+      for (final reading in jsonMaps(json, 'readings'))
+        ClipReading.fromJson(reading),
+    ],
+    compare: ClipCompare.fromJson(json['compare']),
   );
 }
 
@@ -319,6 +368,7 @@ class TimelineProject {
     this.clips = const [],
     this.overlays = const [],
     this.audioClips = const [],
+    this.showReadings = true,
   });
 
   /// Version 2 added speed, volume, fades, effects, dip transitions, overlays,
@@ -338,6 +388,11 @@ class TimelineProject {
 
   /// Audio items; the compiler trims them to [duration].
   final List<TimelineAudioClip> audioClips;
+
+  /// Shows the clips' [TimelineClip.readings] in the movie.
+  final bool showReadings;
+
+  bool get hasReadings => clips.any((clip) => clip.readings.isNotEmpty);
 
   /// Output size in pixels, even on both sides for H.264.
   ({int width, int height}) get outputSize {
@@ -363,6 +418,7 @@ class TimelineProject {
     List<TimelineClip>? clips,
     List<TimelineOverlay>? overlays,
     List<TimelineAudioClip>? audioClips,
+    bool? showReadings,
   }) => TimelineProject(
     id: id,
     name: name ?? this.name,
@@ -373,7 +429,40 @@ class TimelineProject {
     clips: clips ?? this.clips,
     overlays: overlays ?? this.overlays,
     audioClips: audioClips ?? this.audioClips,
+    showReadings: showReadings ?? this.showReadings,
   );
+
+  /// Every file the project needs: photos, videos, sounds, and `.cube` looks.
+  Set<String> get mediaPaths {
+    final paths = <String>{};
+    mapPaths((path) {
+      paths.add(path);
+      return path;
+    });
+    return paths;
+  }
+
+  /// The project with every file path replaced by [map]'s result.
+  TimelineProject mapPaths(String Function(String path) map) {
+    LutProfile look(LutProfile look) =>
+        look.path == null ? look : look.copyWith(path: map(look.path!));
+    return copyWith(
+      clips: [
+        for (final clip in clips)
+          clip.copyWith(path: map(clip.path), look: look(clip.look)),
+      ],
+      overlays: [
+        for (final o in overlays)
+          o.copyWith(
+            path: o.path == null ? null : map(o.path!),
+            look: look(o.look),
+          ),
+      ],
+      audioClips: [
+        for (final audio in audioClips) audio.copyWith(path: map(audio.path)),
+      ],
+    );
+  }
 
   Map<String, Object?> toJson() => {
     'format': 'aquarecover.timeline',
@@ -387,6 +476,7 @@ class TimelineProject {
     'clips': [for (final clip in clips) clip.toJson()],
     'overlays': [for (final overlay in overlays) overlay.toJson()],
     'audio': [for (final audio in audioClips) audio.toJson()],
+    'showReadings': showReadings,
   };
 
   factory TimelineProject.fromJson(Map<String, Object?> json) {
@@ -426,6 +516,7 @@ class TimelineProject {
         for (final audio in jsonMaps(json, 'audio'))
           TimelineAudioClip.fromJson(audio),
       ],
+      showReadings: json['showReadings'] != false,
     );
   }
 }

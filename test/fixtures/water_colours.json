@@ -1,0 +1,232 @@
+{
+  "shades": [
+    [
+      3,
+      44,
+      105
+    ],
+    [
+      1,
+      70,
+      90
+    ],
+    [
+      3,
+      68,
+      142
+    ],
+    [
+      8,
+      156,
+      147
+    ],
+    [
+      0,
+      164,
+      207
+    ],
+    [
+      60,
+      110,
+      100
+    ],
+    [
+      150,
+      150,
+      140
+    ]
+  ],
+  "bandHeight": 40,
+  "width": 240,
+  "presets": {
+    "auto": {
+      "settings": {
+        "recovery": 1.0,
+        "redRecovery": 1.24,
+        "autoWhiteBalance": 0.76,
+        "contrastStretch": 0.18,
+        "contrast": 1.02,
+        "gamma": 1.0,
+        "saturation": 1.08,
+        "vibrance": 0.05,
+        "clarity": 0.12,
+        "sharpness": 0.15,
+        "hazeReduction": 0.08,
+        "highlightProtection": 0.55,
+        "hue": 0.0,
+        "brightness": 0.0,
+        "exposure": 0.06,
+        "highlights": 0.0,
+        "shadows": 0.0,
+        "blackPoint": 0.0,
+        "vignette": 0.0,
+        "temperature": 0.0,
+        "tint": 0.0,
+        "jpegQuality": 94
+      },
+      "expected": [
+        [
+          4,
+          39,
+          113
+        ],
+        [
+          38,
+          53,
+          62
+        ],
+        [
+          12,
+          80,
+          184
+        ],
+        [
+          182,
+          173,
+          120
+        ],
+        [
+          148,
+          182,
+          202
+        ],
+        [
+          128,
+          108,
+          87
+        ],
+        [
+          217,
+          157,
+          110
+        ]
+      ]
+    },
+    "deep": {
+      "settings": {
+        "recovery": 1.2,
+        "redRecovery": 1.6,
+        "autoWhiteBalance": 1.0,
+        "contrastStretch": 0.42,
+        "contrast": 1.04,
+        "gamma": 1.0,
+        "saturation": 1.2,
+        "vibrance": 0.12,
+        "clarity": 0.18,
+        "sharpness": 0.12,
+        "hazeReduction": 0.12,
+        "highlightProtection": 0.55,
+        "hue": 0.0,
+        "brightness": 0.0,
+        "exposure": 0.06,
+        "highlights": 0.0,
+        "shadows": 0.07,
+        "blackPoint": 0.0,
+        "vignette": 0.0,
+        "temperature": 0.0,
+        "tint": 0.0,
+        "jpegQuality": 94
+      },
+      "expected": [
+        [
+          2,
+          36,
+          111
+        ],
+        [
+          42,
+          51,
+          60
+        ],
+        [
+          8,
+          84,
+          207
+        ],
+        [
+          210,
+          198,
+          126
+        ],
+        [
+          178,
+          204,
+          226
+        ],
+        [
+          150,
+          114,
+          87
+        ],
+        [
+          252,
+          172,
+          110
+        ]
+      ]
+    },
+    "greenWater": {
+      "settings": {
+        "recovery": 1.1,
+        "redRecovery": 1.3,
+        "autoWhiteBalance": 0.98,
+        "contrastStretch": 0.38,
+        "contrast": 1.03,
+        "gamma": 1.0,
+        "saturation": 1.12,
+        "vibrance": 0.1,
+        "clarity": 0.12,
+        "sharpness": 0.15,
+        "hazeReduction": 0.16,
+        "highlightProtection": 0.55,
+        "hue": 0.0,
+        "brightness": 0.0,
+        "exposure": 0.06,
+        "highlights": 0.0,
+        "shadows": 0.0,
+        "blackPoint": 0.0,
+        "vignette": 0.0,
+        "temperature": 0.0,
+        "tint": 0.0,
+        "jpegQuality": 94
+      },
+      "expected": [
+        [
+          0,
+          32,
+          103
+        ],
+        [
+          35,
+          48,
+          57
+        ],
+        [
+          8,
+          80,
+          192
+        ],
+        [
+          200,
+          189,
+          126
+        ],
+        [
+          167,
+          196,
+          218
+        ],
+        [
+          138,
+          111,
+          87
+        ],
+        [
+          239,
+          168,
+          114
+        ]
+      ]
+    }
+  }
+}

@@ -21,8 +21,8 @@ class ColorCube {
   final int size;
   final Uint8List rgb;
 
-  /// ARGB_8888 ints in `.cube` order, as Android's Media3 `SingleColorLut`
-  /// and `Bitmap` expect after reshaping to `cube[r][g][b]`.
+  /// ARGB_8888 ints in `.cube` order, which the Android bridges reshape for
+  /// Media3's `ColorLut`.
   Int32List toArgb() {
     final out = Int32List(size * size * size);
     for (var i = 0, j = 0; i < out.length; i++, j += 3) {

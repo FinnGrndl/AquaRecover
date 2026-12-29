@@ -1532,6 +1532,12 @@ abstract class AppLocalizations {
   /// **'Queue cancelled.'**
   String get queueCancelled;
 
+  /// No description provided for @exportCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Export cancelled.'**
+  String get exportCancelled;
+
   /// No description provided for @batchFinished.
   ///
   /// In en, this message translates to:
@@ -2351,7 +2357,7 @@ abstract class AppLocalizations {
   /// No description provided for @noDivesYetBody.
   ///
   /// In en, this message translates to:
-  /// **'Import a UDDF log from your dive computer or Subsurface, or add a dive by hand. Your logbook stays on this device.'**
+  /// **'Import a log from your dive computer, Garmin Connect or Subsurface, or add a dive by hand. Your logbook stays on this device.'**
   String get noDivesYetBody;
 
   /// No description provided for @importLog.
@@ -2383,12 +2389,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 dive} other{{count} dives}}'**
   String diveCount(int count);
-
-  /// No description provided for @importUddfLog.
-  ///
-  /// In en, this message translates to:
-  /// **'Import UDDF log'**
-  String get importUddfLog;
 
   /// No description provided for @linkPhotosByTime.
   ///
@@ -2431,6 +2431,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Can’t import this file'**
   String get cannotImportFile;
+
+  /// No description provided for @notADiveLog.
+  ///
+  /// In en, this message translates to:
+  /// **'The file holds no dives AquaRecover can read. UDDF, Subsurface and Garmin FIT files work, also inside a ZIP.'**
+  String get notADiveLog;
+
+  /// No description provided for @logFilesSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file had no dives.} other{{count} files had no dives.}}'**
+  String logFilesSkipped(int count);
 
   /// No description provided for @noDiveTimes.
   ///
@@ -2618,12 +2630,6 @@ abstract class AppLocalizations {
   /// **'Profile'**
   String get profile;
 
-  /// No description provided for @depthReadings.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 depth reading} other{{count} depth readings}}'**
-  String depthReadings(int count);
-
   /// No description provided for @photosAndVideos.
   ///
   /// In en, this message translates to:
@@ -2642,6 +2648,18 @@ abstract class AppLocalizations {
   /// **'Make a movie from this dive'**
   String get makeMovieFromDive;
 
+  /// No description provided for @restoreDiveMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore colors in the editor'**
+  String get restoreDiveMedia;
+
+  /// No description provided for @restoreMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore colors'**
+  String get restoreMedia;
+
   /// No description provided for @addPhotosAndVideos.
   ///
   /// In en, this message translates to:
@@ -2654,6 +2672,42 @@ abstract class AppLocalizations {
   /// **'Find in Photos'**
   String get findInPhotos;
 
+  /// No description provided for @shareDive.
+  ///
+  /// In en, this message translates to:
+  /// **'Share dive'**
+  String get shareDive;
+
+  /// No description provided for @cardPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get cardPhoto;
+
+  /// No description provided for @cardNoPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'No photo'**
+  String get cardNoPhoto;
+
+  /// No description provided for @cardPhotoNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo {number} of {count}'**
+  String cardPhotoNumber(int number, int count);
+
+  /// No description provided for @saveAsFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as file'**
+  String get saveAsFile;
+
+  /// No description provided for @cardPrivacyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The image shows the dive site\'s name, but not its position, your buddy or your notes.'**
+  String get cardPrivacyNote;
+
   /// No description provided for @mediaDepthSuffix.
   ///
   /// In en, this message translates to:
@@ -2665,6 +2719,402 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove from dive'**
   String get removeFromDive;
+
+  /// No description provided for @profileSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Dive profile, down to {depth}, {duration}'**
+  String profileSemantics(String depth, String duration);
+
+  /// No description provided for @maxDepthShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Max {depth}'**
+  String maxDepthShort(String depth);
+
+  /// No description provided for @averageDepthShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Average {depth}'**
+  String averageDepthShort(String depth);
+
+  /// No description provided for @statistics.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics'**
+  String get statistics;
+
+  /// No description provided for @diveTimeTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Time under water'**
+  String get diveTimeTotal;
+
+  /// No description provided for @diveSites.
+  ///
+  /// In en, this message translates to:
+  /// **'Dive sites'**
+  String get diveSites;
+
+  /// No description provided for @averageMaxDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Average max depth'**
+  String get averageMaxDepth;
+
+  /// No description provided for @gasConsumption.
+  ///
+  /// In en, this message translates to:
+  /// **'Air consumption'**
+  String get gasConsumption;
+
+  /// No description provided for @litersPerMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} l/min'**
+  String litersPerMinute(String value);
+
+  /// No description provided for @divesPerYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Dives per year'**
+  String get divesPerYear;
+
+  /// No description provided for @records.
+  ///
+  /// In en, this message translates to:
+  /// **'Records'**
+  String get records;
+
+  /// No description provided for @deepestDive.
+  ///
+  /// In en, this message translates to:
+  /// **'Deepest dive'**
+  String get deepestDive;
+
+  /// No description provided for @longestDive.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest dive'**
+  String get longestDive;
+
+  /// No description provided for @coldestDive.
+  ///
+  /// In en, this message translates to:
+  /// **'Coldest dive'**
+  String get coldestDive;
+
+  /// No description provided for @mostDivedSites.
+  ///
+  /// In en, this message translates to:
+  /// **'Most dived sites'**
+  String get mostDivedSites;
+
+  /// No description provided for @speciesSeen.
+  ///
+  /// In en, this message translates to:
+  /// **'Animals and finds ({count})'**
+  String speciesSeen(int count);
+
+  /// No description provided for @hoursMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h {minutes} min'**
+  String hoursMinutes(int hours, int minutes);
+
+  /// No description provided for @tank.
+  ///
+  /// In en, this message translates to:
+  /// **'Tank'**
+  String get tank;
+
+  /// No description provided for @tankVolumeLiters.
+  ///
+  /// In en, this message translates to:
+  /// **'Tank volume (l)'**
+  String get tankVolumeLiters;
+
+  /// No description provided for @gas.
+  ///
+  /// In en, this message translates to:
+  /// **'Gas'**
+  String get gas;
+
+  /// No description provided for @gasAir.
+  ///
+  /// In en, this message translates to:
+  /// **'Air'**
+  String get gasAir;
+
+  /// No description provided for @oxygenPercentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Oxygen (%)'**
+  String get oxygenPercentLabel;
+
+  /// No description provided for @gasNitrox.
+  ///
+  /// In en, this message translates to:
+  /// **'Nitrox {percent}'**
+  String gasNitrox(String percent);
+
+  /// No description provided for @tankPressure.
+  ///
+  /// In en, this message translates to:
+  /// **'Tank pressure'**
+  String get tankPressure;
+
+  /// No description provided for @startPressureBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Start pressure (bar)'**
+  String get startPressureBar;
+
+  /// No description provided for @endPressureBar.
+  ///
+  /// In en, this message translates to:
+  /// **'End pressure (bar)'**
+  String get endPressureBar;
+
+  /// No description provided for @pressureRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} to {end} bar'**
+  String pressureRange(String start, String end);
+
+  /// No description provided for @litersValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} l'**
+  String litersValue(String value);
+
+  /// No description provided for @visibility.
+  ///
+  /// In en, this message translates to:
+  /// **'Visibility'**
+  String get visibility;
+
+  /// No description provided for @visibilityMeters.
+  ///
+  /// In en, this message translates to:
+  /// **'Visibility (m)'**
+  String get visibilityMeters;
+
+  /// No description provided for @weight.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight'**
+  String get weight;
+
+  /// No description provided for @weightKilograms.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight (kg)'**
+  String get weightKilograms;
+
+  /// No description provided for @kilogramsValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} kg'**
+  String kilogramsValue(String value);
+
+  /// No description provided for @rating.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating'**
+  String get rating;
+
+  /// No description provided for @ratingValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating, {stars} of 5'**
+  String ratingValue(int stars);
+
+  /// No description provided for @sightings.
+  ///
+  /// In en, this message translates to:
+  /// **'Animals and finds'**
+  String get sightings;
+
+  /// No description provided for @sightingsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Turtle, octopus, wreck'**
+  String get sightingsHint;
+
+  /// No description provided for @moreDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'More details'**
+  String get moreDetails;
+
+  /// No description provided for @searchDives.
+  ///
+  /// In en, this message translates to:
+  /// **'Search dives'**
+  String get searchDives;
+
+  /// No description provided for @syncAndBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync and backup'**
+  String get syncAndBackup;
+
+  /// No description provided for @sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get sync;
+
+  /// No description provided for @syncIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep one logbook on all your devices. Put a file in your own cloud storage, such as iCloud Drive, Google Drive or OneDrive, and open the same file on your other devices.'**
+  String get syncIntro;
+
+  /// No description provided for @syncPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'No account needed. Only your cloud app moves the file; AquaRecover has no server and never receives your logbook.'**
+  String get syncPrivacy;
+
+  /// No description provided for @syncCreateFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Create sync file'**
+  String get syncCreateFile;
+
+  /// No description provided for @syncOpenFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Open existing file'**
+  String get syncOpenFile;
+
+  /// No description provided for @syncFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get syncFile;
+
+  /// No description provided for @lastSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Last sync'**
+  String get lastSync;
+
+  /// No description provided for @syncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get syncing;
+
+  /// No description provided for @syncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get syncNow;
+
+  /// No description provided for @syncRewrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the file again'**
+  String get syncRewrite;
+
+  /// No description provided for @syncRewriteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the damaged file?'**
+  String get syncRewriteTitle;
+
+  /// No description provided for @syncRewriteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is written again from the logbook on this device. Dives that only other devices have are added the next time those devices sync.'**
+  String get syncRewriteBody;
+
+  /// No description provided for @syncDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop syncing'**
+  String get syncDisconnect;
+
+  /// No description provided for @syncDisconnectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop syncing on this device?'**
+  String get syncDisconnectTitle;
+
+  /// No description provided for @syncDisconnectBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your logbook stays on this device, and the file stays in your cloud storage.'**
+  String get syncDisconnectBody;
+
+  /// No description provided for @syncMediaNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Dives, sites and profiles are synced. Photos and videos stay on the device they are on; “Link photos by capture time” finds them again on another one.'**
+  String get syncMediaNote;
+
+  /// No description provided for @backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup'**
+  String get backup;
+
+  /// No description provided for @backupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the whole logbook to a file. Restoring adds the dives that are missing, including deleted ones, and keeps everything you have.'**
+  String get backupBody;
+
+  /// No description provided for @createBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Create backup'**
+  String get createBackup;
+
+  /// No description provided for @restoreBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore backup'**
+  String get restoreBackup;
+
+  /// No description provided for @backupRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup restored'**
+  String get backupRestored;
+
+  /// No description provided for @backupRestoredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Every dive in the backup is already in your logbook.} =1{1 dive came back.} other{{count} dives came back.}}'**
+  String backupRestoredBody(int count);
+
+  /// No description provided for @syncUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The sync file can’t be reached. Check your connection and that the file still exists in your cloud storage. Your logbook on this device is safe.'**
+  String get syncUnavailable;
+
+  /// No description provided for @syncNotALogbook.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is not an AquaRecover logbook, or it is damaged. It was not changed.'**
+  String get syncNotALogbook;
+
+  /// No description provided for @syncNewerVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'This file comes from a newer version of AquaRecover. Update the app on this device first.'**
+  String get syncNewerVersion;
+
+  /// No description provided for @noSearchResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching dives'**
+  String get noSearchResults;
 
   /// No description provided for @somethingWentWrong.
   ///
@@ -3434,6 +3884,36 @@ abstract class AppLocalizations {
   /// **'Render cancelled.'**
   String get renderCancelled;
 
+  /// No description provided for @mediaMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Media not found'**
+  String get mediaMissing;
+
+  /// No description provided for @copyingMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Copying media into the movie…'**
+  String get copyingMedia;
+
+  /// No description provided for @mediaNotKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Media could not be copied'**
+  String get mediaNotKept;
+
+  /// No description provided for @changesNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes could not be saved.'**
+  String get changesNotSaved;
+
+  /// No description provided for @mediaMissingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{One photo, video or sound of this movie no longer exists.} other{{count} photos, videos or sounds of this movie no longer exist.}} Select the clip, then use More and Replace to choose a new file.'**
+  String mediaMissingBody(int count);
+
   /// No description provided for @savedToPhotos.
   ///
   /// In en, this message translates to:
@@ -3584,6 +4064,18 @@ abstract class AppLocalizations {
   /// **'Format'**
   String get toolFormat;
 
+  /// No description provided for @toolDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Depth'**
+  String get toolDepth;
+
+  /// No description provided for @toolDepthHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows or hides depth and temperature in the movie'**
+  String get toolDepthHint;
+
   /// No description provided for @toolMotion.
   ///
   /// In en, this message translates to:
@@ -3595,6 +4087,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More'**
   String get toolMore;
+
+  /// No description provided for @toolCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Before/After'**
+  String get toolCompare;
+
+  /// No description provided for @selectClipToCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a photo or clip to show its original.'**
+  String get selectClipToCompare;
+
+  /// No description provided for @compareNotForRaw.
+  ///
+  /// In en, this message translates to:
+  /// **'RAW photos cannot show their original in a movie. Export the photo first and add the export.'**
+  String get compareNotForRaw;
+
+  /// No description provided for @compareOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get compareOff;
+
+  /// No description provided for @compareReveal.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal'**
+  String get compareReveal;
+
+  /// No description provided for @compareWipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Wipe'**
+  String get compareWipe;
+
+  /// No description provided for @compareOffHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the unedited original in the movie to let everyone see the difference.'**
+  String get compareOffHint;
+
+  /// No description provided for @compareRevealHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts with the original, which then dissolves into the restored picture.'**
+  String get compareRevealHint;
+
+  /// No description provided for @compareWipeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A line moves across the picture and uncovers the restored version.'**
+  String get compareWipeHint;
+
+  /// No description provided for @cannotCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t compare this clip'**
+  String get cannotCompare;
+
+  /// No description provided for @cannotCompareBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its size could not be read.'**
+  String get cannotCompareBody;
 
   /// No description provided for @toolTransition.
   ///

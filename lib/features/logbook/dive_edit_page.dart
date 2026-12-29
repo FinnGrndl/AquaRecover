@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../core/logbook/dive_log.dart';
 import '../../l10n/l10n.dart';
+import '../../l10n/model_labels.dart';
 import '../timeline/timeline_theme.dart';
 import 'logbook_controller.dart';
 import 'logbook_widgets.dart';
@@ -36,13 +37,40 @@ class _DiveEditPageState extends State<DiveEditPage> {
   late final _lat = _text(widget.site?.latitude?.toString());
   late final _lon = _text(widget.site?.longitude?.toString());
   late final _depth = _text(widget.dive.maxDepth?.toString());
-  late final _minutes = _text(widget.dive.duration?.inMinutes.toString());
+  late final _minutes = _text(_minutesOf(widget.dive.duration));
   late final _temp = _text(widget.dive.waterTemperature?.toString());
   late final _buddy = _text(widget.dive.buddy);
   late final _notes = _text(widget.dive.notes);
+  late final _tank = _text(_plain(widget.dive.tankVolume));
+  late final _oxygen = _text(_plain(widget.dive.oxygenPercent));
+  late final _startBar = _text(_plain(widget.dive.startPressure));
+  late final _endBar = _text(_plain(widget.dive.endPressure));
+  late final _visibility = _text(_plain(widget.dive.visibility));
+  late final _weight = _text(_plain(widget.dive.weight));
+  late final _sightings = _text(widget.dive.sightings.join(', '));
+  late int _rating = widget.dive.rating;
+
+  /// 12 rather than 12.0.
+  static String? _plain(double? value) =>
+      value == null || value != value.roundToDouble()
+      ? value?.toString()
+      : value.toStringAsFixed(0);
 
   static TextEditingController _text(String? value) =>
       TextEditingController(text: value ?? '');
+
+  /// Whole minutes, or with the seconds as a fraction when there are any.
+  static String? _minutesOf(Duration? duration) {
+    if (duration == null) return null;
+    final minutes = duration.inSeconds / 60;
+    return minutes == minutes.roundToDouble()
+        ? duration.inMinutes.toString()
+        : minutes.toStringAsFixed(2);
+  }
+
+  bool get _positionEdited =>
+      _num(_lat) != widget.site?.latitude ||
+      _num(_lon) != widget.site?.longitude;
 
   bool get _exists => widget.controller.dive(widget.dive.id) != null;
 
@@ -58,6 +86,13 @@ class _DiveEditPageState extends State<DiveEditPage> {
       _temp,
       _buddy,
       _notes,
+      _tank,
+      _oxygen,
+      _startBar,
+      _endBar,
+      _visibility,
+      _weight,
+      _sightings,
     ]) {
       c.dispose();
     }
@@ -114,7 +149,20 @@ class _DiveEditPageState extends State<DiveEditPage> {
                         signed: true,
                       ),
                       _field(l10n.buddy, _buddy),
+                      _field(
+                        l10n.sightings,
+                        _sightings,
+                        placeholder: l10n.sightingsHint,
+                      ),
                       _field(l10n.notes, _notes, lines: 4),
+                      _ratingRow(),
+                      LogbookHeading(l10n.moreDetails),
+                      _field(l10n.visibilityMeters, _visibility, numeric: true),
+                      _field(l10n.weightKilograms, _weight, numeric: true),
+                      _field(l10n.tankVolumeLiters, _tank, numeric: true),
+                      _field(l10n.oxygenPercentLabel, _oxygen, numeric: true),
+                      _field(l10n.startPressureBar, _startBar, numeric: true),
+                      _field(l10n.endPressureBar, _endBar, numeric: true),
                       if (_exists) ...[
                         const SizedBox(height: 24),
                         CupertinoButton(
@@ -153,6 +201,7 @@ class _DiveEditPageState extends State<DiveEditPage> {
     bool numeric = false,
     bool signed = false,
     int lines = 1,
+    String? placeholder,
   }) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -162,6 +211,7 @@ class _DiveEditPageState extends State<DiveEditPage> {
         textField: true,
         child: CupertinoTextField(
           controller: controller,
+          placeholder: placeholder,
           minLines: lines,
           maxLines: lines,
           padding: const EdgeInsets.all(12),
@@ -175,6 +225,38 @@ class _DiveEditPageState extends State<DiveEditPage> {
             border: Border.all(color: TimelineColors.stroke),
           ),
         ),
+      ),
+    ],
+  );
+
+  Widget _ratingRow() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      ExcludeSemantics(child: _label(context.l10n.rating)),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 1; i <= Dive.maxRating; i++)
+            Semantics(
+              button: true,
+              selected: i == _rating,
+              label: context.l10n.ratingValue(i),
+              excludeSemantics: true,
+              child: CupertinoButton(
+                key: Key('dive_rating_$i'),
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(44, 44),
+                // Tapping the current rating clears it.
+                onPressed: () => setState(() => _rating = i == _rating ? 0 : i),
+                child: Icon(
+                  i <= _rating ? CupertinoIcons.star_fill : CupertinoIcons.star,
+                  color: i <= _rating
+                      ? TimelineColors.text
+                      : TimelineColors.secondaryText,
+                ),
+              ),
+            ),
+        ],
       ),
     ],
   );
@@ -270,7 +352,9 @@ class _DiveEditPageState extends State<DiveEditPage> {
       number: _num(_number)?.round() ?? widget.dive.number,
       start: _start,
       maxDepth: _num(_depth),
-      duration: minutes == null
+      duration: _minutes.text == _minutesOf(widget.dive.duration)
+          ? widget.dive.duration
+          : minutes == null
           ? null
           : Duration(seconds: (minutes * 60).round()),
       waterTemperature: _num(_temp),
@@ -278,13 +362,43 @@ class _DiveEditPageState extends State<DiveEditPage> {
       notes: _notes.text.trim(),
       samples: widget.dive.samples,
       media: widget.dive.media,
+      tankVolume: _num(_tank),
+      oxygenPercent: _num(_oxygen),
+      startPressure: _num(_startBar),
+      endPressure: _num(_endBar),
+      visibility: _num(_visibility),
+      weight: _num(_weight),
+      rating: _rating,
+      sightings: [
+        for (final name in _sightings.text.split(RegExp('[,;\n]')))
+          if (name.trim().isNotEmpty) name.trim(),
+      ],
     );
-    await widget.controller.saveDive(
-      dive,
-      siteName: _site.text,
-      latitude: lat,
-      longitude: lon,
-    );
+    try {
+      await widget.controller.saveDive(
+        dive,
+        siteName: _site.text,
+        latitude: lat,
+        longitude: lon,
+        positionEdited: _positionEdited,
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      await showAppDialog<void>(
+        context: context,
+        builder: (dialog) => CupertinoAlertDialog(
+          title: Text(context.l10n.somethingWentWrong),
+          content: Text(localizedErrorMessage(context.l10n, error)),
+          actions: [
+            CupertinoDialogAction(
+              onPressed: () => Navigator.of(dialog).pop(),
+              child: Text(context.l10n.ok),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     if (mounted) Navigator.of(context).pop();
   }
 

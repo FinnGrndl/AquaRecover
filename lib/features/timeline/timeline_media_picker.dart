@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../core/media/media_classifier.dart';
 import '../../core/models/media_kind.dart';
+import '../../core/processing/ffmpeg_video_backend.dart';
 
 /// Lets the user pick photos and clips for a movie. On phones this is the
 /// system photo picker, which needs no library permission; on desktops it is
@@ -26,6 +27,22 @@ Future<List<String>> pickTimelineMedia() async {
   return files.map((f) => f.path).whereType<String>().toList();
 }
 
+/// Windows has no platform video player here, but exports with ffmpeg, which
+/// can read the file as well. Without this every clip would fall back to the
+/// default length.
+Future<({double? duration, double? aspect, bool hasAudio})?> _probeWithFfmpeg(
+  String path,
+) async {
+  if (!Platform.isWindows) return null;
+  final ffmpeg = FfmpegVideoBackend.locate();
+  if (ffmpeg == null) return null;
+  try {
+    return await FfmpegVideoBackend(ffmpeg).probe(path);
+  } on Object {
+    return null;
+  }
+}
+
 /// Reads a video's length with the platform player, or returns null for
 /// photos and unreadable files.
 Future<double?> probeVideoDuration(String path) async {
@@ -42,7 +59,7 @@ Future<double?> probeVideoDuration(String path) async {
     final seconds = player.value.duration.inMicroseconds / 1e6;
     return seconds > 0 ? seconds : null;
   } on Object {
-    return null;
+    return (await _probeWithFfmpeg(path))?.duration;
   } finally {
     unawaited(player.dispose());
   }
@@ -64,11 +81,21 @@ typedef OverlayMediaInfo = ({double aspect, double? duration});
 /// Reads a photo's or clip's shape (width / height) and a clip's length.
 /// Unreadable files fall back to 16:9 so the overlay still appears.
 Future<OverlayMediaInfo> probeOverlayMedia(String path) async {
+  final info = await _probeMedia(path);
+  return (aspect: info.aspect ?? 16 / 9, duration: info.duration);
+}
+
+/// A photo's or clip's width / height as shown, or `null` when the file
+/// cannot be read.
+Future<double?> probeMediaAspect(String path) async =>
+    (await _probeMedia(path)).aspect;
+
+Future<({double? aspect, double? duration})> _probeMedia(String path) async {
   final MediaKind kind;
   try {
     kind = MediaClassifier.classify(path);
   } on UnsupportedError {
-    return (aspect: 16 / 9, duration: null);
+    return (aspect: null, duration: null);
   }
   if (kind == MediaKind.video) {
     final player = VideoPlayerController.file(File(path));
@@ -79,11 +106,12 @@ Future<OverlayMediaInfo> probeOverlayMedia(String path) async {
       return (
         aspect: size.width > 0 && size.height > 0
             ? size.width / size.height
-            : 16 / 9,
+            : null,
         duration: seconds > 0 ? seconds : null,
       );
     } on Object {
-      return (aspect: 16 / 9, duration: null);
+      final probe = await _probeWithFfmpeg(path);
+      return (aspect: probe?.aspect, duration: probe?.duration);
     } finally {
       unawaited(player.dispose());
     }
@@ -93,12 +121,12 @@ Future<OverlayMediaInfo> probeOverlayMedia(String path) async {
     final descriptor = await ui.ImageDescriptor.encoded(buffer);
     final aspect = descriptor.height > 0
         ? descriptor.width / descriptor.height
-        : 16 / 9;
+        : null;
     descriptor.dispose();
     buffer.dispose();
     return (aspect: aspect, duration: null);
   } on Object {
-    return (aspect: 16 / 9, duration: null);
+    return (aspect: null, duration: null);
   }
 }
 
@@ -110,7 +138,7 @@ Future<double?> probeAudioDuration(String path) async {
     final seconds = player.value.duration.inMicroseconds / 1e6;
     return seconds > 0 ? seconds : null;
   } on Object {
-    return null;
+    return (await _probeWithFfmpeg(path))?.duration;
   } finally {
     unawaited(player.dispose());
   }

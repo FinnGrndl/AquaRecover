@@ -441,6 +441,7 @@
   },
   "exportingAllMedia": "Exporting all selected media...",
   "queueCancelled": "Queue cancelled.",
+  "exportCancelled": "Export cancelled.",
   "batchFinished": "Batch export finished: {count} exported and removed",
   "@batchFinished": {
     "placeholders": {
@@ -860,7 +861,7 @@
   "dives": "Dives",
   "map": "Map",
   "noDivesYet": "No dives yet",
-  "noDivesYetBody": "Import a UDDF log from your dive computer or Subsurface, or add a dive by hand. Your logbook stays on this device.",
+  "noDivesYetBody": "Import a log from your dive computer, Garmin Connect or Subsurface, or add a dive by hand. Your logbook stays on this device.",
   "importLog": "Import log",
   "linkedMediaCount": "{count, plural, =1{1 linked media item} other{{count} linked media}}",
   "@linkedMediaCount": {
@@ -880,7 +881,6 @@
       }
     }
   },
-  "importUddfLog": "Import UDDF log",
   "linkPhotosByTime": "Link photos by capture time",
   "exportGpx": "Export GPX",
   "exportUddf": "Export UDDF",
@@ -895,6 +895,15 @@
     }
   },
   "cannotImportFile": "Can’t import this file",
+  "notADiveLog": "The file holds no dives AquaRecover can read. UDDF, Subsurface and Garmin FIT files work, also inside a ZIP.",
+  "logFilesSkipped": "{count, plural, =1{1 file had no dives.} other{{count} files had no dives.}}",
+  "@logFilesSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "noDiveTimes": "No dive times",
   "noDiveTimesBody": "Dives need a start time and duration to match photos.",
   "photosLinked": "Photos linked",
@@ -940,19 +949,50 @@
   "duration": "Duration",
   "waterTemperature": "Water temperature",
   "profile": "Profile",
-  "depthReadings": "{count, plural, =1{1 depth reading} other{{count} depth readings}}",
-  "@depthReadings": {
+  "photosAndVideos": "Photos and videos",
+  "nothingLinked": "Nothing linked yet. Linked media stays where it is; the logbook never copies it.",
+  "makeMovieFromDive": "Make a movie from this dive",
+  "restoreDiveMedia": "Restore colors in the editor",
+  "@restoreDiveMedia": {
+    "placeholders": {}
+  },
+  "restoreMedia": "Restore colors",
+  "@restoreMedia": {
+    "placeholders": {}
+  },
+  "addPhotosAndVideos": "Add photos and videos",
+  "findInPhotos": "Find in Photos",
+  "shareDive": "Share dive",
+  "@shareDive": {
+    "placeholders": {}
+  },
+  "cardPhoto": "Photo",
+  "@cardPhoto": {
+    "placeholders": {}
+  },
+  "cardNoPhoto": "No photo",
+  "@cardNoPhoto": {
+    "placeholders": {}
+  },
+  "cardPhotoNumber": "Photo {number} of {count}",
+  "@cardPhotoNumber": {
     "placeholders": {
+      "number": {
+        "type": "int"
+      },
       "count": {
         "type": "int"
       }
     }
   },
-  "photosAndVideos": "Photos and videos",
-  "nothingLinked": "Nothing linked yet. Linked media stays where it is; the logbook never copies it.",
-  "makeMovieFromDive": "Make a movie from this dive",
-  "addPhotosAndVideos": "Add photos and videos",
-  "findInPhotos": "Find in Photos",
+  "saveAsFile": "Save as file",
+  "@saveImage": {
+    "placeholders": {}
+  },
+  "cardPrivacyNote": "The image shows the dive site's name, but not its position, your buddy or your notes.",
+  "@cardPrivacyNote": {
+    "placeholders": {}
+  },
   "mediaDepthSuffix": ", {depth} deep",
   "@mediaDepthSuffix": {
     "placeholders": {
@@ -962,6 +1002,174 @@
     }
   },
   "removeFromDive": "Remove from dive",
+  "profileSemantics": "Dive profile, down to {depth}, {duration}",
+  "@profileSemantics": {
+    "placeholders": {
+      "depth": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "maxDepthShort": "Max {depth}",
+  "@maxDepthShort": {
+    "placeholders": {
+      "depth": {
+        "type": "String"
+      }
+    }
+  },
+  "averageDepthShort": "Average {depth}",
+  "@averageDepthShort": {
+    "placeholders": {
+      "depth": {
+        "type": "String"
+      }
+    }
+  },
+  "statistics": "Statistics",
+  "diveTimeTotal": "Time under water",
+  "diveSites": "Dive sites",
+  "averageMaxDepth": "Average max depth",
+  "gasConsumption": "Air consumption",
+  "litersPerMinute": "{value} l/min",
+  "@litersPerMinute": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "divesPerYear": "Dives per year",
+  "records": "Records",
+  "deepestDive": "Deepest dive",
+  "longestDive": "Longest dive",
+  "coldestDive": "Coldest dive",
+  "mostDivedSites": "Most dived sites",
+  "speciesSeen": "Animals and finds ({count})",
+  "@speciesSeen": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursMinutes": "{hours} h {minutes} min",
+  "@hoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "tank": "Tank",
+  "tankVolumeLiters": "Tank volume (l)",
+  "gas": "Gas",
+  "gasAir": "Air",
+  "oxygenPercentLabel": "Oxygen (%)",
+  "gasNitrox": "Nitrox {percent}",
+  "@gasNitrox": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "tankPressure": "Tank pressure",
+  "startPressureBar": "Start pressure (bar)",
+  "endPressureBar": "End pressure (bar)",
+  "pressureRange": "{start} to {end} bar",
+  "@pressureRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "litersValue": "{value} l",
+  "@litersValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "visibility": "Visibility",
+  "visibilityMeters": "Visibility (m)",
+  "weight": "Weight",
+  "weightKilograms": "Weight (kg)",
+  "kilogramsValue": "{value} kg",
+  "@kilogramsValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "rating": "Rating",
+  "ratingValue": "Rating, {stars} of 5",
+  "@ratingValue": {
+    "placeholders": {
+      "stars": {
+        "type": "int"
+      }
+    }
+  },
+  "sightings": "Animals and finds",
+  "sightingsHint": "Turtle, octopus, wreck",
+  "moreDetails": "More details",
+  "searchDives": "Search dives",
+  "syncAndBackup": "Sync and backup",
+  "sync": "Sync",
+  "syncIntro": "Keep one logbook on all your devices. Put a file in your own cloud storage, such as iCloud Drive, Google Drive or OneDrive, and open the same file on your other devices.",
+  "syncPrivacy": "No account needed. Only your cloud app moves the file; AquaRecover has no server and never receives your logbook.",
+  "syncCreateFile": "Create sync file",
+  "syncOpenFile": "Open existing file",
+  "syncFile": "File",
+  "lastSync": "Last sync",
+  "syncing": "Syncing…",
+  "syncNow": "Sync now",
+  "syncRewrite": "Write the file again",
+  "@syncRewrite": {
+    "placeholders": {}
+  },
+  "syncRewriteTitle": "Replace the damaged file?",
+  "@syncRewriteTitle": {
+    "placeholders": {}
+  },
+  "syncRewriteBody": "The file is written again from the logbook on this device. Dives that only other devices have are added the next time those devices sync.",
+  "@syncRewriteBody": {
+    "placeholders": {}
+  },
+  "syncDisconnect": "Stop syncing",
+  "syncDisconnectTitle": "Stop syncing on this device?",
+  "syncDisconnectBody": "Your logbook stays on this device, and the file stays in your cloud storage.",
+  "syncMediaNote": "Dives, sites and profiles are synced. Photos and videos stay on the device they are on; “Link photos by capture time” finds them again on another one.",
+  "backup": "Backup",
+  "backupBody": "Save the whole logbook to a file. Restoring adds the dives that are missing, including deleted ones, and keeps everything you have.",
+  "createBackup": "Create backup",
+  "restoreBackup": "Restore backup",
+  "backupRestored": "Backup restored",
+  "backupRestoredBody": "{count, plural, =0{Every dive in the backup is already in your logbook.} =1{1 dive came back.} other{{count} dives came back.}}",
+  "@backupRestoredBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncUnavailable": "The sync file can’t be reached. Check your connection and that the file still exists in your cloud storage. Your logbook on this device is safe.",
+  "syncNotALogbook": "This file is not an AquaRecover logbook, or it is damaged. It was not changed.",
+  "syncNewerVersion": "This file comes from a newer version of AquaRecover. Update the app on this device first.",
+  "noSearchResults": "No matching dives",
   "somethingWentWrong": "Something went wrong",
   "diveMediaLinkedBody": "{count, plural, =0{No new photos or videos from this dive were found.} =1{1 photo or video was linked.} other{{count} photos and videos were linked.}}",
   "@diveMediaLinkedBody": {
@@ -1238,6 +1446,18 @@
   "nothingToExportBody": "Add at least one photo or clip first.",
   "movieSaved": "Movie saved to your AquaRecover exports.",
   "renderCancelled": "Render cancelled.",
+  "mediaMissing": "Media not found",
+  "copyingMedia": "Copying media into the movie…",
+  "mediaNotKept": "Media could not be copied",
+  "changesNotSaved": "Changes could not be saved.",
+  "mediaMissingBody": "{count, plural, =1{One photo, video or sound of this movie no longer exists.} other{{count} photos, videos or sounds of this movie no longer exist.}} Select the clip, then use More and Replace to choose a new file.",
+  "@mediaMissingBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "savedToPhotos": "Saved to Photos.",
   "notSavedToPhotos": "Not saved to Photos",
   "backendNoteAndroid": "fades render as dips to black",
@@ -1263,8 +1483,27 @@
   "toolText": "Text",
   "toolOverlay": "Overlay",
   "toolFormat": "Format",
+  "toolDepth": "Depth",
+  "@toolDepth": {
+    "placeholders": {}
+  },
+  "toolDepthHint": "Shows or hides depth and temperature in the movie",
+  "@toolDepthHint": {
+    "placeholders": {}
+  },
   "toolMotion": "Motion",
   "toolMore": "More",
+  "toolCompare": "Before/After",
+  "selectClipToCompare": "Select a photo or clip to show its original.",
+  "compareNotForRaw": "RAW photos cannot show their original in a movie. Export the photo first and add the export.",
+  "compareOff": "Off",
+  "compareReveal": "Reveal",
+  "compareWipe": "Wipe",
+  "compareOffHint": "Show the unedited original in the movie to let everyone see the difference.",
+  "compareRevealHint": "Starts with the original, which then dissolves into the restored picture.",
+  "compareWipeHint": "A line moves across the picture and uncovers the restored version.",
+  "cannotCompare": "Can't compare this clip",
+  "cannotCompareBody": "Its size could not be read.",
   "toolTransition": "Transition",
   "movieTools": "Movie tools",
   "itemTools": "{name} tools",

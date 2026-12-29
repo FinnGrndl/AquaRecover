@@ -118,7 +118,18 @@ void main() {
     }
   });
 
-  for (final shared in ['AquaMediaPipeline', 'AquaTimelineRenderer']) {
+  test('SyncFileBridge.swift is identical on iOS and macOS', () {
+    String source(String platform) => File(
+      'platform_overrides/$platform/Runner/SyncFileBridge.swift',
+    ).readAsStringSync();
+    expect(source('macos'), source('ios'));
+  });
+
+  for (final shared in [
+    'AquaMediaPipeline',
+    'AquaTimelineRenderer',
+    'WaterColourModel',
+  ]) {
     test(
       '$shared.swift is identical on iOS and macOS and platform neutral',
       () {

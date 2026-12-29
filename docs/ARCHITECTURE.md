@@ -76,6 +76,22 @@ iPad and macOS 12 or older use `PhotoLibrarySheet`, the in-app PhotoKit
 browser. It pages albums in groups of 120 assets, caches thumbnail requests per
 asset, and downloads iCloud originals with progress feedback.
 
+## Dive logbook sync
+
+`LogbookSync` keeps the logbook in step with one file the user chose in their
+own cloud storage. `SyncFileAccess` opens it through the document picker
+(`SyncFileBridge.swift` with security-scoped bookmarks on iOS and macOS,
+`SyncFileBridge.kt` with the Storage Access Framework on Android) or as a plain
+path on Windows. The provider app moves the file; AquaRecover has no account,
+server, or network code for it.
+
+`syncDiveLogs` merges two logs without a common ancestor: the later `updatedAt`
+of a dive or site wins, and deletions are kept with their time. The merge gives
+the same result in any order, so a sync is read, merge, write, and a write that
+another device overtakes is repaired by the next sync. Media links are left out
+of the file because they only mean something on one device. A damaged file or
+one from a newer version is reported and never overwritten.
+
 ## Still-image pipeline
 
 `ImageRestorationService` validates the encoded file before decoding. On iOS,
@@ -83,11 +99,11 @@ standard stills and supported built-in LUTs use the native Core Image channel.
 Other platforms and custom still LUTs use a Dart isolate:
 
 1. Decode and validate dimensions and pixel count.
-2. Collect robust global statistics.
-3. Recover red loss with open-water and subject weighting.
-4. Apply bounded white balance and percentile contrast stretch.
-5. Apply tone, color, and vignette values.
-6. Fuse the global result with a local illumination estimate.
+2. Collect the scene's colour statistics (`WaterSceneSamples`).
+3. Let `WaterColourModel` turn them into a table of colours without the water.
+4. Blend it in, then apply tone, colour, and vignette values pixel by pixel.
+5. Limit hues that water cannot explain (`_WaterGuard`).
+6. Lift local contrast against a blurred copy.
 7. Add export-only clarity/sharpening.
 8. Apply the selected LUT.
 9. Apply quarter-turn rotation and flips, straighten into a filled safe canvas,
@@ -144,6 +160,23 @@ representative frame position and uses it in both the editor and export review;
 the position does not trim or otherwise change the exported timeline. Local
 video exports open with the app's video player.
 
+A clip under 40 seconds gets one correction from five frames across the trimmed
+range. A longer one follows the light, because red fades on the way down and
+returns on the way up: it is sampled every four seconds, at most 40 times, and
+each moment averages at least 12 seconds to either side, so a pan to open water
+does not make the colours pump. `VideoSceneSampling` in `video_cube_track.dart`
+defines these numbers, and `estimateSceneTrack` in `AquaMediaPipeline.swift`
+repeats them. Apple platforms blend the scene statistics by frame time. Timeline
+clips keep one correction.
+
+`test/fixtures/water_colours.json` holds reference
+colours for both renderers: a Dart test checks `UnderwaterProcessor` against it,
+and `tool/apple_colour_check` runs the Core Image kernels against it in CI and
+exports a long clip that loses its red. Core
+Image compiles kernels at run time, so an app build alone cannot show that a
+kernel is broken. After an intended colour change, update the file and both
+renderers together.
+
 On iOS 26 and later, the native bridge submits a user-initiated
 `BGContinuedProcessingTask` and reports `AVAssetExportSession` progress. iOS
 15–25 use a finite `UIApplication` background task as a fallback. Neither path
@@ -157,14 +190,21 @@ Stills and previews on macOS also use Core Image, which adds HEIC and RAW
 decoding without a Dart fallback.
 
 Android and Windows have no AquaRecover shaders, so `VideoLutBaker` turns the
-restoration into a 33³ colour table first. It samples five frames from the
-trimmed range, stacks them into one scene sample for the statistics, and runs
+restoration into a 33³ colour table first. It stacks the sampled frames into one
+scene sample for the statistics, and runs
 `UnderwaterProcessor.bakeColorLattice`, the same per-pixel correction the still
-renderer uses, over every lattice colour. Each colour fills a 2×2 block so the
-local-structure term sees a flat region. A creative LUT is composed on top.
-Android hands the table to Media3 Transformer as a `SingleColorLut`, tone-mapping
-HDR clips to SDR first; Windows writes a `.cube` file next to an `ffmpeg`
-`lut3d` filter. The table cannot hold Retinex fusion, sharpening, or the
+renderer uses, over every lattice colour. A creative LUT is composed on top.
+Android hands the table to Media3 Transformer, tone-mapping HDR clips to SDR
+first; Windows writes a `.cube` file next to an `ffmpeg` `lut3d` filter.
+
+A long clip gets a `ColorCubeTrack`, one table per sample. On Android
+`TrackColorLut` blends the two nearest tables and uploads the result when it
+changes. `ffmpeg` cannot change a `lut3d` table while it runs, so Windows writes
+the blended tables, two per second and at most 480, as a raw video of 36³ Hald
+pictures and applies it with `haldclut`. The temporary file stays under 70 MB
+and is deleted after the export.
+
+A table cannot hold local contrast, sharpening, or the
 vignette, so those stay Apple and stills only. Cancelling bumps a generation
 counter that stops jobs still sampling or baking, then cancels the running
 Transformer or kills the `ffmpeg` process.
@@ -201,6 +241,13 @@ share one material, one accent colour, and the same tab-to-collapse behaviour. T
 the accurate still renderer for photos and the platform player with a
 colour-matrix approximation for video, so scrubbing stays real time while the
 render applies the full grade.
+
+A clip's `ClipCompare` shows its original in the movie. `TimelineCompiler` turns
+it into an ordinary ungraded layer of the same file directly above the clip, a
+thin colour layer as the divider, and two titles. The layer's `edge` keys give
+the canvas x beyond which it is cut off, which every renderer and the preview
+apply. The preview draws the layer from the clip's own player, so both halves
+show the same frame.
 
 `TimelineGradeBaker` caches baked tables by source range, grade, and look, so a
 second export after a small edit only re-bakes the clips that changed.

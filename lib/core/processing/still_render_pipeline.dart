@@ -137,6 +137,8 @@ class StillRenderPipeline {
       after: restored,
       layout: exportOptions.beforeAfterLayout,
       labels: exportOptions.beforeAfterLabels,
+      beforeLabel: exportOptions.beforeCaption,
+      afterLabel: exportOptions.afterCaption,
     );
   }
 

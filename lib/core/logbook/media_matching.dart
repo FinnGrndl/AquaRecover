@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'dive_log.dart';
 
 /// A photo or video that might belong to a dive.
@@ -36,6 +38,68 @@ double? depthAt(Dive dive, DateTime at) {
     return a.depth! + (b.depth! - a.depth!) * f;
   }
   return samples.last.depth;
+}
+
+/// What the dive computer of [dive] measured while a clip was filmed that
+/// began [at] a moment and runs for [seconds]: depth and the latest known
+/// temperature, by clip time. A photo ([seconds] 0) has one reading. At most
+/// [maxCount] evenly spaced readings; those outside the profile are left out.
+List<({double seconds, double depth, double? temperature})> readingsDuring(
+  Dive dive,
+  DateTime at, {
+  double seconds = 0,
+  int maxCount = 600,
+}) {
+  final temperatures = [
+    for (final s in dive.samples)
+      if (s.temperature != null) s,
+  ];
+  final offset = at.difference(dive.start).inMilliseconds / 1000;
+  final step = math.max(1.0, seconds / maxCount);
+  final readings = <({double seconds, double depth, double? temperature})>[];
+  var next = 0;
+  for (var i = 0; i * step <= seconds && i < maxCount; i++) {
+    final t = i * step;
+    final depth = depthAt(
+      dive,
+      at.add(Duration(milliseconds: (t * 1000).round())),
+    );
+    if (depth == null) continue;
+    while (next < temperatures.length &&
+        temperatures[next].seconds <= offset + t) {
+      next++;
+    }
+    readings.add((
+      seconds: t,
+      depth: depth,
+      temperature: next > 0
+          ? temperatures[next - 1].temperature
+          : temperatures.firstOrNull?.temperature ?? dive.waterTemperature,
+    ));
+  }
+  return readings;
+}
+
+/// [dive] with the depth of its media read from its profile again, for when
+/// its start time changed. Without a depth profile nothing changes.
+Dive withMediaDepths(Dive dive) {
+  if (dive.media.isEmpty || !dive.samples.any((s) => s.depth != null)) {
+    return dive;
+  }
+  return dive.copyWith(
+    media: [
+      for (final m in dive.media)
+        m.capturedAt == null
+            ? m
+            : DiveMedia(
+                assetId: m.assetId,
+                path: m.path,
+                isVideo: m.isVideo,
+                capturedAt: m.capturedAt,
+                depth: depthAt(dive, m.capturedAt!),
+              ),
+    ],
+  );
 }
 
 /// Links each candidate to the dive it was captured during, within [margin]

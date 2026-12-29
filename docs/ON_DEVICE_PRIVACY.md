@@ -35,6 +35,19 @@ If an original exists only in iCloud Photos, Apple's Photos service may download
 it before the app receives a local representation. That transfer belongs to the
 operating system's photo-library flow, not an AquaRecover endpoint.
 
+## Logbook sync and backups
+
+Sync is off by default. The user chooses or creates one file with the system's
+file dialog, and the app keeps the right to open only that file (a security-
+scoped bookmark on Apple platforms, a persisted document URI on Android, a path
+on Windows). The file holds dives, sites, notes, and buddy names, without
+photos, videos, or links to them. The app only reads and writes the file; the
+user's storage service uploads it. Nothing reaches the developer, so this is
+not data collection by the app. Backups work the same way, once per save.
+
+The image made by **Share dive** leaves out the position, buddy, and notes. It
+goes to the system share sheet or to a file the user chooses.
+
 ## Network behavior
 
 The application has no account, analytics, advertising, crash-reporting,
@@ -42,7 +55,7 @@ upload, or cloud-processing client. Dependencies may contain platform support
 for targets that AquaRecover does not ship; the release application does not
 call those network paths.
 
-The one network connection is the dive logbook map. It loads tiles from
+The one network connection the app makes is the dive logbook map. It loads tiles from
 `tile.openstreetmap.org` with a user agent naming the app, caches them on the
 device, and shows the "© OpenStreetMap contributors" attribution. The tile
 server receives the device's IP address and the map area being viewed.

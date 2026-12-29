@@ -160,7 +160,31 @@ class TimelineRenderService {
     return cubes;
   }
 
+  /// Renders [project] to [outputPath] and returns the finished file. A
+  /// failed or cancelled render leaves no partial movie behind.
   Future<String> render(
+    TimelineProject project, {
+    required String outputPath,
+    void Function(double progress)? onProgress,
+  }) async {
+    try {
+      return await _render(
+        project,
+        outputPath: outputPath,
+        onProgress: onProgress,
+      );
+    } on Object {
+      try {
+        final partial = File(outputPath);
+        if (await partial.exists()) await partial.delete();
+      } on FileSystemException {
+        // The render error matters more than a leftover file.
+      }
+      rethrow;
+    }
+  }
+
+  Future<String> _render(
     TimelineProject project, {
     required String outputPath,
     void Function(double progress)? onProgress,

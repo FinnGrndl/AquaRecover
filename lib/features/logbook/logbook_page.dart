@@ -5,25 +5,48 @@ import 'package:flutter/cupertino.dart';
 
 import '../../core/logbook/dive_export.dart';
 import '../../core/logbook/dive_log.dart';
+import '../../core/logbook/dive_log_importer.dart';
 import '../../core/logbook/dive_log_store.dart';
+import '../../core/logbook/sync_file.dart';
+import '../../core/logbook/sync_settings.dart';
 import '../../core/logbook/uddf.dart';
 import '../../l10n/l10n.dart';
+import '../../l10n/model_labels.dart';
 import '../timeline/timeline_theme.dart';
 import 'dive_edit_page.dart';
 import 'dive_page.dart';
 import 'dive_site_map.dart';
+import 'dive_statistics_page.dart';
 import 'logbook_controller.dart';
 import 'logbook_media.dart';
+import 'logbook_sync.dart';
+import 'logbook_sync_page.dart';
 import 'logbook_widgets.dart';
 import '../../shared/widgets/app_dialog.dart';
 
 /// The dive logbook: every dive as a list or its sites on a map. It lives
 /// only on the device.
 class LogbookPage extends StatefulWidget {
-  const LogbookPage({super.key, this.store, this.media, this.mapBuilder});
+  const LogbookPage({
+    super.key,
+    this.store,
+    this.media,
+    this.mapBuilder,
+    this.syncAccess,
+    this.syncSettings,
+    this.onEditMedia,
+  });
 
   final DiveLogStore? store;
   final LogbookMedia? media;
+
+  /// Replace the system file dialogs and their settings in tests.
+  final SyncFileAccess? syncAccess;
+  final SyncSettingsStore? syncSettings;
+
+  /// Opens files in the photo editor and leaves the logbook. Without it the
+  /// dives do not offer it.
+  final ValueChanged<List<String>>? onEditMedia;
 
   /// Replaces the OpenStreetMap view, for tests without network.
   final DiveMapBuilder? mapBuilder;
@@ -39,10 +62,17 @@ class _LogbookPageState extends State<LogbookPage> {
     store: widget.store,
   );
   late final LogbookMedia _media = widget.media ?? const LogbookMedia();
+  late final LogbookSync _sync = LogbookSync(
+    _controller,
+    access: widget.syncAccess,
+    settings: widget.syncSettings,
+  );
   var _view = _View.list;
 
   /// The dive shown beside the list on wide screens.
   String? _selectedDiveId;
+
+  final _search = TextEditingController();
 
   /// Whether the list has a detail column beside it.
   bool _split = false;
@@ -51,15 +81,24 @@ class _LogbookPageState extends State<LogbookPage> {
   /// Mail and Notes on iPad and Mac.
   static const splitWidth = 900.0;
 
+  /// The number of dives from which the list can be searched.
+  static const searchFrom = 6;
+
+  List<Dive> get _dives => _controller.log.dives.length < searchFrom
+      ? _controller.log.dives
+      : _controller.log.search(_search.text);
+
   @override
   void initState() {
     super.initState();
-    _controller.load().catchError((Object _) {});
+    _controller.load().then((_) => _sync.start()).catchError((Object _) {});
   }
 
   @override
   void dispose() {
+    _sync.dispose();
     _controller.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -76,6 +115,13 @@ class _LogbookPageState extends State<LogbookPage> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              LogbookIconButton(
+                key: const Key('logbook_statistics'),
+                icon: CupertinoIcons.chart_bar,
+                label: l10n.statistics,
+                onPressed: _showStatistics,
+              ),
+              const SizedBox(width: 8),
               LogbookIconButton(
                 key: const Key('logbook_more'),
                 icon: CupertinoIcons.ellipsis,
@@ -122,6 +168,20 @@ class _LogbookPageState extends State<LogbookPage> {
                       ),
                     ),
                   ),
+                  // A handful of dives is quicker to scan than to search.
+                  if (_view == _View.list &&
+                      _controller.log.dives.length >= searchFrom)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: CupertinoSearchTextField(
+                        key: const Key('logbook_search'),
+                        controller: _search,
+                        placeholder: l10n.searchDives,
+                        style: const TextStyle(color: TimelineColors.text),
+                        onChanged: (_) => setState(() {}),
+                        onSuffixTap: () => setState(_search.clear),
+                      ),
+                    ),
                   Expanded(
                     child: _view == _View.list
                         ? LayoutBuilder(builder: _listOrSplit)
@@ -198,8 +258,9 @@ class _LogbookPageState extends State<LogbookPage> {
 
   Widget _listOrSplit(BuildContext context, BoxConstraints constraints) {
     _split = constraints.maxWidth >= splitWidth;
+    final dives = _dives;
+    if (dives.isEmpty) return _noResults();
     if (!_split) return _list();
-    final dives = _controller.log.dives;
     final selected = dives.any((d) => d.id == _selectedDiveId)
         ? _selectedDiveId!
         : dives.first.id;
@@ -220,6 +281,7 @@ class _LogbookPageState extends State<LogbookPage> {
               controller: _controller,
               diveId: selected,
               media: _media,
+              onEditMedia: widget.onEditMedia,
               embedded: true,
             ),
           ),
@@ -228,15 +290,36 @@ class _LogbookPageState extends State<LogbookPage> {
     );
   }
 
+  Widget _noResults() => Center(
+    child: Text(
+      context.l10n.noSearchResults,
+      style: const TextStyle(color: TimelineColors.secondaryText, fontSize: 15),
+    ),
+  );
+
+  Future<void> _showSync() => Navigator.of(context).push(
+    CupertinoPageRoute<void>(
+      builder: (_) =>
+          LogbookSyncPage(controller: _controller, sync: _sync, media: _media),
+    ),
+  );
+
+  void _showStatistics() => Navigator.of(context).push(
+    CupertinoPageRoute<void>(
+      builder: (_) => DiveStatisticsPage(log: _controller.log),
+    ),
+  );
+
   Widget _list({String? selectedId}) {
     final log = _controller.log;
+    final dives = _dives;
     return ListView.separated(
       key: const Key('logbook_list'),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      itemCount: log.dives.length,
+      itemCount: dives.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, i) {
-        final dive = log.dives[i];
+        final dive = dives[i];
         final site = log.site(dive.siteId);
         final l10n = context.l10n;
         final stats = formatDiveStats(l10n, dive);
@@ -367,8 +450,12 @@ class _LogbookPageState extends State<LogbookPage> {
     }
     Navigator.of(context).push(
       CupertinoPageRoute<void>(
-        builder: (_) =>
-            DivePage(controller: _controller, diveId: dive.id, media: _media),
+        builder: (_) => DivePage(
+          controller: _controller,
+          diveId: dive.id,
+          media: _media,
+          onEditMedia: widget.onEditMedia,
+        ),
       ),
     );
   }
@@ -405,13 +492,18 @@ class _LogbookPageState extends State<LogbookPage> {
           actions: [
             CupertinoActionSheetAction(
               onPressed: () => run(_import),
-              child: Text(l10n.importUddfLog),
+              child: Text(l10n.importLog),
+            ),
+            CupertinoActionSheetAction(
+              onPressed: () => run(_showSync),
+              child: Text(l10n.syncAndBackup),
             ),
             if (hasDives) ...[
-              CupertinoActionSheetAction(
-                onPressed: () => run(_matchLibrary),
-                child: Text(l10n.linkPhotosByTime),
-              ),
+              if (_media.hasPhotoLibrary)
+                CupertinoActionSheetAction(
+                  onPressed: () => run(_matchLibrary),
+                  child: Text(l10n.linkPhotosByTime),
+                ),
               CupertinoActionSheetAction(
                 onPressed: () =>
                     run(() => _export('gpx', 'application/gpx+xml', writeGpx)),
@@ -443,14 +535,21 @@ class _LogbookPageState extends State<LogbookPage> {
   Future<void> _import() async {
     final l10n = context.l10n;
     try {
-      final text = await _media.pickLogText();
-      if (text == null) return;
-      final added = await _controller.importLog(parseUddf(text));
-      await _alert(l10n.logImported, l10n.logImportedBody(added));
-    } on UddfFormatException catch (e) {
-      await _alert(l10n.cannotImportFile, e.message);
+      final picked = await _media.pickLog();
+      if (picked == null) return;
+      final (log, skipped) = picked;
+      final added = await _controller.importLog(log);
+      await _alert(
+        l10n.logImported,
+        [
+          l10n.logImportedBody(added),
+          if (skipped > 0) l10n.logFilesSkipped(skipped),
+        ].join('\n'),
+      );
+    } on DiveLogFormatException {
+      await _alert(l10n.cannotImportFile, l10n.notADiveLog);
     } on Object catch (e) {
-      await _alert(l10n.cannotImportFile, '$e');
+      await _alert(l10n.cannotImportFile, localizedErrorMessage(l10n, e));
     }
   }
 
@@ -469,7 +568,7 @@ class _LogbookPageState extends State<LogbookPage> {
       );
       await _alert(l10n.photosLinked, l10n.photosLinkedBody(linked));
     } on Object catch (e) {
-      await _alert(l10n.cannotReadPhotoLibrary, '$e');
+      await _alert(l10n.cannotReadPhotoLibrary, localizedErrorMessage(l10n, e));
     }
   }
 
@@ -486,7 +585,7 @@ class _LogbookPageState extends State<LogbookPage> {
         mimeType: mimeType,
       );
     } on Object catch (e) {
-      await _alert(l10n.exportFailed, '$e');
+      await _alert(l10n.exportFailed, localizedErrorMessage(l10n, e));
     }
   }
 

@@ -845,6 +845,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get queueCancelled => 'Queue cancelled.';
 
   @override
+  String get exportCancelled => 'Export cancelled.';
+
+  @override
   String batchFinished(int count) {
     return 'Batch export finished: $count exported and removed';
   }
@@ -1386,7 +1389,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noDivesYetBody =>
-      'Import a UDDF log from your dive computer or Subsurface, or add a dive by hand. Your logbook stays on this device.';
+      'Import a log from your dive computer, Garmin Connect or Subsurface, or add a dive by hand. Your logbook stays on this device.';
 
   @override
   String get importLog => 'Import log';
@@ -1421,9 +1424,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get importUddfLog => 'Import UDDF log';
-
-  @override
   String get linkPhotosByTime => 'Link photos by capture time';
 
   @override
@@ -1452,6 +1452,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cannotImportFile => 'Can’t import this file';
+
+  @override
+  String get notADiveLog =>
+      'The file holds no dives AquaRecover can read. UDDF, Subsurface and Garmin FIT files work, also inside a ZIP.';
+
+  @override
+  String logFilesSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files had no dives.',
+      one: '1 file had no dives.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get noDiveTimes => 'No dive times';
@@ -1560,17 +1575,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profile => 'Profile';
 
   @override
-  String depthReadings(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count depth readings',
-      one: '1 depth reading',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get photosAndVideos => 'Photos and videos';
 
   @override
@@ -1581,10 +1585,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get makeMovieFromDive => 'Make a movie from this dive';
 
   @override
+  String get restoreDiveMedia => 'Restore colors in the editor';
+
+  @override
+  String get restoreMedia => 'Restore colors';
+
+  @override
   String get addPhotosAndVideos => 'Add photos and videos';
 
   @override
   String get findInPhotos => 'Find in Photos';
+
+  @override
+  String get shareDive => 'Share dive';
+
+  @override
+  String get cardPhoto => 'Photo';
+
+  @override
+  String get cardNoPhoto => 'No photo';
+
+  @override
+  String cardPhotoNumber(int number, int count) {
+    return 'Photo $number of $count';
+  }
+
+  @override
+  String get saveAsFile => 'Save as file';
+
+  @override
+  String get cardPrivacyNote =>
+      'The image shows the dive site\'s name, but not its position, your buddy or your notes.';
 
   @override
   String mediaDepthSuffix(String depth) {
@@ -1593,6 +1624,244 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get removeFromDive => 'Remove from dive';
+
+  @override
+  String profileSemantics(String depth, String duration) {
+    return 'Dive profile, down to $depth, $duration';
+  }
+
+  @override
+  String maxDepthShort(String depth) {
+    return 'Max $depth';
+  }
+
+  @override
+  String averageDepthShort(String depth) {
+    return 'Average $depth';
+  }
+
+  @override
+  String get statistics => 'Statistics';
+
+  @override
+  String get diveTimeTotal => 'Time under water';
+
+  @override
+  String get diveSites => 'Dive sites';
+
+  @override
+  String get averageMaxDepth => 'Average max depth';
+
+  @override
+  String get gasConsumption => 'Air consumption';
+
+  @override
+  String litersPerMinute(String value) {
+    return '$value l/min';
+  }
+
+  @override
+  String get divesPerYear => 'Dives per year';
+
+  @override
+  String get records => 'Records';
+
+  @override
+  String get deepestDive => 'Deepest dive';
+
+  @override
+  String get longestDive => 'Longest dive';
+
+  @override
+  String get coldestDive => 'Coldest dive';
+
+  @override
+  String get mostDivedSites => 'Most dived sites';
+
+  @override
+  String speciesSeen(int count) {
+    return 'Animals and finds ($count)';
+  }
+
+  @override
+  String hoursMinutes(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String get tank => 'Tank';
+
+  @override
+  String get tankVolumeLiters => 'Tank volume (l)';
+
+  @override
+  String get gas => 'Gas';
+
+  @override
+  String get gasAir => 'Air';
+
+  @override
+  String get oxygenPercentLabel => 'Oxygen (%)';
+
+  @override
+  String gasNitrox(String percent) {
+    return 'Nitrox $percent';
+  }
+
+  @override
+  String get tankPressure => 'Tank pressure';
+
+  @override
+  String get startPressureBar => 'Start pressure (bar)';
+
+  @override
+  String get endPressureBar => 'End pressure (bar)';
+
+  @override
+  String pressureRange(String start, String end) {
+    return '$start to $end bar';
+  }
+
+  @override
+  String litersValue(String value) {
+    return '$value l';
+  }
+
+  @override
+  String get visibility => 'Visibility';
+
+  @override
+  String get visibilityMeters => 'Visibility (m)';
+
+  @override
+  String get weight => 'Weight';
+
+  @override
+  String get weightKilograms => 'Weight (kg)';
+
+  @override
+  String kilogramsValue(String value) {
+    return '$value kg';
+  }
+
+  @override
+  String get rating => 'Rating';
+
+  @override
+  String ratingValue(int stars) {
+    return 'Rating, $stars of 5';
+  }
+
+  @override
+  String get sightings => 'Animals and finds';
+
+  @override
+  String get sightingsHint => 'Turtle, octopus, wreck';
+
+  @override
+  String get moreDetails => 'More details';
+
+  @override
+  String get searchDives => 'Search dives';
+
+  @override
+  String get syncAndBackup => 'Sync and backup';
+
+  @override
+  String get sync => 'Sync';
+
+  @override
+  String get syncIntro =>
+      'Keep one logbook on all your devices. Put a file in your own cloud storage, such as iCloud Drive, Google Drive or OneDrive, and open the same file on your other devices.';
+
+  @override
+  String get syncPrivacy =>
+      'No account needed. Only your cloud app moves the file; AquaRecover has no server and never receives your logbook.';
+
+  @override
+  String get syncCreateFile => 'Create sync file';
+
+  @override
+  String get syncOpenFile => 'Open existing file';
+
+  @override
+  String get syncFile => 'File';
+
+  @override
+  String get lastSync => 'Last sync';
+
+  @override
+  String get syncing => 'Syncing…';
+
+  @override
+  String get syncNow => 'Sync now';
+
+  @override
+  String get syncRewrite => 'Write the file again';
+
+  @override
+  String get syncRewriteTitle => 'Replace the damaged file?';
+
+  @override
+  String get syncRewriteBody =>
+      'The file is written again from the logbook on this device. Dives that only other devices have are added the next time those devices sync.';
+
+  @override
+  String get syncDisconnect => 'Stop syncing';
+
+  @override
+  String get syncDisconnectTitle => 'Stop syncing on this device?';
+
+  @override
+  String get syncDisconnectBody =>
+      'Your logbook stays on this device, and the file stays in your cloud storage.';
+
+  @override
+  String get syncMediaNote =>
+      'Dives, sites and profiles are synced. Photos and videos stay on the device they are on; “Link photos by capture time” finds them again on another one.';
+
+  @override
+  String get backup => 'Backup';
+
+  @override
+  String get backupBody =>
+      'Save the whole logbook to a file. Restoring adds the dives that are missing, including deleted ones, and keeps everything you have.';
+
+  @override
+  String get createBackup => 'Create backup';
+
+  @override
+  String get restoreBackup => 'Restore backup';
+
+  @override
+  String get backupRestored => 'Backup restored';
+
+  @override
+  String backupRestoredBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dives came back.',
+      one: '1 dive came back.',
+      zero: 'Every dive in the backup is already in your logbook.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncUnavailable =>
+      'The sync file can’t be reached. Check your connection and that the file still exists in your cloud storage. Your logbook on this device is safe.';
+
+  @override
+  String get syncNotALogbook =>
+      'This file is not an AquaRecover logbook, or it is damaged. It was not changed.';
+
+  @override
+  String get syncNewerVersion =>
+      'This file comes from a newer version of AquaRecover. Update the app on this device first.';
+
+  @override
+  String get noSearchResults => 'No matching dives';
 
   @override
   String get somethingWentWrong => 'Something went wrong';
@@ -2066,6 +2335,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get renderCancelled => 'Render cancelled.';
 
   @override
+  String get mediaMissing => 'Media not found';
+
+  @override
+  String get copyingMedia => 'Copying media into the movie…';
+
+  @override
+  String get mediaNotKept => 'Media could not be copied';
+
+  @override
+  String get changesNotSaved => 'Changes could not be saved.';
+
+  @override
+  String mediaMissingBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos, videos or sounds of this movie no longer exist.',
+      one: 'One photo, video or sound of this movie no longer exists.',
+    );
+    return '$_temp0 Select the clip, then use More and Replace to choose a new file.';
+  }
+
+  @override
   String get savedToPhotos => 'Saved to Photos.';
 
   @override
@@ -2142,10 +2434,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolFormat => 'Format';
 
   @override
+  String get toolDepth => 'Depth';
+
+  @override
+  String get toolDepthHint =>
+      'Shows or hides depth and temperature in the movie';
+
+  @override
   String get toolMotion => 'Motion';
 
   @override
   String get toolMore => 'More';
+
+  @override
+  String get toolCompare => 'Before/After';
+
+  @override
+  String get selectClipToCompare =>
+      'Select a photo or clip to show its original.';
+
+  @override
+  String get compareNotForRaw =>
+      'RAW photos cannot show their original in a movie. Export the photo first and add the export.';
+
+  @override
+  String get compareOff => 'Off';
+
+  @override
+  String get compareReveal => 'Reveal';
+
+  @override
+  String get compareWipe => 'Wipe';
+
+  @override
+  String get compareOffHint =>
+      'Show the unedited original in the movie to let everyone see the difference.';
+
+  @override
+  String get compareRevealHint =>
+      'Starts with the original, which then dissolves into the restored picture.';
+
+  @override
+  String get compareWipeHint =>
+      'A line moves across the picture and uncovers the restored version.';
+
+  @override
+  String get cannotCompare => 'Can\'t compare this clip';
+
+  @override
+  String get cannotCompareBody => 'Its size could not be read.';
 
   @override
   String get toolTransition => 'Transition';
