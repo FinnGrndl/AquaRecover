@@ -118,7 +118,11 @@ void main() {
     }
   });
 
-  for (final shared in ['AquaMediaPipeline', 'AquaTimelineRenderer']) {
+  for (final shared in [
+    'AquaMediaPipeline',
+    'AquaTimelineRenderer',
+    'WaterColourModel',
+  ]) {
     test(
       '$shared.swift is identical on iOS and macOS and platform neutral',
       () {
