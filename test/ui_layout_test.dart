@@ -58,6 +58,20 @@ void main() {
         epsilon: 1,
       ),
     );
+    // No shrunken name squeezed between the icon and the buttons.
+    expect(find.text('AquaRecover'), findsNothing);
+  });
+
+  testWidgets('the start screen shows the full name beside the shortcuts on '
+      'iPad', (tester) async {
+    _window(tester, const Size(820, 1180));
+    await tester.pumpWidget(const CupertinoApp(home: EditorPage()));
+    await tester.pump();
+    final name = tester.getRect(find.text('AquaRecover'));
+    final firstShortcut = tester.getRect(find.byKey(const Key('start_movies')));
+    // Full 22 pt, not scaled down.
+    expect(name.height, greaterThanOrEqualTo(21));
+    expect(firstShortcut.left - name.right, greaterThanOrEqualTo(12));
   });
 
   for (final scale in [1.3, 2.0]) {
