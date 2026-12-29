@@ -1071,6 +1071,10 @@ void main() {
     );
     expect(queueItem, findsOneWidget);
 
+    // Font metrics differ between hosts; on macOS the item sits just below
+    // the 800 × 600 test window.
+    await tester.ensureVisible(queueItem);
+    await tester.pump();
     await tester.tap(queueItem);
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byKey(const Key('editor_review_export')), findsOneWidget);
