@@ -1883,7 +1883,6 @@
     }
   },
   "deleteMovieBody": "Only the movie project is removed. Your photos, clips, and exported movies stay.",
-  "madeOnThisDevice": "Made on this device",
   "movieCount": "{count, plural, =1{1 movie} other{{count} movies}}",
   "@movieCount": {
     "placeholders": {

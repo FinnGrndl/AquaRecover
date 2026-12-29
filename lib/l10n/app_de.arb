@@ -817,7 +817,6 @@
   "defaultMovieName": "Tauchgang, {date}",
   "deleteNamedQuestion": "„{name}“ löschen?",
   "deleteMovieBody": "Nur das Filmprojekt wird entfernt. Deine Fotos, Clips und exportierten Filme bleiben erhalten.",
-  "madeOnThisDevice": "Auf diesem Gerät erstellt",
   "movieCount": "{count, plural, =1{1 Film} other{{count} Filme}}",
   "newMovie": "Neuer Film",
   "turnDiveIntoMovie": "Mach aus einem Tauchgang einen Film",

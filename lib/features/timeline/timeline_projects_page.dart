@@ -168,8 +168,9 @@ class _TimelineProjectsPageState extends State<TimelineProjectsPage> {
                       leadingLabel: context.l10n.libraryBack,
                       onLeadingPressed: () => Navigator.of(context).maybePop(),
                       title: context.l10n.movies,
+                      // No subtitle until there is something to count.
                       subtitle: projects == null || count == 0
-                          ? context.l10n.madeOnThisDevice
+                          ? ''
                           : context.l10n.movieCount(count),
                       trailingWidth: 46,
                       trailing: AppTooltip(

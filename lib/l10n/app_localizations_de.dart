@@ -3027,9 +3027,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nur das Filmprojekt wird entfernt. Deine Fotos, Clips und exportierten Filme bleiben erhalten.';
 
   @override
-  String get madeOnThisDevice => 'Auf diesem Gerät erstellt';
-
-  @override
   String movieCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

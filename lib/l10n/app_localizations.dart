@@ -5005,12 +5005,6 @@ abstract class AppLocalizations {
   /// **'Only the movie project is removed. Your photos, clips, and exported movies stay.'**
   String get deleteMovieBody;
 
-  /// No description provided for @madeOnThisDevice.
-  ///
-  /// In en, this message translates to:
-  /// **'Made on this device'**
-  String get madeOnThisDevice;
-
   /// No description provided for @movieCount.
   ///
   /// In en, this message translates to:

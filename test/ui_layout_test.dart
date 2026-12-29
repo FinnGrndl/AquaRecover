@@ -17,6 +17,7 @@ import 'package:aqua_recover/features/library/export_library_page.dart';
 import 'package:aqua_recover/features/logbook/logbook_page.dart';
 import 'package:aqua_recover/features/timeline/timeline_editor_page.dart';
 import 'package:aqua_recover/features/timeline/timeline_projects_page.dart';
+import 'package:aqua_recover/l10n/app_localizations.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -72,6 +73,24 @@ void main() {
     // Full 22 pt, not scaled down.
     expect(name.height, greaterThanOrEqualTo(21));
     expect(firstShortcut.left - name.right, greaterThanOrEqualTo(12));
+  });
+
+  testWidgets('a back title too long for its capsule becomes Back', (
+    tester,
+  ) async {
+    _window(tester, const Size(390, 844));
+    await tester.pumpWidget(
+      CupertinoApp(
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: TimelineProjectsPage(store: _Store(const [])),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Zurück'), findsOneWidget);
+    expect(find.text('Mediathek'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   for (final scale in [1.3, 2.0]) {
