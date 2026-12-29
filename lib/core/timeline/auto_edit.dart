@@ -259,11 +259,20 @@ AutoEditResult autoEditToBeat({
   final total = shots.isEmpty ? 0.0 : beats[shots.last.to] - t0;
 
   final overlays = <TimelineOverlay>[];
-  final title = _introTitle(options);
+  final measure = measureTitle ?? _roughMeasure;
+  final draft = empty;
+  final rawTitle = _introTitle(options);
+  final title = rawTitle == null
+      ? null
+      : _fitTitle(
+          rawTitle,
+          measure,
+          draft.outputSize.width,
+          draft.outputSize.height,
+        );
   if (title != null && shots.isNotEmpty) {
     final introSeconds = beats[shots.first.to] - t0;
-    final draft = empty;
-    final size = (measureTitle ?? _roughMeasure)(
+    final size = measure(
       title,
       draft.outputSize.width,
       draft.outputSize.height,
@@ -312,7 +321,8 @@ AutoEditResult autoEditToBeat({
     id: id,
     name: name,
     aspect: options.aspect,
-    transitionSeconds: 0.4,
+    // One of the lengths the export settings offer.
+    transitionSeconds: 0.3,
     clips: clips,
     overlays: overlays,
     audioClips: audio,
@@ -561,6 +571,39 @@ TitleSpec? _introTitle(AutoEditOptions options) {
     text: '$title\n$subtitle',
     style: TitleStyle.diveStamp,
     fontScale: 0.085,
+  );
+}
+
+/// [title] with its font made small enough that each line fits the frame
+/// (9:16 is narrow), or at least each word, never broken mid-word.
+TitleSpec _fitTitle(
+  TitleSpec title,
+  AutoEditTitleMeasure measure,
+  int canvasWidth,
+  int canvasHeight,
+) {
+  // Text width grows with the font; measured tiny, nothing wraps.
+  const probe = 0.005;
+  final room = canvasWidth * 0.86;
+  double fitting(String text) {
+    final width = measure(
+      title.copyWith(text: text, fontScale: probe),
+      canvasWidth,
+      canvasHeight,
+    ).width;
+    return width <= 0 ? title.fontScale : probe * room / width;
+  }
+
+  // Whole lines if the font stays readable, else the longest words.
+  final lines = fitting(title.text);
+  if (lines >= title.fontScale) return title;
+  if (lines >= title.fontScale * 0.6) return title.copyWith(fontScale: lines);
+  String longestWord(String line) => line
+      .split(RegExp(r'\s+'))
+      .fold('', (a, b) => b.length > a.length ? b : a);
+  final words = title.text.split('\n').map(longestWord).join('\n');
+  return title.copyWith(
+    fontScale: math.min(title.fontScale * 0.6, fitting(words)),
   );
 }
 

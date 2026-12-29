@@ -558,7 +558,11 @@ class DeliverPanel extends StatelessWidget {
         _SettingRow(
           label: l10n.frameRate,
           child: CupertinoSlidingSegmentedControl<int>(
-            groupValue: project.frameRate,
+            // A value the control does not offer (an older or generated
+            // project) selects nothing instead of failing.
+            groupValue: _frameRates.contains(project.frameRate)
+                ? project.frameRate
+                : null,
             backgroundColor: TimelineColors.fill,
             thumbColor: thumb,
             children: {
@@ -576,7 +580,7 @@ class DeliverPanel extends StatelessWidget {
         _SettingRow(
           label: l10n.exportFades,
           child: CupertinoSlidingSegmentedControl<double>(
-            groupValue: project.transitionSeconds,
+            groupValue: _nearestFade(project.transitionSeconds),
             backgroundColor: TimelineColors.fill,
             thumbColor: thumb,
             children: {
@@ -598,6 +602,14 @@ class DeliverPanel extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// The offered fade length within a hair of [seconds], else `null`.
+  static double? _nearestFade(double seconds) {
+    for (final s in _fadeSeconds) {
+      if ((s - seconds).abs() < 1e-6) return s;
+    }
+    return null;
   }
 
   /// A segment label. Its explicit color overrides the control's own

@@ -2,6 +2,7 @@ import 'package:aqua_recover/core/timeline/auto_edit.dart';
 import 'package:aqua_recover/core/timeline/beat_detection.dart';
 import 'package:aqua_recover/core/timeline/timeline_project.dart';
 import 'package:aqua_recover/core/timeline/timeline_render_plan.dart';
+import 'package:aqua_recover/core/timeline/timeline_textures.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 BeatGrid grid({
@@ -246,5 +247,36 @@ void main() {
       }
       expectCutsOnBeats(project, g);
     }
+  });
+
+  test('a 9:16 intro title shrinks so no word breaks', () {
+    ({double width, double height}) measure(TitleSpec t, int w, int h) {
+      final size = measureTitle(t, canvasWidth: w, canvasHeight: h);
+      return (width: size.width, height: size.height);
+    }
+
+    final project = autoEditToBeat(
+      id: 'p',
+      name: 'Dive',
+      media: media(4),
+      song: song,
+      grid: grid(),
+      measureTitle: measure,
+      options: const AutoEditOptions(
+        introTitle: 'Tauchgang, 29. Dez.',
+        aspect: TimelineAspect.portrait,
+      ),
+    ).project;
+    final title = project.overlays.single.title!;
+    final size = project.outputSize;
+    final word = measure(
+      title.copyWith(text: 'Tauchgang,'),
+      size.width,
+      size.height,
+    );
+    final line = measure(title.copyWith(text: 'T'), size.width, size.height);
+    // One line high: the word did not wrap.
+    expect(word.height, closeTo(line.height, 1e-6));
+    expect(word.width, lessThanOrEqualTo(size.width * 0.9));
   });
 }

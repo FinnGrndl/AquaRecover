@@ -1,3 +1,6 @@
+import 'package:aqua_recover/core/timeline/auto_edit.dart';
+import 'package:aqua_recover/features/timeline/widgets/timeline_panels.dart';
+import 'package:aqua_recover/features/timeline/timeline_controller.dart';
 import 'package:aqua_recover/core/timeline/beat_detection.dart';
 import 'package:aqua_recover/core/timeline/timeline_project.dart';
 import 'package:aqua_recover/core/timeline/timeline_project_store.dart';
@@ -217,5 +220,54 @@ void main() {
       find.byKey(const Key('timeline_auto_edit')).hitTestable(),
       findsOneWidget,
     );
+  });
+
+  testWidgets('export settings open on a cut to music and odd values', (
+    tester,
+  ) async {
+    for (final project in [
+      autoEditToBeat(
+        id: 'p',
+        name: 'Dive',
+        media: const [
+          AutoEditMedia(path: '/m/a.jpg', kind: TimelineClipKind.image),
+        ],
+        song: const AutoEditSong(path: '/m/s.m4a', name: 's', duration: 20),
+        grid: BeatGrid(
+          bpm: 120,
+          duration: 20,
+          beats: [for (var t = 0.0; t < 20; t += 0.5) t],
+        ),
+      ).project,
+      // Values no segment offers, from older or hand-made projects.
+      const TimelineProject(
+        id: 'odd',
+        frameRate: 25,
+        transitionSeconds: 0.4,
+        clips: [
+          TimelineClip(id: 'a', path: '/m/a.jpg', kind: TimelineClipKind.image),
+        ],
+      ),
+    ]) {
+      final controller = TimelineController(project);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: CupertinoPageScaffold(
+            child: DeliverPanel(
+              controller: controller,
+              rendering: false,
+              progress: 0,
+              outputPath: null,
+              onRender: () {},
+              onCancel: () {},
+              onSaveToPhotos: null,
+              onOpenLibrary: () {},
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 }
