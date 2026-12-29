@@ -51,6 +51,7 @@ import 'widgets/tools/volume_panel.dart';
 import 'widgets/viewer_selection_overlay.dart';
 import '../../shared/widgets/app_dialog.dart';
 import '../../shared/widgets/share_failed_dialog.dart';
+import '../onboarding/feature_intro.dart';
 
 /// The movie editor, laid out like CapCut and dressed like iOS: the viewer
 /// on top, transport, a multi-lane timeline with a centred playhead, one
@@ -161,6 +162,7 @@ class _TimelineEditorPageState extends State<TimelineEditorPage>
       if (mounted) _say(context.l10n.changesNotSaved);
     };
     unawaited(_open());
+    showFeatureIntroOnce(this, FeatureIntro.movieEditor);
   }
 
   /// Secures the media the project came with, reports what is gone, and adds

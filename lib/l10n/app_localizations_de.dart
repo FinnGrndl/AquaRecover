@@ -455,9 +455,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get previewFitAction => 'Ganzes Bild einpassen';
 
   @override
-  String get startTagline => 'Privat, direkt auf dem Gerät';
-
-  @override
   String get importHeroTitle => 'Unterwasserfarben zurückholen';
 
   @override
@@ -3151,9 +3148,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nur das Filmprojekt wird entfernt. Deine Fotos, Clips und exportierten Filme bleiben erhalten.';
 
   @override
-  String get madeOnThisDevice => 'Auf diesem Gerät erstellt';
-
-  @override
   String movieCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3225,4 +3219,80 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get rotateClockwise => 'Im Uhrzeigersinn drehen';
+
+  @override
+  String get introGotIt => 'Los geht’s';
+
+  @override
+  String get introReplayHint =>
+      'Um das noch einmal zu sehen, tippe auf der Startseite auf das Info-Symbol und wähle „Kurze Tour“.';
+
+  @override
+  String get introMovieTitle => 'So funktioniert der Film-Editor';
+
+  @override
+  String get introMovieTimelineTitle => 'Durch die Zeitleiste blättern';
+
+  @override
+  String get introMovieTimelineBody =>
+      'Ziehe die Zeitleiste, um dich durch den Film zu bewegen. Die weiße Linie ist die Abspielposition. Mit zwei Fingern oder den Lupen zoomst du.';
+
+  @override
+  String get introMovieClipsTitle => 'Einen Clip bearbeiten';
+
+  @override
+  String get introMovieClipsBody =>
+      'Tippe auf einen Clip, um ihn zu kürzen oder zu teilen, sein Tempo zu ändern oder seine Farbe anzupassen. Die passenden Werkzeuge erscheinen unten.';
+
+  @override
+  String get introMovieTracksTitle => 'Spuren darüber und darunter';
+
+  @override
+  String get introMovieTracksBody =>
+      'Über der Hauptspur liegen Videospuren für Bild im Bild, darunter Audiospuren für Musik und Ton. Das kleine „+“ links legt eine Spur an; ein Tipp auf den Spurkopf schaltet sie stumm, blendet sie aus oder sperrt sie.';
+
+  @override
+  String get introMovieEffectsTitle => 'Effekte und Übergänge';
+
+  @override
+  String get introMovieEffectsBody =>
+      'Gib Clips Effekte wie Luftblasen oder Meeresschnee. Die kleine Taste zwischen zwei Clips setzt einen Übergang.';
+
+  @override
+  String get introMovieExportTitle => 'Exportieren, wenn du fertig bist';
+
+  @override
+  String get introMovieExportBody =>
+      'Änderungen werden von selbst gespeichert. Die Taste oben rechts exportiert den Film als MP4, direkt auf diesem Gerät.';
+
+  @override
+  String get introLogbookTitle => 'Dein Tauch-Logbuch';
+
+  @override
+  String get introLogbookImportTitle => 'Tauchgänge übernehmen';
+
+  @override
+  String get introLogbookImportBody =>
+      'Importiere UDDF-, Subsurface- oder Garmin-FIT-Dateien über „…“, oder trage einen Tauchgang mit „+“ von Hand ein.';
+
+  @override
+  String get introLogbookMapTitle => 'Liste, Karte und Statistik';
+
+  @override
+  String get introLogbookMapBody =>
+      'Wechsle zwischen deinen Tauchgängen und der Karte deiner Plätze. Das Diagramm-Symbol zeigt deine Statistik.';
+
+  @override
+  String get introLogbookMediaTitle => 'Fotos gehören zum Tauchgang';
+
+  @override
+  String get introLogbookMediaBody =>
+      '„Fotos nach Aufnahmezeit verknüpfen“ unter „…“ ordnet Fotos und Videos dem richtigen Tauchgang zu. Von dort bearbeitest du sie oder machst einen Film daraus.';
+
+  @override
+  String get introLogbookSyncTitle => 'Ein Logbuch auf allen Geräten';
+
+  @override
+  String get introLogbookSyncBody =>
+      '„Sync und Sicherung“ unter „…“ legt eine Datei in deinem eigenen Cloud-Speicher ab. Kein Konto, kein Server.';
 }

@@ -932,12 +932,6 @@ abstract class AppLocalizations {
   /// **'Fit entire image'**
   String get previewFitAction;
 
-  /// No description provided for @startTagline.
-  ///
-  /// In en, this message translates to:
-  /// **'Private, on-device restoration'**
-  String get startTagline;
-
   /// No description provided for @importHeroTitle.
   ///
   /// In en, this message translates to:
@@ -5221,12 +5215,6 @@ abstract class AppLocalizations {
   /// **'Only the movie project is removed. Your photos, clips, and exported movies stay.'**
   String get deleteMovieBody;
 
-  /// No description provided for @madeOnThisDevice.
-  ///
-  /// In en, this message translates to:
-  /// **'Made on this device'**
-  String get madeOnThisDevice;
-
   /// No description provided for @movieCount.
   ///
   /// In en, this message translates to:
@@ -5340,6 +5328,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Rotate clockwise'**
   String get rotateClockwise;
+
+  /// No description provided for @introGotIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get introGotIt;
+
+  /// No description provided for @introReplayHint.
+  ///
+  /// In en, this message translates to:
+  /// **'To see this again, tap the info button on the start screen and choose “Quick Tour”.'**
+  String get introReplayHint;
+
+  /// No description provided for @introMovieTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How the movie editor works'**
+  String get introMovieTitle;
+
+  /// No description provided for @introMovieTimelineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scrub the timeline'**
+  String get introMovieTimelineTitle;
+
+  /// No description provided for @introMovieTimelineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the timeline to move through your movie. The white line is the playhead. Pinch or use the magnifiers to zoom.'**
+  String get introMovieTimelineBody;
+
+  /// No description provided for @introMovieClipsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit a clip'**
+  String get introMovieClipsTitle;
+
+  /// No description provided for @introMovieClipsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a clip to trim or split it, change its speed or adjust its color. The tools for it appear at the bottom.'**
+  String get introMovieClipsBody;
+
+  /// No description provided for @introMovieTracksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracks above and below'**
+  String get introMovieTracksTitle;
+
+  /// No description provided for @introMovieTracksBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Video tracks for picture in picture sit above the main track, audio tracks for music and sound below it. The small “+” on the left adds a track; tap a track header to mute, hide or lock it.'**
+  String get introMovieTracksBody;
+
+  /// No description provided for @introMovieEffectsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Effects and transitions'**
+  String get introMovieEffectsTitle;
+
+  /// No description provided for @introMovieEffectsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Give clips effects such as bubbles or marine snow. The small button between two clips sets a transition.'**
+  String get introMovieEffectsBody;
+
+  /// No description provided for @introMovieExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export when you are ready'**
+  String get introMovieExportTitle;
+
+  /// No description provided for @introMovieExportBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes save on their own. The button at the top right exports the movie as an MP4, right on this device.'**
+  String get introMovieExportBody;
+
+  /// No description provided for @introLogbookTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your dive logbook'**
+  String get introLogbookTitle;
+
+  /// No description provided for @introLogbookImportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring in your dives'**
+  String get introLogbookImportTitle;
+
+  /// No description provided for @introLogbookImportBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Import UDDF, Subsurface or Garmin FIT files with “…”, or add a dive by hand with “+”.'**
+  String get introLogbookImportBody;
+
+  /// No description provided for @introLogbookMapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'List, map and statistics'**
+  String get introLogbookMapTitle;
+
+  /// No description provided for @introLogbookMapBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch between your dives and the map of your sites. The chart button shows your statistics.'**
+  String get introLogbookMapBody;
+
+  /// No description provided for @introLogbookMediaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos belong to their dive'**
+  String get introLogbookMediaTitle;
+
+  /// No description provided for @introLogbookMediaBody.
+  ///
+  /// In en, this message translates to:
+  /// **'“Link photos by capture time” in “…” matches your photos and videos to the right dive. From a dive you can edit them or make a movie.'**
+  String get introLogbookMediaBody;
+
+  /// No description provided for @introLogbookSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The same logbook on every device'**
+  String get introLogbookSyncTitle;
+
+  /// No description provided for @introLogbookSyncBody.
+  ///
+  /// In en, this message translates to:
+  /// **'“Sync and backup” in “…” keeps one file in your own cloud storage. No account, no server.'**
+  String get introLogbookSyncBody;
 }
 
 class _AppLocalizationsDelegate

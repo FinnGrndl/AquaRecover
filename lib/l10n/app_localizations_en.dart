@@ -455,9 +455,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get previewFitAction => 'Fit entire image';
 
   @override
-  String get startTagline => 'Private, on-device restoration';
-
-  @override
   String get importHeroTitle => 'Restore underwater color';
 
   @override
@@ -3116,9 +3113,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only the movie project is removed. Your photos, clips, and exported movies stay.';
 
   @override
-  String get madeOnThisDevice => 'Made on this device';
-
-  @override
   String movieCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3189,4 +3183,80 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rotateClockwise => 'Rotate clockwise';
+
+  @override
+  String get introGotIt => 'Got it';
+
+  @override
+  String get introReplayHint =>
+      'To see this again, tap the info button on the start screen and choose “Quick Tour”.';
+
+  @override
+  String get introMovieTitle => 'How the movie editor works';
+
+  @override
+  String get introMovieTimelineTitle => 'Scrub the timeline';
+
+  @override
+  String get introMovieTimelineBody =>
+      'Drag the timeline to move through your movie. The white line is the playhead. Pinch or use the magnifiers to zoom.';
+
+  @override
+  String get introMovieClipsTitle => 'Edit a clip';
+
+  @override
+  String get introMovieClipsBody =>
+      'Tap a clip to trim or split it, change its speed or adjust its color. The tools for it appear at the bottom.';
+
+  @override
+  String get introMovieTracksTitle => 'Tracks above and below';
+
+  @override
+  String get introMovieTracksBody =>
+      'Video tracks for picture in picture sit above the main track, audio tracks for music and sound below it. The small “+” on the left adds a track; tap a track header to mute, hide or lock it.';
+
+  @override
+  String get introMovieEffectsTitle => 'Effects and transitions';
+
+  @override
+  String get introMovieEffectsBody =>
+      'Give clips effects such as bubbles or marine snow. The small button between two clips sets a transition.';
+
+  @override
+  String get introMovieExportTitle => 'Export when you are ready';
+
+  @override
+  String get introMovieExportBody =>
+      'Changes save on their own. The button at the top right exports the movie as an MP4, right on this device.';
+
+  @override
+  String get introLogbookTitle => 'Your dive logbook';
+
+  @override
+  String get introLogbookImportTitle => 'Bring in your dives';
+
+  @override
+  String get introLogbookImportBody =>
+      'Import UDDF, Subsurface or Garmin FIT files with “…”, or add a dive by hand with “+”.';
+
+  @override
+  String get introLogbookMapTitle => 'List, map and statistics';
+
+  @override
+  String get introLogbookMapBody =>
+      'Switch between your dives and the map of your sites. The chart button shows your statistics.';
+
+  @override
+  String get introLogbookMediaTitle => 'Photos belong to their dive';
+
+  @override
+  String get introLogbookMediaBody =>
+      '“Link photos by capture time” in “…” matches your photos and videos to the right dive. From a dive you can edit them or make a movie.';
+
+  @override
+  String get introLogbookSyncTitle => 'The same logbook on every device';
+
+  @override
+  String get introLogbookSyncBody =>
+      '“Sync and backup” in “…” keeps one file in your own cloud storage. No account, no server.';
 }

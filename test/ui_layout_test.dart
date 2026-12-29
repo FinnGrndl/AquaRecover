@@ -17,6 +17,7 @@ import 'package:aqua_recover/features/library/export_library_page.dart';
 import 'package:aqua_recover/features/logbook/logbook_page.dart';
 import 'package:aqua_recover/features/timeline/timeline_editor_page.dart';
 import 'package:aqua_recover/features/timeline/timeline_projects_page.dart';
+import 'package:aqua_recover/l10n/app_localizations.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -32,10 +33,10 @@ void main() {
     await tester.pumpWidget(const CupertinoApp(home: EditorPage()));
     await tester.pump();
 
-    final subtitle = tester.getSize(
-      find.text('Private, on-device restoration'),
-    );
-    expect(subtitle.width, greaterThan(150));
+    final name = tester.getSize(find.text('AquaRecover'));
+    expect(name.width, greaterThan(120));
+    // The name stands alone: no tagline crowds it under the icon.
+    expect(find.text('Private, on-device restoration'), findsNothing);
     // The shortcuts sit below the brand instead of beside it.
     expect(
       tester.getTopLeft(find.byKey(const Key('start_movies'))).dy,
@@ -58,6 +59,38 @@ void main() {
         epsilon: 1,
       ),
     );
+    // No shrunken name squeezed between the icon and the buttons.
+    expect(find.text('AquaRecover'), findsNothing);
+  });
+
+  testWidgets('the start screen shows the full name beside the shortcuts on '
+      'iPad', (tester) async {
+    _window(tester, const Size(820, 1180));
+    await tester.pumpWidget(const CupertinoApp(home: EditorPage()));
+    await tester.pump();
+    final name = tester.getRect(find.text('AquaRecover'));
+    final firstShortcut = tester.getRect(find.byKey(const Key('start_movies')));
+    // Full 22 pt, not scaled down.
+    expect(name.height, greaterThanOrEqualTo(21));
+    expect(firstShortcut.left - name.right, greaterThanOrEqualTo(12));
+  });
+
+  testWidgets('a back title too long for its capsule becomes Back', (
+    tester,
+  ) async {
+    _window(tester, const Size(390, 844));
+    await tester.pumpWidget(
+      CupertinoApp(
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: TimelineProjectsPage(store: _Store(const [])),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Zurück'), findsOneWidget);
+    expect(find.text('Mediathek'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   for (final scale in [1.3, 2.0]) {
