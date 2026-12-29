@@ -382,7 +382,9 @@ List<_Shot> _layShots({
     var to = math.min(at + length, endLimit);
     if (to <= at) break;
     // Leave no stub too short to cut to at the end.
-    if (endLimit - to > 0 && beats[endLimit] - beats[to] < _minShotSeconds) {
+    if (endLimit - to > 0 &&
+        beats[endLimit] - beats[to] < _minShotSeconds &&
+        _covers(piece, beats[endLimit] - beats[at])) {
       to = endLimit;
     }
     shots.add(_Shot(piece, at, to));
@@ -392,13 +394,16 @@ List<_Shot> _layShots({
   // End on a bar: stretch the last shot to the next downbeat.
   final last = shots.removeLast();
   var end = last.to;
-  while (end < endLimit && !_isDownbeat(grid, end)) {
+  while (end < endLimit &&
+      !_isDownbeat(grid, end) &&
+      _covers(last.piece, beats[end + 1] - beats[last.from])) {
     end++;
   }
   if (end == last.to &&
       last.to - last.from < grid.beatsPerBar &&
       end + grid.beatsPerBar <= endLimit &&
-      more == null) {
+      more == null &&
+      _covers(last.piece, beats[end + grid.beatsPerBar] - beats[last.from])) {
     // A final shot gets at least a bar so the movie can breathe out.
     end += grid.beatsPerBar;
   }
@@ -408,6 +413,11 @@ List<_Shot> _layShots({
 
 bool _isDownbeat(BeatGrid grid, int index) =>
     index >= grid.barPhase && (index - grid.barPhase) % grid.beatsPerBar == 0;
+
+/// Whether [piece] can fill [seconds] at the slowest speed.
+bool _covers(_Piece piece, double seconds) =>
+    !piece.media.isVideo ||
+    piece.media.duration! >= seconds * TimelineSpeed.min - 1e-9;
 
 bool _fits(_Piece piece, List<double> beats, int from, int length) {
   if (!piece.media.isVideo) return true;
@@ -520,8 +530,14 @@ List<AutoEditMedia> _introFirst(List<AutoEditMedia> media, double seconds) {
 (double, double) _videoRange(_Piece piece, double seconds) {
   final duration = piece.media.duration!;
   final partLength = duration / piece.parts;
-  final speed = (partLength / seconds).clamp(0.5, 1.0).toDouble();
-  final span = seconds * speed;
+  var speed = (partLength / seconds).clamp(0.5, 1.0).toDouble();
+  // A clip shorter than half the shot (a short shot stretched to the bar,
+  // say) plays slower still rather than read past its end, which the
+  // renderers cannot.
+  if (seconds * speed > duration) {
+    speed = math.max(TimelineSpeed.min, duration / seconds);
+  }
+  final span = math.min(seconds * speed, duration);
   // Later passes look at a different moment of the same part.
   final shift = (piece.pass * 0.37) % 1.0;
   final centre =

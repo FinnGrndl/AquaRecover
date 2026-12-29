@@ -225,4 +225,26 @@ void main() {
     expect(result.project.clips, isEmpty);
     expect(result.project.audioClips, isEmpty);
   });
+
+  test('very short clips play slower instead of past their end', () {
+    for (final (bpm, videos, length) in [
+      (120.0, [0.8, 0.8, 0.8], AutoEditLength.media),
+      (140.0, [2.0, 0.3], AutoEditLength.media),
+      (70.0, [1.0, 0.5, 3.0], AutoEditLength.song),
+    ]) {
+      final g = grid(bpm: bpm);
+      final project = autoEditToBeat(
+        id: 'p',
+        name: 'Dive',
+        media: media(0, videos: videos),
+        song: song,
+        grid: g,
+        options: AutoEditOptions(pace: AutoEditPace.calm, length: length),
+      ).project;
+      for (final c in project.clips) {
+        expect(c.sourceEnd!, lessThanOrEqualTo(c.sourceDuration! + 1e-9));
+      }
+      expectCutsOnBeats(project, g);
+    }
+  });
 }
