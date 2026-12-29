@@ -5,6 +5,10 @@ updates:
     schedule:
       interval: monthly
     open-pull-requests-limit: 5
+    ignore:
+      # Flutter's flutter_localizations pins intl to one exact version, so
+      # intl can only move together with the pinned Flutter SDK.
+      - dependency-name: intl
   - package-ecosystem: github-actions
     directory: /
     schedule:
