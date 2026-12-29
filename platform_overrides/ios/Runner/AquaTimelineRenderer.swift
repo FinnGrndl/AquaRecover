@@ -1453,3 +1453,66 @@ private func timelinePositive(_ value: Any?, fallback: Double) -> Double {
 private func timelineInt(_ value: Any?, fallback: Int) -> Int {
   (value as? NSNumber)?.intValue ?? fallback
 }
+
+/// Decodes a song to mono 32-bit float samples for the Dart beat detector
+/// (`SongSampleReader`), resampled by AVAssetReader. Runs on the device
+/// only; nothing is sent anywhere.
+enum AquaSongDecoder {
+  static func decode(path: String, sampleRate: Double, maxSeconds: Double) throws -> Data {
+    let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+    guard let track = asset.tracks(withMediaType: .audio).first else {
+      throw NSError(
+        domain: "AquaRecover", code: 1,
+        userInfo: [NSLocalizedDescriptionKey: "The file has no sound."])
+    }
+    let reader = try AVAssetReader(asset: asset)
+    if maxSeconds > 0 {
+      reader.timeRange = CMTimeRange(
+        start: .zero, duration: CMTime(seconds: maxSeconds, preferredTimescale: 600))
+    }
+    let output = AVAssetReaderTrackOutput(
+      track: track,
+      outputSettings: [
+        AVFormatIDKey: kAudioFormatLinearPCM,
+        AVSampleRateKey: sampleRate,
+        AVNumberOfChannelsKey: 1,
+        AVLinearPCMBitDepthKey: 32,
+        AVLinearPCMIsFloatKey: true,
+        AVLinearPCMIsBigEndianKey: false,
+        AVLinearPCMIsNonInterleaved: false,
+      ])
+    output.alwaysCopiesSampleData = false
+    guard reader.canAdd(output) else {
+      throw NSError(
+        domain: "AquaRecover", code: 2,
+        userInfo: [NSLocalizedDescriptionKey: "The sound cannot be read."])
+    }
+    reader.add(output)
+    guard reader.startReading() else {
+      throw reader.error
+        ?? NSError(
+          domain: "AquaRecover", code: 3,
+          userInfo: [NSLocalizedDescriptionKey: "The sound cannot be read."])
+    }
+    var data = Data()
+    while let buffer = output.copyNextSampleBuffer() {
+      if let block = CMSampleBufferGetDataBuffer(buffer) {
+        let length = CMBlockBufferGetDataLength(block)
+        var chunk = Data(count: length)
+        let status = chunk.withUnsafeMutableBytes { raw -> OSStatus in
+          guard let base = raw.baseAddress else { return -1 }
+          return CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: base)
+        }
+        if status == kCMBlockBufferNoErr { data.append(chunk) }
+      }
+      CMSampleBufferInvalidate(buffer)
+    }
+    if reader.status == .failed {
+      throw reader.error
+        ?? NSError(
+          domain: "AquaRecover", code: 3,
+          userInfo: [NSLocalizedDescriptionKey: "The sound cannot be read."])
+    }
+    return data
+  }
+}

@@ -1,0 +1,159 @@
+import 'package:aqua_recover/core/timeline/beat_detection.dart';
+import 'package:aqua_recover/core/timeline/timeline_project.dart';
+import 'package:aqua_recover/core/timeline/timeline_project_store.dart';
+import 'package:aqua_recover/features/timeline/auto_edit_flow.dart';
+import 'package:aqua_recover/features/timeline/timeline_editor_page.dart';
+import 'package:aqua_recover/features/timeline/timeline_projects_page.dart';
+import 'package:aqua_recover/l10n/app_localizations.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _MemoryStore extends TimelineProjectStore {
+  final projects = <String, TimelineProject>{};
+
+  @override
+  Future<void> save(TimelineProject project) {
+    projects[project.id] = project;
+    return Future.value();
+  }
+
+  @override
+  Future<List<TimelineProject>> list() =>
+      SynchronousFuture(projects.values.toList());
+
+  @override
+  Future<void> delete(String id) {
+    projects.remove(id);
+    return Future.value();
+  }
+
+  @override
+  Future<Map<String, String>> keepMedia(
+    String id,
+    Iterable<String> paths, {
+    bool move = false,
+  }) async => {for (final path in paths) path: '/kept$path'};
+}
+
+AutoEditServices _services({
+  List<String> media = const ['/m/a.jpg', '/m/b.jpg', '/m/clip.mov'],
+  List<String> song = const ['/m/song.m4a'],
+  bool readable = true,
+}) => AutoEditServices(
+  pickMedia: () async => media,
+  pickSong: () async => song,
+  videoDuration: (path) async => path.endsWith('.mov') ? 12 : null,
+  songDuration: (_) async => 40,
+  songSamples: (_) async =>
+      readable ? Float32List(BeatDetector.sampleRate * 40) : null,
+  analyse: (_, _) async => BeatGrid(
+    bpm: 120,
+    duration: 40,
+    beats: [for (var t = 0.1; t < 40; t += 0.5) t],
+  ),
+);
+
+Future<void> _pumpPage(
+  WidgetTester tester,
+  _MemoryStore store,
+  AutoEditServices services, {
+  Locale locale = const Locale('en'),
+}) async {
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    CupertinoApp(
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: TimelineProjectsPage(store: store, autoEditServices: services),
+    ),
+  );
+  await tester.pump();
+}
+
+void main() {
+  testWidgets('cut to music makes an editable movie on the beat', (
+    tester,
+  ) async {
+    final store = _MemoryStore();
+    await _pumpPage(tester, store, _services());
+    expect(find.text('Cut to music'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('timeline_auto_edit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Movie to the beat'), findsOneWidget);
+    expect(find.textContaining('song · 3 photos and clips'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('auto_edit_title')),
+      'Blue Hole',
+    );
+    await tester.enterText(
+      find.byKey(const Key('auto_edit_subtitle')),
+      'Dahab',
+    );
+    await tester.tap(find.text('9:16'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('auto_edit_create')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byType(TimelineEditorPage), findsOneWidget);
+    final project = store.projects.values.single;
+    expect(project.aspect, TimelineAspect.portrait);
+    expect(project.clips.length, greaterThanOrEqualTo(3));
+    expect(project.clips.every((c) => c.path.startsWith('/kept/m/')), isTrue);
+    expect(project.overlays.single.title!.text, 'Blue Hole\nDahab');
+    final song = project.audioClips.single;
+    expect(song.path, '/kept/m/song.m4a');
+    expect(song.sourceStart, closeTo(0.1, 1e-9));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cancelling the options creates nothing', (tester) async {
+    final store = _MemoryStore();
+    await _pumpPage(tester, store, _services());
+    await tester.tap(find.byKey(const Key('timeline_auto_edit_empty')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('auto_edit_cancel')));
+    await tester.pumpAndSettle();
+    expect(store.projects, isEmpty);
+    expect(find.byType(TimelineEditorPage), findsNothing);
+  });
+
+  testWidgets('cancelling the song picker creates nothing', (tester) async {
+    final store = _MemoryStore();
+    await _pumpPage(tester, store, _services(song: const []));
+    await tester.tap(find.byKey(const Key('timeline_auto_edit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Movie to the beat'), findsNothing);
+    expect(store.projects, isEmpty);
+  });
+
+  testWidgets('says so when the song cannot be read', (tester) async {
+    final store = _MemoryStore();
+    await _pumpPage(
+      tester,
+      store,
+      _services(readable: false),
+      locale: const Locale('de'),
+    );
+    expect(find.text('Zur Musik schneiden'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('timeline_auto_edit')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('auto_edit_create')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Kein Takt erkannt'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(TimelineEditorPage), findsOneWidget);
+    final project = store.projects.values.single;
+    expect(project.audioClips.single.sourceStart, 0);
+  });
+}

@@ -87,6 +87,21 @@ enum MacMediaProcessor {
       case "cancelTimeline":
         timeline.cancel()
         result(nil)
+      case "decodeAudioPcm":
+        guard let args = call.arguments as? [String: Any], let path = args["path"] as? String else {
+          result(FlutterError(code: "BAD_ARGS", message: "A path is required", details: nil))
+          return
+        }
+        let rate = (args["sampleRate"] as? NSNumber)?.doubleValue ?? 11025
+        let maxSeconds = (args["maxSeconds"] as? NSNumber)?.doubleValue ?? 600
+        DispatchQueue.global(qos: .userInitiated).async {
+          do {
+            let data = try AquaSongDecoder.decode(path: path, sampleRate: rate, maxSeconds: maxSeconds)
+            DispatchQueue.main.async { result(FlutterStandardTypedData(float32: data)) }
+          } catch {
+            DispatchQueue.main.async { result(flutterError(error, code: "AUDIO_DECODE_FAILED")) }
+          }
+        }
       case "renderTimeline":
         guard let args = call.arguments as? [String: Any] else {
           result(FlutterError(code: "BAD_ARGS", message: "Timeline arguments are required", details: nil))

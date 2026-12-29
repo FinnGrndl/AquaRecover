@@ -10,6 +10,7 @@ import '../../core/timeline/timeline_project.dart';
 import '../../core/timeline/timeline_project_store.dart';
 import '../../shared/widgets/ocean_backdrop.dart';
 import '../editor/widgets/glass_navigation_bar.dart';
+import 'auto_edit_flow.dart';
 import 'timeline_editor_page.dart';
 import 'timeline_media_picker.dart';
 import 'timeline_theme.dart';
@@ -21,12 +22,21 @@ import '../../l10n/l10n.dart';
 
 /// Lists saved movies and starts new ones.
 class TimelineProjectsPage extends StatefulWidget {
-  const TimelineProjectsPage({super.key, this.store, this.mediaPicker});
+  const TimelineProjectsPage({
+    super.key,
+    this.store,
+    this.mediaPicker,
+    this.autoEditServices,
+  });
 
   final TimelineProjectStore? store;
 
   /// Overrides the system picker in widget tests.
   final Future<List<String>> Function()? mediaPicker;
+
+  /// Overrides pickers, probes, and the song decoder of "Cut to music" in
+  /// widget tests.
+  final AutoEditServices? autoEditServices;
 
   /// Opens the editor on [project], saving it first so it shows up here.
   static Future<void> open(
@@ -110,6 +120,24 @@ class _TimelineProjectsPageState extends State<TimelineProjectsPage> {
     await _reload();
   }
 
+  /// "Cut to music": media, song, and options first; the editor then opens
+  /// on a finished cut that stays fully editable.
+  Future<void> _createToMusic() async {
+    final project = await makeMovieToMusic(
+      context,
+      store: _store,
+      id: TimelineProjectsPage.newProjectId(),
+      name: TimelineProjectsPage.defaultName(DateTime.now(), context.l10n),
+      services: widget.autoEditServices ?? const AutoEditServices(),
+    );
+    if (project == null || !mounted) {
+      await _reload();
+      return;
+    }
+    await TimelineProjectsPage.open(context, project, store: _store);
+    await _reload();
+  }
+
   Future<bool> _confirmDelete(TimelineProject project) async {
     final confirmed = await showAppDialog<bool>(
       context: context,
@@ -172,26 +200,52 @@ class _TimelineProjectsPageState extends State<TimelineProjectsPage> {
                       subtitle: projects == null || count == 0
                           ? ''
                           : context.l10n.movieCount(count),
-                      trailingWidth: 46,
-                      trailing: AppTooltip(
-                        message: context.l10n.newMovie,
-                        child: Semantics(
-                          button: true,
-                          label: context.l10n.newMovie,
-                          child: CupertinoButton(
-                            key: const Key('timeline_new_movie'),
-                            padding: EdgeInsets.zero,
-                            minimumSize: const Size(44, 44),
-                            borderRadius: BorderRadius.circular(99),
-                            color: CupertinoColors.activeBlue,
-                            onPressed: _create,
-                            child: const Icon(
-                              CupertinoIcons.add,
-                              color: CupertinoColors.white,
-                              size: 22,
+                      trailingWidth: 98,
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AppTooltip(
+                            message: context.l10n.autoEditMovie,
+                            child: Semantics(
+                              button: true,
+                              label: context.l10n.autoEditMovie,
+                              child: CupertinoButton(
+                                key: const Key('timeline_auto_edit'),
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(44, 44),
+                                borderRadius: BorderRadius.circular(99),
+                                color: TimelineColors.fill,
+                                onPressed: _createToMusic,
+                                child: const Icon(
+                                  CupertinoIcons.music_note_2,
+                                  color: CupertinoColors.white,
+                                  size: 20,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          AppTooltip(
+                            message: context.l10n.newMovie,
+                            child: Semantics(
+                              button: true,
+                              label: context.l10n.newMovie,
+                              child: CupertinoButton(
+                                key: const Key('timeline_new_movie'),
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(44, 44),
+                                borderRadius: BorderRadius.circular(99),
+                                color: CupertinoColors.activeBlue,
+                                onPressed: _create,
+                                child: const Icon(
+                                  CupertinoIcons.add,
+                                  color: CupertinoColors.white,
+                                  size: 22,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -283,6 +337,47 @@ class _TimelineProjectsPageState extends State<TimelineProjectsPage> {
                       color: CupertinoColors.white,
                       fontWeight: FontWeight.w600,
                     ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                CupertinoButton(
+                  key: const Key('timeline_auto_edit_empty'),
+                  color: TimelineColors.fill,
+                  borderRadius: BorderRadius.circular(99),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 22,
+                    vertical: 13,
+                  ),
+                  onPressed: _createToMusic,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        CupertinoIcons.music_note_2,
+                        color: CupertinoColors.white,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          context.l10n.autoEditMovie,
+                          style: const TextStyle(
+                            color: CupertinoColors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  context.l10n.autoEditMovieBody,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: TimelineColors.secondaryText,
+                    fontSize: 13,
+                    height: 1.35,
                   ),
                 ),
               ],
