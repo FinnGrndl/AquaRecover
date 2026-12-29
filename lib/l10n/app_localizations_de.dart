@@ -2228,6 +2228,51 @@ class AppLocalizationsDe extends AppLocalizations {
   String get effectDrift => 'Langsames Treiben';
 
   @override
+  String get effectWarm => 'Warm';
+
+  @override
+  String get effectCool => 'Kühl';
+
+  @override
+  String get effectNoir => 'Noir';
+
+  @override
+  String get effectVintage => 'Vintage';
+
+  @override
+  String get effectOceanDuotone => 'Ozean-Duoton';
+
+  @override
+  String get effectCoralPop => 'Korallenrot';
+
+  @override
+  String get effectTropical => 'Tropenwasser';
+
+  @override
+  String get effectNightDive => 'Nachttauchgang';
+
+  @override
+  String get effectBubbles => 'Luftblasen';
+
+  @override
+  String get effectMarineSnow => 'Meeresschnee';
+
+  @override
+  String get effectDepthGradient => 'Tiefenverlauf';
+
+  @override
+  String get effectLightLeak => 'Lichteinfall';
+
+  @override
+  String get effectShake => 'Kamerawackeln';
+
+  @override
+  String get effectPulse => 'Puls';
+
+  @override
+  String get effectPushIn => 'Heranzoomen';
+
+  @override
   String get aspectLandscape => 'Querformat 16:9';
 
   @override

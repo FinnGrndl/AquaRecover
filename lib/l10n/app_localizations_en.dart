@@ -2204,6 +2204,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get effectDrift => 'Slow Drift';
 
   @override
+  String get effectWarm => 'Warm';
+
+  @override
+  String get effectCool => 'Cool';
+
+  @override
+  String get effectNoir => 'Noir';
+
+  @override
+  String get effectVintage => 'Vintage';
+
+  @override
+  String get effectOceanDuotone => 'Ocean Duotone';
+
+  @override
+  String get effectCoralPop => 'Coral Pop';
+
+  @override
+  String get effectTropical => 'Tropical Water';
+
+  @override
+  String get effectNightDive => 'Night Dive';
+
+  @override
+  String get effectBubbles => 'Bubbles';
+
+  @override
+  String get effectMarineSnow => 'Marine Snow';
+
+  @override
+  String get effectDepthGradient => 'Depth Gradient';
+
+  @override
+  String get effectLightLeak => 'Light Leak';
+
+  @override
+  String get effectShake => 'Camera Shake';
+
+  @override
+  String get effectPulse => 'Pulse';
+
+  @override
+  String get effectPushIn => 'Push In';
+
+  @override
   String get aspectLandscape => 'Landscape 16:9';
 
   @override

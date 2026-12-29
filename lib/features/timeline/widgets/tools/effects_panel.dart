@@ -33,6 +33,21 @@ class EffectsPanel extends StatefulWidget {
     EffectType.strobe => CupertinoIcons.bolt,
     EffectType.swell => CupertinoIcons.wind,
     EffectType.drift => CupertinoIcons.arrow_up_left_arrow_down_right,
+    EffectType.warm => CupertinoIcons.sun_max,
+    EffectType.cool => CupertinoIcons.snow,
+    EffectType.noir => CupertinoIcons.moon,
+    EffectType.vintage => CupertinoIcons.camera,
+    EffectType.oceanDuotone => CupertinoIcons.circle_righthalf_fill,
+    EffectType.coralPop => CupertinoIcons.flame,
+    EffectType.tropical => CupertinoIcons.drop_triangle,
+    EffectType.nightDive => CupertinoIcons.moon_stars,
+    EffectType.bubbles => CupertinoIcons.circle_grid_hex,
+    EffectType.marineSnow => CupertinoIcons.snow,
+    EffectType.depthGradient => CupertinoIcons.arrow_down_to_line,
+    EffectType.lightLeak => CupertinoIcons.sun_dust,
+    EffectType.shake => CupertinoIcons.hand_raised,
+    EffectType.pulse => CupertinoIcons.heart,
+    EffectType.pushIn => CupertinoIcons.zoom_in,
   };
 
   @override

@@ -3656,6 +3656,96 @@ abstract class AppLocalizations {
   /// **'Slow Drift'**
   String get effectDrift;
 
+  /// No description provided for @effectWarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm'**
+  String get effectWarm;
+
+  /// No description provided for @effectCool.
+  ///
+  /// In en, this message translates to:
+  /// **'Cool'**
+  String get effectCool;
+
+  /// No description provided for @effectNoir.
+  ///
+  /// In en, this message translates to:
+  /// **'Noir'**
+  String get effectNoir;
+
+  /// No description provided for @effectVintage.
+  ///
+  /// In en, this message translates to:
+  /// **'Vintage'**
+  String get effectVintage;
+
+  /// No description provided for @effectOceanDuotone.
+  ///
+  /// In en, this message translates to:
+  /// **'Ocean Duotone'**
+  String get effectOceanDuotone;
+
+  /// No description provided for @effectCoralPop.
+  ///
+  /// In en, this message translates to:
+  /// **'Coral Pop'**
+  String get effectCoralPop;
+
+  /// No description provided for @effectTropical.
+  ///
+  /// In en, this message translates to:
+  /// **'Tropical Water'**
+  String get effectTropical;
+
+  /// No description provided for @effectNightDive.
+  ///
+  /// In en, this message translates to:
+  /// **'Night Dive'**
+  String get effectNightDive;
+
+  /// No description provided for @effectBubbles.
+  ///
+  /// In en, this message translates to:
+  /// **'Bubbles'**
+  String get effectBubbles;
+
+  /// No description provided for @effectMarineSnow.
+  ///
+  /// In en, this message translates to:
+  /// **'Marine Snow'**
+  String get effectMarineSnow;
+
+  /// No description provided for @effectDepthGradient.
+  ///
+  /// In en, this message translates to:
+  /// **'Depth Gradient'**
+  String get effectDepthGradient;
+
+  /// No description provided for @effectLightLeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Light Leak'**
+  String get effectLightLeak;
+
+  /// No description provided for @effectShake.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera Shake'**
+  String get effectShake;
+
+  /// No description provided for @effectPulse.
+  ///
+  /// In en, this message translates to:
+  /// **'Pulse'**
+  String get effectPulse;
+
+  /// No description provided for @effectPushIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Push In'**
+  String get effectPushIn;
+
   /// No description provided for @aspectLandscape.
   ///
   /// In en, this message translates to:

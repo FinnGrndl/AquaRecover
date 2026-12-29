@@ -31,6 +31,21 @@ extension EffectTypeL10n on EffectType {
     EffectType.strobe => l10n.effectStrobe,
     EffectType.swell => l10n.effectSwell,
     EffectType.drift => l10n.effectDrift,
+    EffectType.warm => l10n.effectWarm,
+    EffectType.cool => l10n.effectCool,
+    EffectType.noir => l10n.effectNoir,
+    EffectType.vintage => l10n.effectVintage,
+    EffectType.oceanDuotone => l10n.effectOceanDuotone,
+    EffectType.coralPop => l10n.effectCoralPop,
+    EffectType.tropical => l10n.effectTropical,
+    EffectType.nightDive => l10n.effectNightDive,
+    EffectType.bubbles => l10n.effectBubbles,
+    EffectType.marineSnow => l10n.effectMarineSnow,
+    EffectType.depthGradient => l10n.effectDepthGradient,
+    EffectType.lightLeak => l10n.effectLightLeak,
+    EffectType.shake => l10n.effectShake,
+    EffectType.pulse => l10n.effectPulse,
+    EffectType.pushIn => l10n.effectPushIn,
   };
 }
 
