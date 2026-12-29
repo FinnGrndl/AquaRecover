@@ -735,6 +735,8 @@ abstract final class TimelineCompiler {
           return byStart != 0 ? byStart : a.$1.compareTo(b.$1);
         });
     for (final (_, overlay) in overlays) {
+      final track = project.videoTrack(overlay.lane);
+      if (track.hidden) continue;
       final start = math.max(0.0, overlay.start);
       final duration = math.min(overlay.duration, total - start);
       if (duration <= _epsilon) continue;
@@ -748,7 +750,8 @@ abstract final class TimelineCompiler {
       );
       if (layer == null) continue;
       layers.add(layer);
-      if (overlay.isVideo && overlay.gain > 0) {
+      final overlayGain = overlay.gain * track.gain;
+      if (overlay.isVideo && overlayGain > 0) {
         final fades = resolveFades(
           overlay.fadeIn,
           overlay.fadeOut,
@@ -764,7 +767,7 @@ abstract final class TimelineCompiler {
             sourceStart: overlay.sourceStart,
             sourceDuration: duration * overlay.playbackSpeed,
             speed: overlay.playbackSpeed,
-            volume: overlay.gain,
+            volume: overlayGain,
             fadeIn: fades.fadeIn,
             fadeOut: fades.fadeOut,
           ),
@@ -775,7 +778,9 @@ abstract final class TimelineCompiler {
     for (final item in project.audioClips) {
       final start = math.max(0.0, item.start);
       final duration = math.min(item.duration, total - start);
-      final volume = item.volume.clamp(0.0, 1.0).toDouble();
+      final volume =
+          item.volume.clamp(0.0, 1.0).toDouble() *
+          project.audioTrack(item.lane).gain;
       if (duration <= _epsilon || volume <= 0) continue;
       final fades = resolveFades(
         item.fadeIn,
