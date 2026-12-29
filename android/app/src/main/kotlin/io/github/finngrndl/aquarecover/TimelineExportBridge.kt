@@ -123,6 +123,7 @@ class TimelineExportBridge private constructor(
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "stillFrame" -> stillFrame(call, result)
+            "decodeAudioPcm" -> decodeAudio(call, result)
             "renderTimeline" -> render(call, result)
             "cancelTimeline" -> {
                 transformer?.cancel()
@@ -133,6 +134,26 @@ class TimelineExportBridge private constructor(
             }
             else -> result.notImplemented()
         }
+    }
+
+    /** Mono float samples of a song for the beat detector in Dart. */
+    private fun decodeAudio(call: MethodCall, result: MethodChannel.Result) {
+        val path = call.argument<String>("path")
+        val rate = (call.argument<Int>("sampleRate") ?: 11025).coerceIn(4000, 48000)
+        val maxSeconds = (call.argument<Number>("maxSeconds")?.toDouble() ?: 600.0).coerceIn(1.0, 1800.0)
+        if (path.isNullOrBlank() || !File(path).isFile) {
+            result.error("BAD_ARGS", "path must be an existing file", null)
+            return
+        }
+        // Not on [worker]: a long export must not hold up the analysis.
+        Thread {
+            try {
+                val samples = SongDecoder.decode(path, rate, maxSeconds)
+                mainHandler.post { result.success(samples) }
+            } catch (error: Throwable) {
+                mainHandler.post { result.error("AUDIO_DECODE_FAILED", error.message, null) }
+            }
+        }.start()
     }
 
     /** A downscaled JPEG of a photo, for baking its colour table in Dart. */

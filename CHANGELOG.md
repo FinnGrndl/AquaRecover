@@ -3,6 +3,44 @@
 Changes are generated from Conventional Commit messages. AquaRecover follows
 semantic versioning; the number after `+` is the platform build number.
 
+## 1.8.0 - 2026-12-29
+
+### Added
+
+- Add 15 effects for the movie editor
+- Manage video and audio tracks
+- Track headers and track menu in the strip
+- Show track names on their lanes
+- Explain the movie editor and the logbook on first open
+- Video tracks, inserting tracks, moving clips between tracks, magnet
+- Track menus, scrolling tracks, drag between tracks, magnet button
+- Teal items on full-frame video tracks
+- Detect tempo and beats of a song on the device
+- Build a movie cut to the beat of a song
+- Decode songs to mono samples for beat detection
+- Cut photos and clips to music from the movie list
+
+### Documentation
+
+- Describe video and audio tracks
+- Video tracks and the magnet
+- Describe Cut to music
+
+### Fixed
+
+- Remove the tagline under the app name
+- Keep the header from crowding the shortcuts
+- Show Back instead of a cut-off back title
+- Give the title room on phones
+- Keep clips moved to a track inside the movie
+- Never read short clips past their end
+- Ask for the song after a tap on iOS
+- Treat a refused photo or song picker as cancelled
+- Export settings and 9:16 intro titles
+- Tidy the cut-to-music sheet and lane names
+- Keep the preview placeholder clear of the photo zoom
+- Open the track menu on a long press, magnet for VoiceOver
+- Keep audio assets alive so exported movies have sound
 ## 1.7.0 - 2026-12-29
 
 ### Added

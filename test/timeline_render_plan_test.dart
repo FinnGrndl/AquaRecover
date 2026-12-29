@@ -409,6 +409,110 @@ void main() {
       );
     });
 
+    test('bubbles rise one canvas height per period on looping layers', () {
+      final plan = _compile([
+        _photo('A', seconds: 12, effects: [ClipEffect(EffectType.bubbles)]),
+      ]);
+      final segments = [
+        for (final layer in plan.layers)
+          if (layer.id.startsWith('A.fx0-bubbles')) layer,
+      ];
+      // 12 s at a 5 s period: two full layers and one of 2 s.
+      expect([for (final l in segments) l.duration], [5, 5, 2]);
+      expect([for (final l in segments) l.start], [0, 5, 10]);
+      expect(
+        segments.first.source,
+        const GeneratedSource(
+          EffectTexture(EffectType.bubbles, 0.5, 1707, 1920),
+        ),
+      );
+      final first = segments.first;
+      final start = TimelineRenderPlan.evaluateLayer(first, 0);
+      expect((start.x, start.y, start.w, start.h), (0, 0, 1920, 2160));
+      final end = TimelineRenderPlan.evaluateLayer(first, 5);
+      expect(end.y, closeTo(-1080, 1e-6));
+      final last = TimelineRenderPlan.evaluateLayer(segments.last, 2);
+      expect(last.y, closeTo(-1080 * 2 / 5, 1e-6));
+    });
+
+    test('marine snow falls, so it starts one period up', () {
+      final plan = _compile([
+        _photo('A', seconds: 4, effects: [ClipEffect(EffectType.marineSnow)]),
+      ]);
+      final snow = _layer(plan, 'A.fx0-marineSnow.0');
+      expect(TimelineRenderPlan.evaluateLayer(snow, 0).y, closeTo(-1080, 1e-6));
+      expect(
+        TimelineRenderPlan.evaluateLayer(snow, 4).y,
+        closeTo(-1080 * (1 - 4 / 16), 1e-6),
+      );
+    });
+
+    test('depth gradient and light leak are canvas layers', () {
+      final plan = _compile([
+        _photo(
+          'A',
+          seconds: 3,
+          effects: [
+            ClipEffect(EffectType.depthGradient),
+            ClipEffect(EffectType.lightLeak),
+          ],
+        ),
+      ]);
+      final depth = _layer(plan, 'A.fx0-depthGradient');
+      expect(
+        depth.source,
+        const GeneratedSource(
+          EffectTexture(EffectType.depthGradient, 0.5, 1920, 1080),
+        ),
+      );
+      final leak = _layer(plan, 'A.fx1-lightLeak');
+      final k = TimelineRenderPlan.evaluateLayer(leak, 0);
+      expect(k.w, closeTo(1920 * 1.3, 1e-6));
+      expect(leak.keys.length, greaterThan(2));
+    });
+
+    test('camera shake zooms enough to hide its largest offset', () {
+      final plan = _compile([
+        _photo(
+          'A',
+          seconds: 3,
+          effects: [ClipEffect(EffectType.shake, intensity: 1)],
+        ),
+      ]);
+      final keys = plan.clips.single.keys;
+      expect(keys.length, greaterThan(20));
+      for (final k in keys) {
+        final margin = (k.scale - 1) / 2;
+        expect(k.x.abs(), lessThanOrEqualTo(margin * 1920 + 1e-6));
+        expect(k.y.abs(), lessThanOrEqualTo(margin * 1080 + 1e-6));
+      }
+    });
+
+    test('pulse beats once a second and push-in settles after 0.8 s', () {
+      final pulse = _compile([
+        _photo(
+          'A',
+          seconds: 3,
+          effects: [ClipEffect(EffectType.pulse, intensity: 1)],
+        ),
+      ]).clips.single.keys;
+      final at0 = pulse.firstWhere((k) => k.t == 0);
+      final atHalf = pulse.firstWhere((k) => (k.t - 0.5).abs() < 1e-9);
+      expect(at0.scale, closeTo(1.06, 1e-9));
+      expect(atHalf.scale, closeTo(1, 1e-9));
+
+      final push = _compile([
+        _photo(
+          'A',
+          seconds: 3,
+          effects: [ClipEffect(EffectType.pushIn, intensity: 1)],
+        ),
+      ]).clips.single.keys;
+      expect(push.first.scale, closeTo(1, 1e-9));
+      expect(push.last.scale, closeTo(1.25, 1e-9));
+      expect(push.last.t, 3);
+    });
+
     test('caustics drift diagonally and bounce inside the margin', () {
       final plan = _compile([
         _photo('A', seconds: 30, effects: [ClipEffect(EffectType.caustics)]),

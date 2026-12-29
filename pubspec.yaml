@@ -1,7 +1,7 @@
 name: aqua_recover
 description: Cross-platform on-device underwater photo and video color recovery app for Android, iOS, macOS, and Windows.
 publish_to: 'none'
-version: 1.7.0+20
+version: 1.8.0+21
 
 environment:
   sdk: '>=3.8.0 <4.0.0'
@@ -18,13 +18,13 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   archive: ^4.0.9
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^2.0.0
   file_picker: ^13.1.0
   image_picker: ^1.2.3
   image_picker_android: ^0.8.13+19
-  image_picker_platform_interface: ^2.11.1
+  image_picker_platform_interface: ^2.11.2
   intl: ^0.20.2
-  image: ^4.9.2
+  image: ^4.12.0
   path: ^1.9.0
   path_provider: ^2.1.6
   photo_manager: ^3.12.0

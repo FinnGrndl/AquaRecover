@@ -167,7 +167,6 @@
   "previewFillLabel": "Fill",
   "previewFillAction": "Fill preview area",
   "previewFitAction": "Fit entire image",
-  "startTagline": "Private, on-device restoration",
   "importHeroTitle": "Restore underwater color",
   "importHeroTitleQueue": "Add or open media",
   "importHeroBody": "Choose one photo or video to edit. Select several to prepare one batch, then export everything with one confirmation.",
@@ -1377,6 +1376,21 @@
   "effectStrobe": "Strobe Flash",
   "effectSwell": "Swell",
   "effectDrift": "Slow Drift",
+  "effectWarm": "Warm",
+  "effectCool": "Cool",
+  "effectNoir": "Noir",
+  "effectVintage": "Vintage",
+  "effectOceanDuotone": "Ocean Duotone",
+  "effectCoralPop": "Coral Pop",
+  "effectTropical": "Tropical Water",
+  "effectNightDive": "Night Dive",
+  "effectBubbles": "Bubbles",
+  "effectMarineSnow": "Marine Snow",
+  "effectDepthGradient": "Depth Gradient",
+  "effectLightLeak": "Light Leak",
+  "effectShake": "Camera Shake",
+  "effectPulse": "Pulse",
+  "effectPushIn": "Push In",
   "aspectLandscape": "Landscape 16:9",
   "aspectPortrait": "Portrait 9:16",
   "aspectSquare": "Square 1:1",
@@ -1795,7 +1809,7 @@
   "trimStart": "Trim start",
   "trimEnd": "Trim end",
   "dragSideways": "Drag sideways",
-  "overlayLayerN": "Overlay layer {index}",
+  "overlayLayerN": "Overlay track {index}",
   "@overlayLayerN": {
     "placeholders": {
       "index": {
@@ -1803,10 +1817,70 @@
       }
     }
   },
-  "audioLaneN": "Audio lane {index}",
+  "audioLaneN": "Audio track {index}",
   "@audioLaneN": {
     "placeholders": {
       "index": {
+        "type": "int"
+      }
+    }
+  },
+  "addVideoTrack": "Add an empty video track",
+  "addAudioTrack": "Add an empty audio track",
+  "trackOptionsHint": "Shows the track's options",
+  "trackMute": "Mute track",
+  "trackUnmute": "Unmute track",
+  "trackHide": "Hide track",
+  "trackShow": "Show track",
+  "trackLock": "Lock track",
+  "trackUnlock": "Unlock track",
+  "trackRenameTitle": "Rename track",
+  "trackVolume": "Track volume",
+  "trackMoveUp": "Move track up",
+  "trackMoveDown": "Move track down",
+  "trackDelete": "Delete track",
+  "trackStateMuted": "muted",
+  "trackStateHidden": "hidden",
+  "trackStateLocked": "locked",
+  "trackItemCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@trackItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "videoTrackN": "Video track {index}",
+  "@videoTrackN": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "trackAddTitle": "Add a track",
+  "trackAddVideo": "Video track",
+  "trackAddOverlay": "Overlay track",
+  "trackAddMediaHere": "Add photo or video here",
+  "trackAddTitleHere": "Add text here",
+  "trackAddAudioHere": "Add audio here",
+  "trackAddVideoAbove": "Add video track above",
+  "trackAddVideoBelow": "Add video track below",
+  "trackAddOverlayAbove": "Add overlay track above",
+  "trackAddOverlayBelow": "Add overlay track below",
+  "trackAddAudioAbove": "Add audio track above",
+  "trackAddAudioBelow": "Add audio track below",
+  "magnetOn": "Magnet on: clips on each track stay end to end",
+  "magnetOff": "Magnet off: clips stay where you put them",
+  "magnetLabel": "Magnet",
+  "trackEmpty": "Empty track",
+  "trackDeleteConfirm": "Delete {name} with {count, plural, =1{its item} other{its {count} items}}?",
+  "@trackDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
         "type": "int"
       }
     }
@@ -1884,7 +1958,6 @@
     }
   },
   "deleteMovieBody": "Only the movie project is removed. Your photos, clips, and exported movies stay.",
-  "madeOnThisDevice": "Made on this device",
   "movieCount": "{count, plural, =1{1 movie} other{{count} movies}}",
   "@movieCount": {
     "placeholders": {
@@ -1896,6 +1969,59 @@
   "newMovie": "New movie",
   "turnDiveIntoMovie": "Turn a dive into a movie",
   "turnDiveIntoMovieBody": "Line up photos and clips, give each the color it needs, and export a movie without leaving this device.",
+  "autoEditMovie": "Cut to music",
+  "autoEditMovieBody": "Pick photos, clips, and a song. AquaRecover cuts them to the beat, adds a short intro, and opens the movie for editing.",
+  "autoEditTitle": "Movie to the beat",
+  "autoEditMediaCount": "{count, plural, one{1 photo or clip} other{{count} photos and clips}}",
+  "@autoEditMediaCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "autoEditSongStep": "Now choose a song",
+  "autoEditSongStepBody": "{count, plural, one{1 photo or clip is ready. AquaRecover cuts it to the beat of the song you pick next.} other{{count} photos and clips are ready. AquaRecover cuts them to the beat of the song you pick next.}}",
+  "@autoEditSongStepBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "autoEditChooseSong": "Choose song",
+  "autoEditIntroTitle": "Intro title",
+  "autoEditIntroSubtitle": "Second line",
+  "autoEditPace": "Cuts",
+  "autoEditPaceCalm": "Calm",
+  "autoEditPaceBalanced": "Medium",
+  "autoEditPaceFast": "Fast",
+  "autoEditLength": "Length",
+  "autoEditLengthMedia": "All media",
+  "autoEditLengthSeconds": "{seconds} s",
+  "@autoEditLengthSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "autoEditLengthSong": "Whole song",
+  "autoEditCreate": "Create movie",
+  "autoEditAnalysing": "Finding the beat…",
+  "autoEditNoBeat": "No beat found",
+  "autoEditNoBeatBody": "The song could not be read on this device, so the cuts follow a steady 120 BPM. You can move them in the editor.",
+  "autoEditSkipped": "Not everything fits",
+  "autoEditSkippedBody": "{count, plural, one{The song is too short for 1 photo or clip. Choose Whole song or a longer song to use everything.} other{The song is too short for {count} photos and clips. Choose Whole song or a longer song to use everything.}}",
+  "@autoEditSkippedBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "autoEditFailed": "Could not make the movie",
+  "autoEditNoMedia": "None of the chosen files can go in a movie.",
   "recent": "Recent",
   "swipeToDeleteMovie": "Swipe left or touch and hold a movie to delete it.",
   "open": "Open",
@@ -1924,5 +2050,27 @@
   "moveDown": "Move down",
   "makeLarger": "Make larger",
   "makeSmaller": "Make smaller",
-  "rotateClockwise": "Rotate clockwise"
+  "rotateClockwise": "Rotate clockwise",
+  "introGotIt": "Got it",
+  "introReplayHint": "To see this again, tap the info button on the start screen and choose “Quick Tour”.",
+  "introMovieTitle": "How the movie editor works",
+  "introMovieTimelineTitle": "Scrub the timeline",
+  "introMovieTimelineBody": "Drag the timeline to move through your movie. The white line is the playhead. Pinch or use the magnifiers to zoom.",
+  "introMovieClipsTitle": "Edit a clip",
+  "introMovieClipsBody": "Tap a clip to trim or split it, change its speed or adjust its color. The tools for it appear at the bottom.",
+  "introMovieTracksTitle": "Tracks above and below",
+  "introMovieTracksBody": "Video tracks for picture in picture sit above the main track, audio tracks for music and sound below it. The small “+” on the left adds a track; tap a track header to mute, hide or lock it.",
+  "introMovieEffectsTitle": "Effects and transitions",
+  "introMovieEffectsBody": "Give clips effects such as bubbles or marine snow. The small button between two clips sets a transition.",
+  "introMovieExportTitle": "Export when you are ready",
+  "introMovieExportBody": "Changes save on their own. The button at the top right exports the movie as an MP4, right on this device.",
+  "introLogbookTitle": "Your dive logbook",
+  "introLogbookImportTitle": "Bring in your dives",
+  "introLogbookImportBody": "Import UDDF, Subsurface or Garmin FIT files with “…”, or add a dive by hand with “+”.",
+  "introLogbookMapTitle": "List, map and statistics",
+  "introLogbookMapBody": "Switch between your dives and the map of your sites. The chart button shows your statistics.",
+  "introLogbookMediaTitle": "Photos belong to their dive",
+  "introLogbookMediaBody": "“Link photos by capture time” in “…” matches your photos and videos to the right dive. From a dive you can edit them or make a movie.",
+  "introLogbookSyncTitle": "The same logbook on every device",
+  "introLogbookSyncBody": "“Sync and backup” in “…” keeps one file in your own cloud storage. No account, no server."
 }

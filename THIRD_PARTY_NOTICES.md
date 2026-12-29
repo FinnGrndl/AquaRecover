@@ -5,19 +5,19 @@ license texts are registered by Flutter and can be opened from **About >
 Licenses** inside the app. The resolved versions in `pubspec.lock` are the
 authoritative dependency list for a build.
 
-Direct dependencies in version 1.7.0:
+Direct dependencies in version 1.8.0:
 
 | Component | Resolved version | License |
 | --- | ---: | --- |
 | Flutter SDK | 3.44.1 | BSD-3-Clause; the engine's third-party components are in the same in-app list |
-| archive | 4.0.9 | MIT |
-| cupertino_icons | 1.0.9 | MIT |
+| archive | 4.8.3 | MIT |
+| cupertino_icons | 2.0.0 | MIT |
 | file_picker | 13.1.0 | MIT |
 | flutter_map | 8.3.2 | BSD-3-Clause |
-| image | 4.9.2 | MIT; derived codecs include Apache-2.0 and BSD-3-Clause material |
+| image | 4.15.1 | MIT; derived codecs include Apache-2.0 and BSD-3-Clause material |
 | image_picker | 1.2.3 | BSD-3-Clause; bundled Android code also includes Apache-2.0 material |
 | image_picker_android | 0.8.13+19 | BSD-3-Clause; includes Apache-2.0 material |
-| image_picker_platform_interface | 2.11.1 | BSD-3-Clause |
+| image_picker_platform_interface | 2.11.2 | BSD-3-Clause |
 | intl | 0.20.2 | BSD-3-Clause |
 | latlong2 | 0.10.1 | Apache-2.0 |
 | path | 1.9.1 | BSD-3-Clause |

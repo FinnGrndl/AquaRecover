@@ -57,16 +57,17 @@ class GlassNavigationBar extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-        Text(
-          subtitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: textStyle.copyWith(
-            color: CupertinoColors.white.withValues(alpha: .86),
-            fontSize: 12,
+        if (subtitle.isNotEmpty)
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: textStyle.copyWith(
+              color: CupertinoColors.white.withValues(alpha: .86),
+              fontSize: 12,
+            ),
           ),
-        ),
       ],
     );
     if (onTitlePressed != null) {
@@ -85,14 +86,29 @@ class GlassNavigationBar extends StatelessWidget {
     // and subtitle never spill out of it.
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: maxTextScale,
-      child: _bar(titleBlock),
+      child: Builder(builder: (context) => _bar(context, titleBlock)),
     );
+  }
+
+  /// Like the system back button, a title too long for the capsule becomes
+  /// “Back” instead of being cut to a few letters.
+  String _fittingLabel(BuildContext context, TextStyle style, double width) {
+    if (!showBackChevron) return leadingLabel;
+    final painter = TextPainter(
+      text: TextSpan(text: leadingLabel, style: style),
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final fits = painter.width <= width;
+    painter.dispose();
+    return fits ? leadingLabel : context.l10n.back;
   }
 
   /// The largest text scale the bar's labels follow.
   static const maxTextScale = 1.1;
 
-  Widget _bar(Widget titleBlock) {
+  Widget _bar(BuildContext context, Widget titleBlock) {
     return SizedBox(
       height: 48,
       child: Stack(
@@ -136,15 +152,27 @@ class GlassNavigationBar extends StatelessWidget {
                         const SizedBox(width: 3),
                       ],
                       Flexible(
-                        child: Text(
-                          leadingLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: CupertinoColors.white.withValues(
-                              alpha: onLeadingPressed == null ? .38 : 1,
-                            ),
-                          ),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final style = CupertinoTheme.of(context)
+                                .textTheme
+                                .textStyle
+                                .copyWith(
+                                  color: CupertinoColors.white.withValues(
+                                    alpha: onLeadingPressed == null ? .38 : 1,
+                                  ),
+                                );
+                            return Text(
+                              _fittingLabel(
+                                context,
+                                style,
+                                constraints.maxWidth,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: style,
+                            );
+                          },
                         ),
                       ),
                     ],

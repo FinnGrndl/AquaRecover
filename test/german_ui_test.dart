@@ -34,8 +34,8 @@ void main() {
         _window(tester, textScale);
         await tester.pumpWidget(_german(const EditorPage()));
         await tester.pump();
-        expect(find.text(de.startTagline), findsOneWidget);
-        expect(find.text('Private, on-device restoration'), findsNothing);
+        expect(find.text(de.importFiles), findsOneWidget);
+        expect(find.text('Import Files'), findsNothing);
         expect(tester.takeException(), isNull);
       });
 

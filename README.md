@@ -129,6 +129,15 @@ editor and fits a phone held in portrait:
 Tap the open tab again to fold its panel away and give the viewer more room.
 Swipe left on a movie in the list to delete it.
 
+**Cut to music** (the note button next to **New movie**) asks for photos and
+clips, then a song, then pace, length, format, and an intro title. AquaRecover
+finds the song's beat on the device, cuts every shot on a beat, opens with a
+short title intro while the song gets going, ends on a bar, and fades picture
+and music out together. The movie then opens in the editor like any other, so
+every shot, the title, and the song can still be changed. Songs are decoded
+with the platform's own media framework (ffmpeg on Windows); nothing is
+uploaded.
+
 **Make a movie from N items** on the start screen turns the current queue into a
 movie and keeps the grade and look each item already has. Projects save
 automatically, support undo and redo, and reference media in place.
@@ -309,7 +318,7 @@ contains the Android APK, Windows installer, and signed macOS disk image. iOS
 builds are distributed through TestFlight while store preparation is in
 progress.
 
-Current source version: `1.7.0+20`.
+Current source version: `1.8.0+21`.
 
 To run from source with the same Flutter toolchain used by CI:
 

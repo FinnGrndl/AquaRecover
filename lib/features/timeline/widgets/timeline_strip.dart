@@ -11,6 +11,7 @@ import '../../../core/timeline/timeline_project.dart';
 import '../timeline_controller.dart';
 import '../timeline_theme.dart';
 import 'tools/transition_panel.dart';
+import 'track_options_sheet.dart';
 import '../../../shared/widgets/app_tooltip.dart';
 import '../../../shared/widgets/mouse_drag_scroll.dart';
 import '../../../l10n/timeline_labels.dart';
@@ -54,6 +55,11 @@ class TimelineStrip extends StatefulWidget {
     this.onAddAudio,
     this.onJunction,
     this.activeJunction,
+    this.viewportHeight,
+    this.onAddMediaToTrack,
+    this.onAddTitleToTrack,
+    this.onAddAudioToTrack,
+    this.onMoveClipToTrack,
   });
 
   final TimelineController controller;
@@ -76,12 +82,30 @@ class TimelineStrip extends StatefulWidget {
   /// The junction whose Transition panel is open.
   final int? activeJunction;
 
+  /// Height the strip may take. When its tracks need more, it scrolls
+  /// vertically instead of shrinking to the thin overview.
+  final double? viewportHeight;
+
+  /// "Add media here", "Add text here", and "Add audio here" in a track's
+  /// menu, with the track's lane.
+  final ValueChanged<int>? onAddMediaToTrack;
+  final ValueChanged<int>? onAddTitleToTrack;
+  final ValueChanged<int>? onAddAudioToTrack;
+
+  /// A main clip dropped onto a video track lane (or past the last one for
+  /// a new track) at timeline time `start`. Without it the strip moves the
+  /// clip itself, assuming 16:9 media.
+  final void Function(String clipId, int lane, double start)? onMoveClipToTrack;
+
+  /// Smallest height that shows the full strip with no extra tracks; below
+  /// it only the thin overview fits.
+  static double get minFullHeight => heightFor(overlayLanes: 0, audioLanes: 0);
   static const rulerHeight = 22.0;
   static const mainHeight = 56.0;
   static const overlayHeight = 36.0;
   static const audioHeight = 30.0;
   static const compactHeight = 8.0;
-  static const leadingWidth = 32.0;
+  static const leadingWidth = 40.0;
 
   static double _gap(bool compact) => compact ? 3 : 4;
 
@@ -110,8 +134,8 @@ class TimelineStrip extends StatefulWidget {
   /// Height for [project]'s lanes.
   static double heightOf(TimelineProject project, {bool compact = false}) =>
       heightFor(
-        overlayLanes: project.overlays.map((o) => o.lane).toSet().length,
-        audioLanes: project.audioClips.map((a) => a.lane).toSet().length,
+        overlayLanes: project.videoTracks.length,
+        audioLanes: project.audioTracks.length,
         compact: compact,
       );
 
@@ -175,7 +199,18 @@ class _TimelineStripState extends State<TimelineStrip> {
   // Reordering the main track.
   int? _reorderFrom;
   double _reorderX = 0;
+  double _reorderY = 0;
   int? _reorderTo;
+
+  /// While a main clip is dragged off the main track: the video lane it
+  /// would land on (`_overlayLanes` for a new track).
+  int? _clipToLane;
+
+  /// While an overlay is dragged onto the main track: where it would go.
+  int? _toMainIndex;
+
+  final _vertical = ScrollController();
+  bool _verticalPlaced = false;
 
   TimelineController get _controller => widget.controller;
   double get _pps => _zoom.value;
@@ -213,6 +248,7 @@ class _TimelineStripState extends State<TimelineStrip> {
     _zoom.removeListener(_onZoom);
     if (widget.zoom == null) _zoom.dispose();
     _scroll.dispose();
+    _vertical.dispose();
     super.dispose();
   }
 
@@ -249,10 +285,8 @@ class _TimelineStripState extends State<TimelineStrip> {
   // Geometry
   // -------------------------------------------------------------------
 
-  int get _overlayLanes =>
-      _controller.project.overlays.map((o) => o.lane).toSet().length;
-  int get _audioLanes =>
-      _controller.project.audioClips.map((a) => a.lane).toSet().length;
+  int get _overlayLanes => _controller.project.videoTracks.length;
+  int get _audioLanes => _controller.project.audioTracks.length;
 
   /// Overlay rows, counting the empty lane a full strip keeps on top.
   int get _overlaySlots => _overlayLanes + (_compact ? 0 : 1);
@@ -301,6 +335,20 @@ class _TimelineStripState extends State<TimelineStrip> {
     final y = _local(details.globalPosition).dy;
     int lane;
     var newLane = false;
+    // Over the main track, a photo or video asks to join it.
+    final overMain =
+        item.kind == _ItemKind.overlay &&
+        y >= _mainTop &&
+        y <= _mainTop + TimelineStrip.mainHeight &&
+        _controller.canMoveToMain(item.id);
+    final toMain = overMain
+        ? _insertionIndex(_local(details.globalPosition).dx, _half)
+        : null;
+    if (toMain != _toMainIndex) setState(() => _toMainIndex = toMain);
+    if (overMain) {
+      _controller.moveItem(item.id, start: snap.start, resolveConflicts: false);
+      return;
+    }
     if (item.kind == _ItemKind.overlay) {
       final n = _overlayLanes;
       final row = ((y - TimelineStrip.rulerHeight) / (_overlayH + _gap))
@@ -337,13 +385,31 @@ class _TimelineStripState extends State<TimelineStrip> {
   void _moveEnd() {
     final id = _moveId;
     if (id == null) return;
-    _controller.moveItem(id);
+    final toMain = _toMainIndex;
+    if (toMain != null) {
+      _controller.moveOverlayToMain(id, toMain);
+    } else {
+      _controller.moveItem(id);
+    }
     _controller.endGesture();
     setState(() {
       _moveId = null;
       _snappedTo = null;
       _dropNewLane = false;
+      _toMainIndex = null;
     });
+  }
+
+  double _half = 0;
+
+  /// The video lane at strip height [y], `_overlayLanes` above the top
+  /// track, or `null` when [y] is not above the main track.
+  int? _videoLaneAt(double y) {
+    if (y >= _mainTop - 2) return null;
+    final row = ((y - TimelineStrip.rulerHeight) / (_overlayH + _gap)).floor();
+    final slot = _overlaySlots - 1 - row;
+    if (row < 0 || slot >= _overlayLanes) return _overlayLanes;
+    return slot.clamp(0, _overlayLanes);
   }
 
   // -------------------------------------------------------------------
@@ -415,6 +481,7 @@ class _TimelineStripState extends State<TimelineStrip> {
     final project = _controller.project;
     final layout = _controller.layout;
     final half = constraints.maxWidth / 2;
+    _half = half;
     final contentWidth = layout.duration * _pps;
     final height = TimelineStrip.heightOf(project, compact: _compact);
     final selection = _controller.selection;
@@ -441,6 +508,113 @@ class _TimelineStripState extends State<TimelineStrip> {
       ),
     );
 
+    // A faint band per track, so an empty track still shows where it is.
+    // One child for all bands, so adding or dropping a track mid-drag does
+    // not shift the items' places in the stack and lose the gesture.
+    if (!_compact) {
+      // The track's name sits at the band's start, where items leave room.
+      // A tap on the band, beside the items, opens the track's menu.
+      // A name peeking out from behind a lane's first item reads as a
+      // stray clip, so only empty lanes show it; the header still names it.
+      bool used(TrackKind kind, int lane) => kind == TrackKind.video
+          ? project.overlays.any((o) => o.lane == lane)
+          : project.audioClips.any((a) => a.lane == lane);
+      Widget band(
+        double top,
+        double h,
+        bool dim,
+        String label,
+        TrackKind kind,
+        int lane,
+      ) {
+        final name = used(kind, lane) ? '' : label;
+        return Positioned(
+          left: half,
+          // On to where the strip stops scrolling, so the empty room after
+          // a short movie opens the menu too.
+          width: math.max(contentWidth + half, 1),
+          top: top,
+          height: h,
+          child: GestureDetector(
+            key: Key('timeline_band_${kind.name}_$lane'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _trackMenu(kind, lane),
+            onLongPress: () => _trackMenu(kind, lane),
+            onSecondaryTap: () => _trackMenu(kind, lane),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: dim ? const Color(0x06ffffff) : const Color(0x0dffffff),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.clip,
+                      softWrap: false,
+                      style: const TextStyle(
+                        color: Color(0x66ffffff),
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      children.add(
+        Positioned.fill(
+          child: IgnorePointer(
+            ignoring: _moveId != null || _reorderFrom != null,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                for (var lane = 0; lane < _overlayLanes; lane++)
+                  band(
+                    _overlayTop(lane),
+                    _overlayH,
+                    project.videoTrack(lane).hidden ||
+                        project.videoTrack(lane).locked,
+                    trackLabel(
+                      context,
+                      TrackKind.video,
+                      lane,
+                      project.videoTrack(lane),
+                      project.videoTracks,
+                    ),
+                    TrackKind.video,
+                    lane,
+                  ),
+                for (var lane = 0; lane < _audioLanes; lane++)
+                  band(
+                    _audioTop(lane),
+                    _audioH,
+                    project.audioTrack(lane).muted ||
+                        project.audioTrack(lane).locked,
+                    trackLabel(
+                      context,
+                      TrackKind.audio,
+                      lane,
+                      project.audioTrack(lane),
+                      project.audioTracks,
+                    ),
+                    TrackKind.audio,
+                    lane,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     // Main track.
     for (final entry in layout.entries) {
       final item = _Item(
@@ -454,11 +628,15 @@ class _TimelineStripState extends State<TimelineStrip> {
       final lifted = _reorderFrom == entry.index;
       final left = half + entry.start * _pps;
       final width = math.max(8.0, entry.duration * _pps);
+      final liftedTop = lifted && _clipToLane != null
+          ? _reorderY - TimelineStrip.mainHeight / 2
+          : _mainTop;
       children.add(
         Positioned(
+          key: ValueKey('clip:${entry.index}'),
           left: lifted ? left + (_reorderX - (left + width / 2)) : left,
           width: width,
-          top: _mainTop,
+          top: liftedTop,
           height: TimelineStrip.mainHeight,
           child: Opacity(
             opacity: lifted ? .75 : 1,
@@ -470,17 +648,43 @@ class _TimelineStripState extends State<TimelineStrip> {
                 setState(() {
                   _reorderFrom = entry.index;
                   _reorderX = _local(d.globalPosition).dx;
+                  _reorderY = _local(d.globalPosition).dy;
                   _reorderTo = entry.index;
+                  _clipToLane = null;
                 });
               },
               onLongPressMoveUpdate: (d) => setState(() {
                 _reorderX = _local(d.globalPosition).dx;
-                _reorderTo = _insertionIndex(_reorderX, half);
+                _reorderY = _local(d.globalPosition).dy;
+                // Dragged up onto a video track, the clip leaves the main
+                // track there.
+                _clipToLane =
+                    _compact || !_controller.canMoveClipToTrack(entry.clip.id)
+                    ? null
+                    : _videoLaneAt(_reorderY);
+                _reorderTo = _clipToLane != null
+                    ? entry.index
+                    : _insertionIndex(_reorderX, half);
               }),
               onLongPressEnd: (_) {
                 final from = _reorderFrom, to = _reorderTo;
-                setState(() => _reorderFrom = _reorderTo = null);
-                if (from != null && to != null && from != to) {
+                final lane = _clipToLane;
+                final start = math.max(
+                  0.0,
+                  (_reorderX - width / 2 - half) / _pps,
+                );
+                setState(() {
+                  _reorderFrom = _reorderTo = null;
+                  _clipToLane = null;
+                });
+                if (lane != null) {
+                  final move = widget.onMoveClipToTrack;
+                  if (move != null) {
+                    move(entry.clip.id, lane, start);
+                  } else {
+                    _controller.moveClipToTrack(entry.clip.id, lane, start);
+                  }
+                } else if (from != null && to != null && from != to) {
                   _controller.reorder(from, to);
                 }
               },
@@ -502,7 +706,53 @@ class _TimelineStripState extends State<TimelineStrip> {
     }
 
     // Reorder insertion marker.
-    if (_reorderFrom != null && _reorderTo != null) {
+    // Where a lifted clip lands on a video track.
+    if (_reorderFrom != null && _clipToLane != null) {
+      final lane = _clipToLane!;
+      children.add(
+        Positioned(
+          left: half - 2000,
+          right: 0,
+          top: lane >= _overlayLanes ? 2 : _overlayTop(lane),
+          height: lane >= _overlayLanes ? 16 : _overlayH,
+          child: IgnorePointer(
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0x1fffffff),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: const Color(0x99ffffff), width: .5),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Where an overlay dropped on the main track goes.
+    if (_toMainIndex != null) {
+      final entries = layout.entries;
+      final t = _toMainIndex! >= entries.length
+          ? (entries.isEmpty ? 0.0 : entries.last.end)
+          : entries[_toMainIndex!].start;
+      children.add(
+        Positioned(
+          left: half + t * _pps - 1.5,
+          width: 3,
+          top: _mainTop - 4,
+          height: TimelineStrip.mainHeight + 8,
+          child: const IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: CupertinoColors.white,
+                borderRadius: BorderRadius.all(Radius.circular(2)),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (_reorderFrom != null && _reorderTo != null && _clipToLane == null) {
       final others = [
         for (final e in layout.entries)
           if (e.index != _reorderFrom) e,
@@ -537,11 +787,15 @@ class _TimelineStripState extends State<TimelineStrip> {
         lane: overlay.lane,
       );
       final selected = selection == TimelineSelection.overlay(overlay.id);
+      final track = project.videoTrack(overlay.lane);
       final left = half + start * _pps;
       final width = math.max(10.0, overlay.duration * _pps);
       final top = _overlayTop(overlay.lane);
+      // Keyed, so markers added mid-drag cannot hand the dragged item's
+      // gesture to another element.
       children.add(
         Positioned(
+          key: ValueKey('overlay:${overlay.id}'),
           left: left,
           width: width,
           top: top,
@@ -549,10 +803,14 @@ class _TimelineStripState extends State<TimelineStrip> {
           child: _movable(
             item,
             selected,
+            locked: track.locked,
+            dimmed: track.hidden,
             _LaneItem(
               key: Key('timeline_overlay_${overlay.id}'),
               color: overlay.kind == OverlayKind.text
                   ? TimelineColors.titleItem
+                  : track.fullFrame
+                  ? TimelineColors.videoTrackItem
                   : TimelineColors.overlayItem,
               icon: switch (overlay.kind) {
                 OverlayKind.text => CupertinoIcons.textformat,
@@ -569,7 +827,8 @@ class _TimelineStripState extends State<TimelineStrip> {
               ),
               selected: selected,
               compact: _compact,
-              muted: overlay.isVideo && overlay.gain <= 0,
+              muted: overlay.isVideo && (overlay.gain <= 0 || track.muted),
+              locked: track.locked,
             ),
           ),
         ),
@@ -590,6 +849,7 @@ class _TimelineStripState extends State<TimelineStrip> {
         lane: audio.lane,
       );
       final selected = selection == TimelineSelection.audio(audio.id);
+      final track = project.audioTrack(audio.lane);
       final left = half + start * _pps;
       final width = math.max(10.0, audio.duration * _pps);
       final top = _audioTop(audio.lane);
@@ -598,6 +858,7 @@ class _TimelineStripState extends State<TimelineStrip> {
           : audio.name;
       children.add(
         Positioned(
+          key: ValueKey('audio:${audio.id}'),
           left: left,
           width: width,
           top: top,
@@ -605,6 +866,8 @@ class _TimelineStripState extends State<TimelineStrip> {
           child: _movable(
             item,
             selected,
+            locked: track.locked,
+            dimmed: track.muted,
             _LaneItem(
               key: Key('timeline_audio_${audio.id}'),
               color: TimelineColors.audioItem,
@@ -621,7 +884,8 @@ class _TimelineStripState extends State<TimelineStrip> {
               ),
               selected: selected,
               compact: _compact,
-              muted: audio.volume <= 0,
+              muted: audio.volume <= 0 || track.muted,
+              locked: track.locked,
             ),
           ),
         ),
@@ -766,7 +1030,7 @@ class _TimelineStripState extends State<TimelineStrip> {
       ),
     );
 
-    return GestureDetector(
+    final strip = GestureDetector(
       onScaleStart: (_) => _scaleStart = _pps,
       onScaleUpdate: (details) {
         if (details.pointerCount < 2) return;
@@ -832,15 +1096,50 @@ class _TimelineStripState extends State<TimelineStrip> {
         ),
       ),
     );
+    final viewport = widget.viewportHeight;
+    if (viewport == null || viewport + 0.5 >= height || _compact) {
+      _verticalPlaced = false;
+      return strip;
+    }
+    // More tracks than room: scroll up and down, starting with the main
+    // track in view.
+    if (!_verticalPlaced) {
+      _verticalPlaced = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_vertical.hasClients) return;
+        final target = _mainTop + TimelineStrip.mainHeight / 2 - viewport / 2;
+        _vertical.jumpTo(
+          target.clamp(0.0, _vertical.position.maxScrollExtent).toDouble(),
+        );
+      });
+    }
+    return SizedBox(
+      height: viewport,
+      child: SingleChildScrollView(
+        key: const Key('timeline_strip_vertical'),
+        controller: _vertical,
+        physics: const ClampingScrollPhysics(),
+        child: strip,
+      ),
+    );
   }
 
-  Widget _movable(_Item item, bool selected, Widget child) {
+  Widget _movable(
+    _Item item,
+    bool selected,
+    Widget child, {
+    bool locked = false,
+    bool dimmed = false,
+  }) {
     Widget result = GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => _controller.select(item.id),
+      onTap: locked ? null : () => _controller.select(item.id),
       child: child,
     );
-    if (selected && !_compact) {
+    if (dimmed || locked) {
+      result = Opacity(opacity: dimmed ? .4 : .65, child: result);
+    }
+    if (selected && !_compact && !locked) {
       result = RawGestureDetector(
         gestures: {
           _ItemDragRecognizer:
@@ -913,21 +1212,98 @@ class _TimelineStripState extends State<TimelineStrip> {
     final project = _controller.project;
     final hasVideo = project.clips.any((c) => c.isVideo);
     final muted = _controller.clipAudioMuted;
-    Widget lane(double top, double height, IconData icon, String label) =>
-        Positioned(
-          left: 0,
-          right: 0,
-          top: top,
-          height: height,
+    Widget lane(double top, double height, TrackKind kind, int index) {
+      final track = _controller.trackAt(kind, index);
+      final name = trackLabel(
+        context,
+        kind,
+        index,
+        track,
+        _controller.tracksOf(kind),
+      );
+      final l10n = context.l10n;
+      final state = [
+        if (track.muted) l10n.trackStateMuted,
+        if (track.hidden) l10n.trackStateHidden,
+        if (track.locked) l10n.trackStateLocked,
+      ];
+      return Positioned(
+        left: 0,
+        right: 0,
+        top: top + height / 2 - math.max(height, 36) / 2,
+        height: math.max(height, 36),
+        child: AppTooltip(
+          message: name,
           child: Semantics(
-            label: label,
-            child: Icon(
-              icon,
-              size: _compact ? 10 : 15,
-              color: TimelineColors.secondaryText,
+            button: true,
+            enabled: true,
+            onTap: () => _trackMenu(kind, index),
+            label: [name, ...state].join(', '),
+            hint: l10n.trackOptionsHint,
+            excludeSemantics: true,
+            child: CupertinoButton(
+              key: Key('timeline_track_${kind.name}_$index'),
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(36, 36),
+              onPressed: () => _trackMenu(kind, index),
+              child: Icon(
+                trackIcon(kind, track),
+                size: 15,
+                color: trackIconColor(track),
+              ),
             ),
           ),
-        );
+        ),
+      );
+    }
+
+    // The "+" beside the empty lane on each side adds an empty track there.
+    Widget addTrack(double top, double height, TrackKind kind) {
+      final label = kind == TrackKind.video
+          ? context.l10n.addVideoTrack
+          : context.l10n.addAudioTrack;
+      return Positioned(
+        left: 0,
+        right: 0,
+        top: top + height / 2 - 18,
+        height: 36,
+        child: AppTooltip(
+          message: label,
+          child: Semantics(
+            button: true,
+            enabled: true,
+            onTap: () => kind == TrackKind.video
+                ? _chooseVideoTrack(context)
+                : _controller.addTrack(kind),
+            label: label,
+            excludeSemantics: true,
+            child: CupertinoButton(
+              key: Key('timeline_add_${kind.name}_track'),
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(36, 36),
+              onPressed: () => kind == TrackKind.video
+                  ? _chooseVideoTrack(context)
+                  : _controller.addTrack(kind),
+              child: Container(
+                width: 26,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: TimelineColors.fill,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: TimelineColors.stroke),
+                ),
+                child: const Icon(
+                  CupertinoIcons.add,
+                  size: 14,
+                  color: TimelineColors.secondaryText,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     final overlays = _overlayLanes;
     final audios = _audioLanes;
     return Stack(
@@ -935,19 +1311,11 @@ class _TimelineStripState extends State<TimelineStrip> {
       children: [
         if (!_compact) ...[
           for (var lane0 = 0; lane0 < overlays; lane0++)
-            lane(
-              _overlayTop(lane0),
-              _overlayH,
-              CupertinoIcons.square_on_square,
-              context.l10n.overlayLayerN(lane0 + 1),
-            ),
+            lane(_overlayTop(lane0), _overlayH, TrackKind.video, lane0),
           for (var lane0 = 0; lane0 < audios; lane0++)
-            lane(
-              _audioTop(lane0),
-              _audioH,
-              CupertinoIcons.music_note,
-              context.l10n.audioLaneN(lane0 + 1),
-            ),
+            lane(_audioTop(lane0), _audioH, TrackKind.audio, lane0),
+          addTrack(_overlayTop(overlays), _overlayH, TrackKind.video),
+          addTrack(_audioTop(audios), _audioH, TrackKind.audio),
         ],
         Positioned(
           left: -6,
@@ -1003,6 +1371,25 @@ class _TimelineStripState extends State<TimelineStrip> {
       ],
     );
   }
+
+  void _trackMenu(TrackKind kind, int lane) => showTrackOptions(
+    context,
+    _controller,
+    kind,
+    lane,
+    onAddMedia: widget.onAddMediaToTrack,
+    onAddTitle: widget.onAddTitleToTrack,
+    onAddAudio: widget.onAddAudioToTrack,
+  );
+
+  /// The top "+": a video track whose clips fill the frame, or an overlay
+  /// track for pictures in the picture.
+  Future<void> _chooseVideoTrack(BuildContext context) =>
+      chooseVideoTrackKind(context).then((fullFrame) {
+        if (fullFrame != null) {
+          _controller.addTrack(TrackKind.video, fullFrame: fullFrame);
+        }
+      });
 
   static String _overlayKindName(
     AppLocalizations l10n,
@@ -1183,6 +1570,7 @@ class _LaneItem extends StatelessWidget {
     required this.selected,
     required this.compact,
     this.muted = false,
+    this.locked = false,
   });
 
   final Color color;
@@ -1192,6 +1580,7 @@ class _LaneItem extends StatelessWidget {
   final bool selected;
   final bool compact;
   final bool muted;
+  final bool locked;
 
   @override
   Widget build(BuildContext context) {
@@ -1235,6 +1624,12 @@ class _LaneItem extends StatelessWidget {
                     const Icon(
                       CupertinoIcons.speaker_slash,
                       size: 12,
+                      color: TimelineColors.text,
+                    ),
+                  if (locked)
+                    const Icon(
+                      CupertinoIcons.lock_fill,
+                      size: 11,
                       color: TimelineColors.text,
                     ),
                 ],

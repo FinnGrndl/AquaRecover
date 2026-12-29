@@ -219,6 +219,42 @@ void main() {
       expect(png.meanAlpha(0, 60), greaterThan(png.meanAlpha(200, 234)));
     });
 
+    test('bubbles and marine snow repeat after half the height', () async {
+      for (final type in [EffectType.bubbles, EffectType.marineSnow]) {
+        final png = await _Png.decode(
+          await rasterizeEffectTexture(type, 1, 240, 400),
+        );
+        expect(png.maxAlpha, greaterThan(60), reason: type.id);
+        var differing = 0;
+        for (var y = 0; y < 200; y++) {
+          for (var x = 0; x < 240; x++) {
+            if ((png.alpha(x, y) - png.alpha(x, y + 200)).abs() > 24) {
+              differing++;
+            }
+          }
+        }
+        // Anti-aliasing may differ by a pixel; the pattern must not.
+        expect(differing, lessThan(240 * 200 * 0.01), reason: type.id);
+      }
+    });
+
+    test('depth gradient darkens towards the bottom', () async {
+      final png = await _Png.decode(
+        await rasterizeEffectTexture(EffectType.depthGradient, 1, 64, 200),
+      );
+      expect(png.meanAlpha(180, 200), greaterThan(150));
+      expect(png.meanAlpha(80, 90), lessThan(30));
+      expect(png.channel(10, 199, 2), greaterThan(png.channel(10, 199, 0)));
+    });
+
+    test('light leak glows warm in the upper left', () async {
+      final png = await _Png.decode(
+        await rasterizeEffectTexture(EffectType.lightLeak, 1, 320, 180),
+      );
+      expect(png.alpha(58, 40), greaterThan(png.alpha(200, 170)));
+      expect(png.channel(58, 40, 0), greaterThan(png.channel(58, 40, 2)));
+    });
+
     test('caustics are fast, white, and stronger at the top', () async {
       final watch = Stopwatch()..start();
       final bytes = await rasterizeEffectTexture(

@@ -455,9 +455,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get previewFitAction => 'Fit entire image';
 
   @override
-  String get startTagline => 'Private, on-device restoration';
-
-  @override
   String get importHeroTitle => 'Restore underwater color';
 
   @override
@@ -2204,6 +2201,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get effectDrift => 'Slow Drift';
 
   @override
+  String get effectWarm => 'Warm';
+
+  @override
+  String get effectCool => 'Cool';
+
+  @override
+  String get effectNoir => 'Noir';
+
+  @override
+  String get effectVintage => 'Vintage';
+
+  @override
+  String get effectOceanDuotone => 'Ocean Duotone';
+
+  @override
+  String get effectCoralPop => 'Coral Pop';
+
+  @override
+  String get effectTropical => 'Tropical Water';
+
+  @override
+  String get effectNightDive => 'Night Dive';
+
+  @override
+  String get effectBubbles => 'Bubbles';
+
+  @override
+  String get effectMarineSnow => 'Marine Snow';
+
+  @override
+  String get effectDepthGradient => 'Depth Gradient';
+
+  @override
+  String get effectLightLeak => 'Light Leak';
+
+  @override
+  String get effectShake => 'Camera Shake';
+
+  @override
+  String get effectPulse => 'Pulse';
+
+  @override
+  String get effectPushIn => 'Push In';
+
+  @override
   String get aspectLandscape => 'Landscape 16:9';
 
   @override
@@ -2918,12 +2960,138 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String overlayLayerN(int index) {
-    return 'Overlay layer $index';
+    return 'Overlay track $index';
   }
 
   @override
   String audioLaneN(int index) {
-    return 'Audio lane $index';
+    return 'Audio track $index';
+  }
+
+  @override
+  String get addVideoTrack => 'Add an empty video track';
+
+  @override
+  String get addAudioTrack => 'Add an empty audio track';
+
+  @override
+  String get trackOptionsHint => 'Shows the track\'s options';
+
+  @override
+  String get trackMute => 'Mute track';
+
+  @override
+  String get trackUnmute => 'Unmute track';
+
+  @override
+  String get trackHide => 'Hide track';
+
+  @override
+  String get trackShow => 'Show track';
+
+  @override
+  String get trackLock => 'Lock track';
+
+  @override
+  String get trackUnlock => 'Unlock track';
+
+  @override
+  String get trackRenameTitle => 'Rename track';
+
+  @override
+  String get trackVolume => 'Track volume';
+
+  @override
+  String get trackMoveUp => 'Move track up';
+
+  @override
+  String get trackMoveDown => 'Move track down';
+
+  @override
+  String get trackDelete => 'Delete track';
+
+  @override
+  String get trackStateMuted => 'muted';
+
+  @override
+  String get trackStateHidden => 'hidden';
+
+  @override
+  String get trackStateLocked => 'locked';
+
+  @override
+  String trackItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoTrackN(int index) {
+    return 'Video track $index';
+  }
+
+  @override
+  String get trackAddTitle => 'Add a track';
+
+  @override
+  String get trackAddVideo => 'Video track';
+
+  @override
+  String get trackAddOverlay => 'Overlay track';
+
+  @override
+  String get trackAddMediaHere => 'Add photo or video here';
+
+  @override
+  String get trackAddTitleHere => 'Add text here';
+
+  @override
+  String get trackAddAudioHere => 'Add audio here';
+
+  @override
+  String get trackAddVideoAbove => 'Add video track above';
+
+  @override
+  String get trackAddVideoBelow => 'Add video track below';
+
+  @override
+  String get trackAddOverlayAbove => 'Add overlay track above';
+
+  @override
+  String get trackAddOverlayBelow => 'Add overlay track below';
+
+  @override
+  String get trackAddAudioAbove => 'Add audio track above';
+
+  @override
+  String get trackAddAudioBelow => 'Add audio track below';
+
+  @override
+  String get magnetOn => 'Magnet on: clips on each track stay end to end';
+
+  @override
+  String get magnetOff => 'Magnet off: clips stay where you put them';
+
+  @override
+  String get magnetLabel => 'Magnet';
+
+  @override
+  String get trackEmpty => 'Empty track';
+
+  @override
+  String trackDeleteConfirm(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'its $count items',
+      one: 'its item',
+    );
+    return 'Delete $name with $_temp0?';
   }
 
   @override
@@ -2995,9 +3163,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only the movie project is removed. Your photos, clips, and exported movies stay.';
 
   @override
-  String get madeOnThisDevice => 'Made on this device';
-
-  @override
   String movieCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3017,6 +3182,113 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get turnDiveIntoMovieBody =>
       'Line up photos and clips, give each the color it needs, and export a movie without leaving this device.';
+
+  @override
+  String get autoEditMovie => 'Cut to music';
+
+  @override
+  String get autoEditMovieBody =>
+      'Pick photos, clips, and a song. AquaRecover cuts them to the beat, adds a short intro, and opens the movie for editing.';
+
+  @override
+  String get autoEditTitle => 'Movie to the beat';
+
+  @override
+  String autoEditMediaCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos and clips',
+      one: '1 photo or clip',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autoEditSongStep => 'Now choose a song';
+
+  @override
+  String autoEditSongStepBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count photos and clips are ready. AquaRecover cuts them to the beat of the song you pick next.',
+      one:
+          '1 photo or clip is ready. AquaRecover cuts it to the beat of the song you pick next.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autoEditChooseSong => 'Choose song';
+
+  @override
+  String get autoEditIntroTitle => 'Intro title';
+
+  @override
+  String get autoEditIntroSubtitle => 'Second line';
+
+  @override
+  String get autoEditPace => 'Cuts';
+
+  @override
+  String get autoEditPaceCalm => 'Calm';
+
+  @override
+  String get autoEditPaceBalanced => 'Medium';
+
+  @override
+  String get autoEditPaceFast => 'Fast';
+
+  @override
+  String get autoEditLength => 'Length';
+
+  @override
+  String get autoEditLengthMedia => 'All media';
+
+  @override
+  String autoEditLengthSeconds(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get autoEditLengthSong => 'Whole song';
+
+  @override
+  String get autoEditCreate => 'Create movie';
+
+  @override
+  String get autoEditAnalysing => 'Finding the beat…';
+
+  @override
+  String get autoEditNoBeat => 'No beat found';
+
+  @override
+  String get autoEditNoBeatBody =>
+      'The song could not be read on this device, so the cuts follow a steady 120 BPM. You can move them in the editor.';
+
+  @override
+  String get autoEditSkipped => 'Not everything fits';
+
+  @override
+  String autoEditSkippedBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'The song is too short for $count photos and clips. Choose Whole song or a longer song to use everything.',
+      one:
+          'The song is too short for 1 photo or clip. Choose Whole song or a longer song to use everything.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autoEditFailed => 'Could not make the movie';
+
+  @override
+  String get autoEditNoMedia => 'None of the chosen files can go in a movie.';
 
   @override
   String get recent => 'Recent';
@@ -3068,4 +3340,80 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rotateClockwise => 'Rotate clockwise';
+
+  @override
+  String get introGotIt => 'Got it';
+
+  @override
+  String get introReplayHint =>
+      'To see this again, tap the info button on the start screen and choose “Quick Tour”.';
+
+  @override
+  String get introMovieTitle => 'How the movie editor works';
+
+  @override
+  String get introMovieTimelineTitle => 'Scrub the timeline';
+
+  @override
+  String get introMovieTimelineBody =>
+      'Drag the timeline to move through your movie. The white line is the playhead. Pinch or use the magnifiers to zoom.';
+
+  @override
+  String get introMovieClipsTitle => 'Edit a clip';
+
+  @override
+  String get introMovieClipsBody =>
+      'Tap a clip to trim or split it, change its speed or adjust its color. The tools for it appear at the bottom.';
+
+  @override
+  String get introMovieTracksTitle => 'Tracks above and below';
+
+  @override
+  String get introMovieTracksBody =>
+      'Video tracks for picture in picture sit above the main track, audio tracks for music and sound below it. The small “+” on the left adds a track; tap a track header to mute, hide or lock it.';
+
+  @override
+  String get introMovieEffectsTitle => 'Effects and transitions';
+
+  @override
+  String get introMovieEffectsBody =>
+      'Give clips effects such as bubbles or marine snow. The small button between two clips sets a transition.';
+
+  @override
+  String get introMovieExportTitle => 'Export when you are ready';
+
+  @override
+  String get introMovieExportBody =>
+      'Changes save on their own. The button at the top right exports the movie as an MP4, right on this device.';
+
+  @override
+  String get introLogbookTitle => 'Your dive logbook';
+
+  @override
+  String get introLogbookImportTitle => 'Bring in your dives';
+
+  @override
+  String get introLogbookImportBody =>
+      'Import UDDF, Subsurface or Garmin FIT files with “…”, or add a dive by hand with “+”.';
+
+  @override
+  String get introLogbookMapTitle => 'List, map and statistics';
+
+  @override
+  String get introLogbookMapBody =>
+      'Switch between your dives and the map of your sites. The chart button shows your statistics.';
+
+  @override
+  String get introLogbookMediaTitle => 'Photos belong to their dive';
+
+  @override
+  String get introLogbookMediaBody =>
+      '“Link photos by capture time” in “…” matches your photos and videos to the right dive. From a dive you can edit them or make a movie.';
+
+  @override
+  String get introLogbookSyncTitle => 'The same logbook on every device';
+
+  @override
+  String get introLogbookSyncBody =>
+      '“Sync and backup” in “…” keeps one file in your own cloud storage. No account, no server.';
 }

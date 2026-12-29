@@ -932,12 +932,6 @@ abstract class AppLocalizations {
   /// **'Fit entire image'**
   String get previewFitAction;
 
-  /// No description provided for @startTagline.
-  ///
-  /// In en, this message translates to:
-  /// **'Private, on-device restoration'**
-  String get startTagline;
-
   /// No description provided for @importHeroTitle.
   ///
   /// In en, this message translates to:
@@ -3656,6 +3650,96 @@ abstract class AppLocalizations {
   /// **'Slow Drift'**
   String get effectDrift;
 
+  /// No description provided for @effectWarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm'**
+  String get effectWarm;
+
+  /// No description provided for @effectCool.
+  ///
+  /// In en, this message translates to:
+  /// **'Cool'**
+  String get effectCool;
+
+  /// No description provided for @effectNoir.
+  ///
+  /// In en, this message translates to:
+  /// **'Noir'**
+  String get effectNoir;
+
+  /// No description provided for @effectVintage.
+  ///
+  /// In en, this message translates to:
+  /// **'Vintage'**
+  String get effectVintage;
+
+  /// No description provided for @effectOceanDuotone.
+  ///
+  /// In en, this message translates to:
+  /// **'Ocean Duotone'**
+  String get effectOceanDuotone;
+
+  /// No description provided for @effectCoralPop.
+  ///
+  /// In en, this message translates to:
+  /// **'Coral Pop'**
+  String get effectCoralPop;
+
+  /// No description provided for @effectTropical.
+  ///
+  /// In en, this message translates to:
+  /// **'Tropical Water'**
+  String get effectTropical;
+
+  /// No description provided for @effectNightDive.
+  ///
+  /// In en, this message translates to:
+  /// **'Night Dive'**
+  String get effectNightDive;
+
+  /// No description provided for @effectBubbles.
+  ///
+  /// In en, this message translates to:
+  /// **'Bubbles'**
+  String get effectBubbles;
+
+  /// No description provided for @effectMarineSnow.
+  ///
+  /// In en, this message translates to:
+  /// **'Marine Snow'**
+  String get effectMarineSnow;
+
+  /// No description provided for @effectDepthGradient.
+  ///
+  /// In en, this message translates to:
+  /// **'Depth Gradient'**
+  String get effectDepthGradient;
+
+  /// No description provided for @effectLightLeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Light Leak'**
+  String get effectLightLeak;
+
+  /// No description provided for @effectShake.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera Shake'**
+  String get effectShake;
+
+  /// No description provided for @effectPulse.
+  ///
+  /// In en, this message translates to:
+  /// **'Pulse'**
+  String get effectPulse;
+
+  /// No description provided for @effectPushIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Push In'**
+  String get effectPushIn;
+
   /// No description provided for @aspectLandscape.
   ///
   /// In en, this message translates to:
@@ -4913,14 +4997,230 @@ abstract class AppLocalizations {
   /// No description provided for @overlayLayerN.
   ///
   /// In en, this message translates to:
-  /// **'Overlay layer {index}'**
+  /// **'Overlay track {index}'**
   String overlayLayerN(int index);
 
   /// No description provided for @audioLaneN.
   ///
   /// In en, this message translates to:
-  /// **'Audio lane {index}'**
+  /// **'Audio track {index}'**
   String audioLaneN(int index);
+
+  /// No description provided for @addVideoTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an empty video track'**
+  String get addVideoTrack;
+
+  /// No description provided for @addAudioTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an empty audio track'**
+  String get addAudioTrack;
+
+  /// No description provided for @trackOptionsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows the track\'s options'**
+  String get trackOptionsHint;
+
+  /// No description provided for @trackMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute track'**
+  String get trackMute;
+
+  /// No description provided for @trackUnmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute track'**
+  String get trackUnmute;
+
+  /// No description provided for @trackHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide track'**
+  String get trackHide;
+
+  /// No description provided for @trackShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show track'**
+  String get trackShow;
+
+  /// No description provided for @trackLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock track'**
+  String get trackLock;
+
+  /// No description provided for @trackUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock track'**
+  String get trackUnlock;
+
+  /// No description provided for @trackRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename track'**
+  String get trackRenameTitle;
+
+  /// No description provided for @trackVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Track volume'**
+  String get trackVolume;
+
+  /// No description provided for @trackMoveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move track up'**
+  String get trackMoveUp;
+
+  /// No description provided for @trackMoveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move track down'**
+  String get trackMoveDown;
+
+  /// No description provided for @trackDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete track'**
+  String get trackDelete;
+
+  /// No description provided for @trackStateMuted.
+  ///
+  /// In en, this message translates to:
+  /// **'muted'**
+  String get trackStateMuted;
+
+  /// No description provided for @trackStateHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'hidden'**
+  String get trackStateHidden;
+
+  /// No description provided for @trackStateLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'locked'**
+  String get trackStateLocked;
+
+  /// No description provided for @trackItemCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
+  String trackItemCount(int count);
+
+  /// No description provided for @videoTrackN.
+  ///
+  /// In en, this message translates to:
+  /// **'Video track {index}'**
+  String videoTrackN(int index);
+
+  /// No description provided for @trackAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a track'**
+  String get trackAddTitle;
+
+  /// No description provided for @trackAddVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video track'**
+  String get trackAddVideo;
+
+  /// No description provided for @trackAddOverlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Overlay track'**
+  String get trackAddOverlay;
+
+  /// No description provided for @trackAddMediaHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Add photo or video here'**
+  String get trackAddMediaHere;
+
+  /// No description provided for @trackAddTitleHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Add text here'**
+  String get trackAddTitleHere;
+
+  /// No description provided for @trackAddAudioHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Add audio here'**
+  String get trackAddAudioHere;
+
+  /// No description provided for @trackAddVideoAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'Add video track above'**
+  String get trackAddVideoAbove;
+
+  /// No description provided for @trackAddVideoBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'Add video track below'**
+  String get trackAddVideoBelow;
+
+  /// No description provided for @trackAddOverlayAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'Add overlay track above'**
+  String get trackAddOverlayAbove;
+
+  /// No description provided for @trackAddOverlayBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'Add overlay track below'**
+  String get trackAddOverlayBelow;
+
+  /// No description provided for @trackAddAudioAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'Add audio track above'**
+  String get trackAddAudioAbove;
+
+  /// No description provided for @trackAddAudioBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'Add audio track below'**
+  String get trackAddAudioBelow;
+
+  /// No description provided for @magnetOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Magnet on: clips on each track stay end to end'**
+  String get magnetOn;
+
+  /// No description provided for @magnetOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Magnet off: clips stay where you put them'**
+  String get magnetOff;
+
+  /// No description provided for @magnetLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Magnet'**
+  String get magnetLabel;
+
+  /// No description provided for @trackEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty track'**
+  String get trackEmpty;
+
+  /// No description provided for @trackDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name} with {count, plural, =1{its item} other{its {count} items}}?'**
+  String trackDeleteConfirm(String name, int count);
 
   /// No description provided for @unmuteClipAudio.
   ///
@@ -5011,12 +5311,6 @@ abstract class AppLocalizations {
   /// **'Only the movie project is removed. Your photos, clips, and exported movies stay.'**
   String get deleteMovieBody;
 
-  /// No description provided for @madeOnThisDevice.
-  ///
-  /// In en, this message translates to:
-  /// **'Made on this device'**
-  String get madeOnThisDevice;
-
   /// No description provided for @movieCount.
   ///
   /// In en, this message translates to:
@@ -5040,6 +5334,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Line up photos and clips, give each the color it needs, and export a movie without leaving this device.'**
   String get turnDiveIntoMovieBody;
+
+  /// No description provided for @autoEditMovie.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut to music'**
+  String get autoEditMovie;
+
+  /// No description provided for @autoEditMovieBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick photos, clips, and a song. AquaRecover cuts them to the beat, adds a short intro, and opens the movie for editing.'**
+  String get autoEditMovieBody;
+
+  /// No description provided for @autoEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Movie to the beat'**
+  String get autoEditTitle;
+
+  /// No description provided for @autoEditMediaCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 photo or clip} other{{count} photos and clips}}'**
+  String autoEditMediaCount(int count);
+
+  /// No description provided for @autoEditSongStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Now choose a song'**
+  String get autoEditSongStep;
+
+  /// No description provided for @autoEditSongStepBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 photo or clip is ready. AquaRecover cuts it to the beat of the song you pick next.} other{{count} photos and clips are ready. AquaRecover cuts them to the beat of the song you pick next.}}'**
+  String autoEditSongStepBody(int count);
+
+  /// No description provided for @autoEditChooseSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose song'**
+  String get autoEditChooseSong;
+
+  /// No description provided for @autoEditIntroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Intro title'**
+  String get autoEditIntroTitle;
+
+  /// No description provided for @autoEditIntroSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Second line'**
+  String get autoEditIntroSubtitle;
+
+  /// No description provided for @autoEditPace.
+  ///
+  /// In en, this message translates to:
+  /// **'Cuts'**
+  String get autoEditPace;
+
+  /// No description provided for @autoEditPaceCalm.
+  ///
+  /// In en, this message translates to:
+  /// **'Calm'**
+  String get autoEditPaceCalm;
+
+  /// No description provided for @autoEditPaceBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get autoEditPaceBalanced;
+
+  /// No description provided for @autoEditPaceFast.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast'**
+  String get autoEditPaceFast;
+
+  /// No description provided for @autoEditLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Length'**
+  String get autoEditLength;
+
+  /// No description provided for @autoEditLengthMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'All media'**
+  String get autoEditLengthMedia;
+
+  /// No description provided for @autoEditLengthSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String autoEditLengthSeconds(int seconds);
+
+  /// No description provided for @autoEditLengthSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole song'**
+  String get autoEditLengthSong;
+
+  /// No description provided for @autoEditCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create movie'**
+  String get autoEditCreate;
+
+  /// No description provided for @autoEditAnalysing.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding the beat…'**
+  String get autoEditAnalysing;
+
+  /// No description provided for @autoEditNoBeat.
+  ///
+  /// In en, this message translates to:
+  /// **'No beat found'**
+  String get autoEditNoBeat;
+
+  /// No description provided for @autoEditNoBeatBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The song could not be read on this device, so the cuts follow a steady 120 BPM. You can move them in the editor.'**
+  String get autoEditNoBeatBody;
+
+  /// No description provided for @autoEditSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Not everything fits'**
+  String get autoEditSkipped;
+
+  /// No description provided for @autoEditSkippedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{The song is too short for 1 photo or clip. Choose Whole song or a longer song to use everything.} other{The song is too short for {count} photos and clips. Choose Whole song or a longer song to use everything.}}'**
+  String autoEditSkippedBody(int count);
+
+  /// No description provided for @autoEditFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not make the movie'**
+  String get autoEditFailed;
+
+  /// No description provided for @autoEditNoMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'None of the chosen files can go in a movie.'**
+  String get autoEditNoMedia;
 
   /// No description provided for @recent.
   ///
@@ -5130,6 +5574,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Rotate clockwise'**
   String get rotateClockwise;
+
+  /// No description provided for @introGotIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get introGotIt;
+
+  /// No description provided for @introReplayHint.
+  ///
+  /// In en, this message translates to:
+  /// **'To see this again, tap the info button on the start screen and choose “Quick Tour”.'**
+  String get introReplayHint;
+
+  /// No description provided for @introMovieTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How the movie editor works'**
+  String get introMovieTitle;
+
+  /// No description provided for @introMovieTimelineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scrub the timeline'**
+  String get introMovieTimelineTitle;
+
+  /// No description provided for @introMovieTimelineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the timeline to move through your movie. The white line is the playhead. Pinch or use the magnifiers to zoom.'**
+  String get introMovieTimelineBody;
+
+  /// No description provided for @introMovieClipsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit a clip'**
+  String get introMovieClipsTitle;
+
+  /// No description provided for @introMovieClipsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a clip to trim or split it, change its speed or adjust its color. The tools for it appear at the bottom.'**
+  String get introMovieClipsBody;
+
+  /// No description provided for @introMovieTracksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracks above and below'**
+  String get introMovieTracksTitle;
+
+  /// No description provided for @introMovieTracksBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Video tracks for picture in picture sit above the main track, audio tracks for music and sound below it. The small “+” on the left adds a track; tap a track header to mute, hide or lock it.'**
+  String get introMovieTracksBody;
+
+  /// No description provided for @introMovieEffectsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Effects and transitions'**
+  String get introMovieEffectsTitle;
+
+  /// No description provided for @introMovieEffectsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Give clips effects such as bubbles or marine snow. The small button between two clips sets a transition.'**
+  String get introMovieEffectsBody;
+
+  /// No description provided for @introMovieExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export when you are ready'**
+  String get introMovieExportTitle;
+
+  /// No description provided for @introMovieExportBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes save on their own. The button at the top right exports the movie as an MP4, right on this device.'**
+  String get introMovieExportBody;
+
+  /// No description provided for @introLogbookTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your dive logbook'**
+  String get introLogbookTitle;
+
+  /// No description provided for @introLogbookImportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring in your dives'**
+  String get introLogbookImportTitle;
+
+  /// No description provided for @introLogbookImportBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Import UDDF, Subsurface or Garmin FIT files with “…”, or add a dive by hand with “+”.'**
+  String get introLogbookImportBody;
+
+  /// No description provided for @introLogbookMapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'List, map and statistics'**
+  String get introLogbookMapTitle;
+
+  /// No description provided for @introLogbookMapBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch between your dives and the map of your sites. The chart button shows your statistics.'**
+  String get introLogbookMapBody;
+
+  /// No description provided for @introLogbookMediaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos belong to their dive'**
+  String get introLogbookMediaTitle;
+
+  /// No description provided for @introLogbookMediaBody.
+  ///
+  /// In en, this message translates to:
+  /// **'“Link photos by capture time” in “…” matches your photos and videos to the right dive. From a dive you can edit them or make a movie.'**
+  String get introLogbookMediaBody;
+
+  /// No description provided for @introLogbookSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The same logbook on every device'**
+  String get introLogbookSyncTitle;
+
+  /// No description provided for @introLogbookSyncBody.
+  ///
+  /// In en, this message translates to:
+  /// **'“Sync and backup” in “…” keeps one file in your own cloud storage. No account, no server.'**
+  String get introLogbookSyncBody;
 }
 
 class _AppLocalizationsDelegate

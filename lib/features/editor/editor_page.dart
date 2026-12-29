@@ -512,32 +512,50 @@ class _EditorPageState extends State<EditorPage> {
   Widget _importHeader() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // The brand needs room next to the icon and the four 44 pt
-        // buttons. On narrow phones and with large text, the buttons move to
-        // their own row instead of squeezing the name into a sliver.
+        // The four 44 pt shortcuts sit beside the icon when they fit. The
+        // name joins them only with room to stay at full size; squeezed
+        // between icon and buttons it would shrink and crowd them. On
+        // narrow phones the buttons move to their own row below the name.
         const iconAndButtons =
             54 + 13 + 4 * kMinInteractiveDimensionCupertino + 3 * 8;
-        final stacked =
-            constraints.maxWidth - iconAndButtons <
-            MediaQuery.textScalerOf(context).scale(72);
-        final brand = Row(
+        const gap = 12.0;
+        final scaler = MediaQuery.textScalerOf(context);
+        final spare = constraints.maxWidth - iconAndButtons - gap;
+        final stacked = spare < scaler.scale(44);
+        final showName = stacked || spare >= scaler.scale(_brandNameWidth);
+        if (stacked) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  _brandIcon(),
+                  const SizedBox(width: 13),
+                  _brandName(),
+                ],
+              ),
+              const SizedBox(height: 14),
+              _startShortcuts(),
+            ],
+          );
+        }
+        return Row(
           children: [
-            _brandIcon(),
+            _brandIcon(named: !showName),
             const SizedBox(width: 13),
-            _brandName(),
-            if (!stacked) _startShortcuts(),
+            if (showName) _brandName() else const Spacer(),
+            const SizedBox(width: gap),
+            _startShortcuts(),
           ],
-        );
-        if (!stacked) return brand;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [brand, const SizedBox(height: 14), _startShortcuts()],
         );
       },
     );
   }
 
-  Widget _brandIcon() {
+  /// About the width of “AquaRecover” at 22 pt bold.
+  static const _brandNameWidth = 140.0;
+
+  Widget _brandIcon({bool named = false}) {
     return Container(
       width: 54,
       height: 54,
@@ -553,41 +571,31 @@ class _EditorPageState extends State<EditorPage> {
           'assets/branding/aquarecover_app_icon.png',
           key: const Key('start_brand_icon'),
           fit: BoxFit.cover,
+          // Names the app for VoiceOver when the written name is hidden.
+          semanticLabel: named ? 'AquaRecover' : null,
         ),
       ),
     );
   }
 
   Widget _brandName() {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Shrinks a little rather than breaking the name on narrow
-          // phones next to the four 44 pt buttons.
-          const FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'AquaRecover',
-              maxLines: 1,
-              style: TextStyle(
-                color: CupertinoColors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -.3,
-              ),
-            ),
+    // Shrinks a little rather than breaking the name on narrow phones next
+    // to the four 44 pt buttons. No tagline below it: the name stands
+    // alone next to the icon, so the header stays calm.
+    return const Expanded(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          'AquaRecover',
+          maxLines: 1,
+          style: TextStyle(
+            color: CupertinoColors.white,
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -.3,
           ),
-          const SizedBox(height: 2),
-          Text(
-            context.l10n.startTagline,
-            style: TextStyle(
-              color: CupertinoColors.white.withValues(alpha: .65),
-              fontSize: 12,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
