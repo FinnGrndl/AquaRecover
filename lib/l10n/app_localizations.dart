@@ -5359,6 +5359,24 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{1 photo or clip} other{{count} photos and clips}}'**
   String autoEditMediaCount(int count);
 
+  /// No description provided for @autoEditSongStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Now choose a song'**
+  String get autoEditSongStep;
+
+  /// No description provided for @autoEditSongStepBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 photo or clip is ready. AquaRecover cuts it to the beat of the song you pick next.} other{{count} photos and clips are ready. AquaRecover cuts them to the beat of the song you pick next.}}'**
+  String autoEditSongStepBody(int count);
+
+  /// No description provided for @autoEditChooseSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose song'**
+  String get autoEditChooseSong;
+
   /// No description provided for @autoEditIntroTitle.
   ///
   /// In en, this message translates to:

@@ -3241,6 +3241,25 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get autoEditSongStep => 'Jetzt einen Song wählen';
+
+  @override
+  String autoEditSongStepBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Fotos und Clips sind bereit. AquaRecover schneidet sie im Takt des Songs, den du als Nächstes wählst.',
+      one:
+          '1 Foto oder Clip ist bereit. AquaRecover schneidet es im Takt des Songs, den du als Nächstes wählst.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autoEditChooseSong => 'Song wählen';
+
+  @override
   String get autoEditIntroTitle => 'Intro-Titel';
 
   @override

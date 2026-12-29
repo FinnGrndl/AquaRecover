@@ -1980,6 +1980,16 @@
       }
     }
   },
+  "autoEditSongStep": "Now choose a song",
+  "autoEditSongStepBody": "{count, plural, one{1 photo or clip is ready. AquaRecover cuts it to the beat of the song you pick next.} other{{count} photos and clips are ready. AquaRecover cuts them to the beat of the song you pick next.}}",
+  "@autoEditSongStepBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "autoEditChooseSong": "Choose song",
   "autoEditIntroTitle": "Intro title",
   "autoEditIntroSubtitle": "Second line",
   "autoEditPace": "Cuts",

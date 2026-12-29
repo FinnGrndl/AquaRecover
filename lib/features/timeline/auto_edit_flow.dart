@@ -64,9 +64,34 @@ Future<TimelineProject?> makeMovieToMusic(
   AutoEditServices services = const AutoEditServices(),
 }) async {
   final l10n = context.l10n;
-  final picked = await services.pickMedia();
+  final picked = await _pick(services.pickMedia);
   if (picked.isEmpty || !context.mounted) return null;
-  final songs = await services.pickSong();
+  // iOS cannot present the file picker while the photo picker is still
+  // closing: the song picker would never appear and its call never return.
+  // A tap in between makes sure the first one has gone.
+  final next = await showAppDialog<bool>(
+    context: context,
+    builder: (dialogContext) => CupertinoAlertDialog(
+      key: const Key('auto_edit_song_step'),
+      title: Text(l10n.autoEditSongStep),
+      content: Text(l10n.autoEditSongStepBody(picked.length)),
+      actions: [
+        CupertinoDialogAction(
+          key: const Key('auto_edit_song_step_cancel'),
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: Text(dialogContext.l10n.cancel),
+        ),
+        CupertinoDialogAction(
+          key: const Key('auto_edit_choose_song'),
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: Text(dialogContext.l10n.autoEditChooseSong),
+        ),
+      ],
+    ),
+  );
+  if (next != true || !context.mounted) return null;
+  final songs = await _pick(services.pickSong);
   if (songs.isEmpty || !context.mounted) return null;
 
   final options = await showCupertinoModalPopup<AutoEditOptions>(
@@ -159,6 +184,17 @@ Future<TimelineProject?> makeMovieToMusic(
       await _alert(context, l10n.autoEditFailed, '$error');
     }
     return null;
+  }
+}
+
+/// [pick], with a picker that fails (one already open, say) counted as
+/// cancelled rather than left as an unhandled error.
+Future<List<String>> _pick(Future<List<String>> Function() pick) async {
+  try {
+    return await pick();
+  } on Object catch (error) {
+    debugPrint('Cut to music: picker failed: $error');
+    return const [];
   }
 }
 
