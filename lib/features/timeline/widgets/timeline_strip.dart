@@ -11,6 +11,7 @@ import '../../../core/timeline/timeline_project.dart';
 import '../timeline_controller.dart';
 import '../timeline_theme.dart';
 import 'tools/transition_panel.dart';
+import 'track_options_sheet.dart';
 import '../../../shared/widgets/app_tooltip.dart';
 import '../../../shared/widgets/mouse_drag_scroll.dart';
 import '../../../l10n/timeline_labels.dart';
@@ -81,7 +82,7 @@ class TimelineStrip extends StatefulWidget {
   static const overlayHeight = 36.0;
   static const audioHeight = 30.0;
   static const compactHeight = 8.0;
-  static const leadingWidth = 32.0;
+  static const leadingWidth = 40.0;
 
   static double _gap(bool compact) => compact ? 3 : 4;
 
@@ -110,8 +111,8 @@ class TimelineStrip extends StatefulWidget {
   /// Height for [project]'s lanes.
   static double heightOf(TimelineProject project, {bool compact = false}) =>
       heightFor(
-        overlayLanes: project.overlays.map((o) => o.lane).toSet().length,
-        audioLanes: project.audioClips.map((a) => a.lane).toSet().length,
+        overlayLanes: project.videoTracks.length,
+        audioLanes: project.audioTracks.length,
         compact: compact,
       );
 
@@ -249,10 +250,8 @@ class _TimelineStripState extends State<TimelineStrip> {
   // Geometry
   // -------------------------------------------------------------------
 
-  int get _overlayLanes =>
-      _controller.project.overlays.map((o) => o.lane).toSet().length;
-  int get _audioLanes =>
-      _controller.project.audioClips.map((a) => a.lane).toSet().length;
+  int get _overlayLanes => _controller.project.videoTracks.length;
+  int get _audioLanes => _controller.project.audioTracks.length;
 
   /// Overlay rows, counting the empty lane a full strip keeps on top.
   int get _overlaySlots => _overlayLanes + (_compact ? 0 : 1);
@@ -441,6 +440,80 @@ class _TimelineStripState extends State<TimelineStrip> {
       ),
     );
 
+    // A faint band per track, so an empty track still shows where it is.
+    // One child for all bands, so adding or dropping a track mid-drag does
+    // not shift the items' places in the stack and lose the gesture.
+    if (!_compact) {
+      // The track's name sits at the band's start, where items leave room.
+      Widget band(double top, double h, bool dim, String name) => Positioned(
+        left: half,
+        width: math.max(contentWidth, 1),
+        top: top,
+        height: h,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: dim ? const Color(0x06ffffff) : const Color(0x0dffffff),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.clip,
+                  softWrap: false,
+                  style: const TextStyle(
+                    color: Color(0x66ffffff),
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      children.add(
+        Positioned.fill(
+          child: IgnorePointer(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                for (var lane = 0; lane < _overlayLanes; lane++)
+                  band(
+                    _overlayTop(lane),
+                    _overlayH,
+                    project.videoTrack(lane).hidden ||
+                        project.videoTrack(lane).locked,
+                    trackLabel(
+                      context,
+                      TrackKind.video,
+                      lane,
+                      project.videoTrack(lane),
+                    ),
+                  ),
+                for (var lane = 0; lane < _audioLanes; lane++)
+                  band(
+                    _audioTop(lane),
+                    _audioH,
+                    project.audioTrack(lane).muted ||
+                        project.audioTrack(lane).locked,
+                    trackLabel(
+                      context,
+                      TrackKind.audio,
+                      lane,
+                      project.audioTrack(lane),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     // Main track.
     for (final entry in layout.entries) {
       final item = _Item(
@@ -537,6 +610,7 @@ class _TimelineStripState extends State<TimelineStrip> {
         lane: overlay.lane,
       );
       final selected = selection == TimelineSelection.overlay(overlay.id);
+      final track = project.videoTrack(overlay.lane);
       final left = half + start * _pps;
       final width = math.max(10.0, overlay.duration * _pps);
       final top = _overlayTop(overlay.lane);
@@ -549,6 +623,8 @@ class _TimelineStripState extends State<TimelineStrip> {
           child: _movable(
             item,
             selected,
+            locked: track.locked,
+            dimmed: track.hidden,
             _LaneItem(
               key: Key('timeline_overlay_${overlay.id}'),
               color: overlay.kind == OverlayKind.text
@@ -569,7 +645,8 @@ class _TimelineStripState extends State<TimelineStrip> {
               ),
               selected: selected,
               compact: _compact,
-              muted: overlay.isVideo && overlay.gain <= 0,
+              muted: overlay.isVideo && (overlay.gain <= 0 || track.muted),
+              locked: track.locked,
             ),
           ),
         ),
@@ -590,6 +667,7 @@ class _TimelineStripState extends State<TimelineStrip> {
         lane: audio.lane,
       );
       final selected = selection == TimelineSelection.audio(audio.id);
+      final track = project.audioTrack(audio.lane);
       final left = half + start * _pps;
       final width = math.max(10.0, audio.duration * _pps);
       final top = _audioTop(audio.lane);
@@ -605,6 +683,8 @@ class _TimelineStripState extends State<TimelineStrip> {
           child: _movable(
             item,
             selected,
+            locked: track.locked,
+            dimmed: track.muted,
             _LaneItem(
               key: Key('timeline_audio_${audio.id}'),
               color: TimelineColors.audioItem,
@@ -621,7 +701,8 @@ class _TimelineStripState extends State<TimelineStrip> {
               ),
               selected: selected,
               compact: _compact,
-              muted: audio.volume <= 0,
+              muted: audio.volume <= 0 || track.muted,
+              locked: track.locked,
             ),
           ),
         ),
@@ -834,13 +915,22 @@ class _TimelineStripState extends State<TimelineStrip> {
     );
   }
 
-  Widget _movable(_Item item, bool selected, Widget child) {
+  Widget _movable(
+    _Item item,
+    bool selected,
+    Widget child, {
+    bool locked = false,
+    bool dimmed = false,
+  }) {
     Widget result = GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => _controller.select(item.id),
+      onTap: locked ? null : () => _controller.select(item.id),
       child: child,
     );
-    if (selected && !_compact) {
+    if (dimmed || locked) {
+      result = Opacity(opacity: dimmed ? .4 : .65, child: result);
+    }
+    if (selected && !_compact && !locked) {
       result = RawGestureDetector(
         gestures: {
           _ItemDragRecognizer:
@@ -913,21 +1003,85 @@ class _TimelineStripState extends State<TimelineStrip> {
     final project = _controller.project;
     final hasVideo = project.clips.any((c) => c.isVideo);
     final muted = _controller.clipAudioMuted;
-    Widget lane(double top, double height, IconData icon, String label) =>
-        Positioned(
-          left: 0,
-          right: 0,
-          top: top,
-          height: height,
+    Widget lane(double top, double height, TrackKind kind, int index) {
+      final track = _controller.trackAt(kind, index);
+      final name = trackLabel(context, kind, index, track);
+      final l10n = context.l10n;
+      final state = [
+        if (track.muted) l10n.trackStateMuted,
+        if (track.hidden) l10n.trackStateHidden,
+        if (track.locked) l10n.trackStateLocked,
+      ];
+      return Positioned(
+        left: 0,
+        right: 0,
+        top: top + height / 2 - math.max(height, 36) / 2,
+        height: math.max(height, 36),
+        child: AppTooltip(
+          message: name,
           child: Semantics(
-            label: label,
-            child: Icon(
-              icon,
-              size: _compact ? 10 : 15,
-              color: TimelineColors.secondaryText,
+            button: true,
+            label: [name, ...state].join(', '),
+            hint: l10n.trackOptionsHint,
+            excludeSemantics: true,
+            child: CupertinoButton(
+              key: Key('timeline_track_${kind.name}_$index'),
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(36, 36),
+              onPressed: () =>
+                  showTrackOptions(context, _controller, kind, index),
+              child: Icon(
+                trackIcon(kind, track),
+                size: 15,
+                color: trackIconColor(track),
+              ),
             ),
           ),
-        );
+        ),
+      );
+    }
+
+    // The "+" beside the empty lane on each side adds an empty track there.
+    Widget addTrack(double top, double height, TrackKind kind) {
+      final label = kind == TrackKind.video
+          ? context.l10n.addVideoTrack
+          : context.l10n.addAudioTrack;
+      return Positioned(
+        left: 0,
+        right: 0,
+        top: top + height / 2 - 18,
+        height: 36,
+        child: AppTooltip(
+          message: label,
+          child: Semantics(
+            button: true,
+            label: label,
+            excludeSemantics: true,
+            child: CupertinoButton(
+              key: Key('timeline_add_${kind.name}_track'),
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(36, 36),
+              onPressed: () => _controller.addTrack(kind),
+              child: Container(
+                width: 26,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: TimelineColors.fill,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: TimelineColors.stroke),
+                ),
+                child: const Icon(
+                  CupertinoIcons.add,
+                  size: 14,
+                  color: TimelineColors.secondaryText,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     final overlays = _overlayLanes;
     final audios = _audioLanes;
     return Stack(
@@ -935,19 +1089,11 @@ class _TimelineStripState extends State<TimelineStrip> {
       children: [
         if (!_compact) ...[
           for (var lane0 = 0; lane0 < overlays; lane0++)
-            lane(
-              _overlayTop(lane0),
-              _overlayH,
-              CupertinoIcons.square_on_square,
-              context.l10n.overlayLayerN(lane0 + 1),
-            ),
+            lane(_overlayTop(lane0), _overlayH, TrackKind.video, lane0),
           for (var lane0 = 0; lane0 < audios; lane0++)
-            lane(
-              _audioTop(lane0),
-              _audioH,
-              CupertinoIcons.music_note,
-              context.l10n.audioLaneN(lane0 + 1),
-            ),
+            lane(_audioTop(lane0), _audioH, TrackKind.audio, lane0),
+          addTrack(_overlayTop(overlays), _overlayH, TrackKind.video),
+          addTrack(_audioTop(audios), _audioH, TrackKind.audio),
         ],
         Positioned(
           left: -6,
@@ -1183,6 +1329,7 @@ class _LaneItem extends StatelessWidget {
     required this.selected,
     required this.compact,
     this.muted = false,
+    this.locked = false,
   });
 
   final Color color;
@@ -1192,6 +1339,7 @@ class _LaneItem extends StatelessWidget {
   final bool selected;
   final bool compact;
   final bool muted;
+  final bool locked;
 
   @override
   Widget build(BuildContext context) {
@@ -1235,6 +1383,12 @@ class _LaneItem extends StatelessWidget {
                     const Icon(
                       CupertinoIcons.speaker_slash,
                       size: 12,
+                      color: TimelineColors.text,
+                    ),
+                  if (locked)
+                    const Icon(
+                      CupertinoIcons.lock_fill,
+                      size: 11,
                       color: TimelineColors.text,
                     ),
                 ],

@@ -130,7 +130,9 @@ class TimelineController extends ChangeNotifier {
     TitleMeasure? titleMeasure,
   }) : _project = project,
        _store = store,
-       _titleMeasure = titleMeasure ?? _measureTitle;
+       _titleMeasure = titleMeasure ?? _measureTitle {
+    _project = _normalizeLanes(project);
+  }
 
   static const maxUndo = 50;
 
@@ -326,43 +328,17 @@ class TimelineController extends ChangeNotifier {
     final valid = switch (_selection) {
       NoSelection() => true,
       ClipSelection(:final id) => clipById(id) != null,
-      OverlaySelection(:final id) => overlayById(id) != null,
-      AudioSelection(:final id) => audioById(id) != null,
+      OverlaySelection(:final id) => overlayById(id) != null && !isLocked(id),
+      AudioSelection(:final id) => audioById(id) != null && !isLocked(id),
     };
     if (!valid) _selection = const TimelineSelection.none();
   }
 
-  /// Renumbers overlay and audio lanes to 0…n−1 in order, so the editor never
-  /// shows an empty lane. Relative order, and so the drawing order, is kept.
-  static TimelineProject _normalizeLanes(TimelineProject project) {
-    List<int> lanesOf(Iterable<int> lanes) => lanes.toSet().toList()..sort();
-    bool contiguous(List<int> lanes) {
-      for (var i = 0; i < lanes.length; i++) {
-        if (lanes[i] != i) return false;
-      }
-      return true;
-    }
-
-    final overlayLanes = lanesOf(project.overlays.map((o) => o.lane));
-    final audioLanes = lanesOf(project.audioClips.map((a) => a.lane));
-    final fixOverlays = !contiguous(overlayLanes);
-    final fixAudio = !contiguous(audioLanes);
-    if (!fixOverlays && !fixAudio) return project;
-    return project.copyWith(
-      overlays: fixOverlays
-          ? [
-              for (final o in project.overlays)
-                o.copyWith(lane: overlayLanes.indexOf(o.lane)),
-            ]
-          : null,
-      audioClips: fixAudio
-          ? [
-              for (final a in project.audioClips)
-                a.copyWith(lane: audioLanes.indexOf(a.lane)),
-            ]
-          : null,
-    );
-  }
+  /// Gives every lane in use a track and drops empty tracks the user did
+  /// not make or change, so the editor never shows a stray empty lane.
+  /// Relative order, and so the drawing order, is kept.
+  TimelineProject _normalizeLanes(TimelineProject project) =>
+      project.withTracks(newId: _newId);
 
   // ---------------------------------------------------------------------
   // Selection and playhead
@@ -370,6 +346,7 @@ class TimelineController extends ChangeNotifier {
 
   /// Selects the clip, overlay, or audio item called [id].
   void select(String id) {
+    if (isLocked(id)) return;
     if (clipById(id) != null) {
       selectItem(TimelineSelection.clip(id));
     } else if (overlayById(id) != null) {
@@ -381,6 +358,7 @@ class TimelineController extends ChangeNotifier {
 
   void selectItem(TimelineSelection selection) {
     if (_selection == selection) return;
+    if (selection.id case final id? when isLocked(id)) return;
     _selection = selection;
     _validateSelection();
     notifyListeners();
@@ -1005,6 +983,7 @@ class TimelineController extends ChangeNotifier {
     String? exclude,
   }) {
     for (var lane = math.max(0, from); ; lane++) {
+      if (_project.videoTrack(lane).locked) continue;
       final busy = _project.overlays.any(
         (o) =>
             o.id != exclude &&
@@ -1022,6 +1001,7 @@ class TimelineController extends ChangeNotifier {
     String? exclude,
   }) {
     for (var lane = math.max(0, from); ; lane++) {
+      if (_project.audioTrack(lane).locked) continue;
       final busy = _project.audioClips.any(
         (a) =>
             a.id != exclude &&
@@ -1471,7 +1451,7 @@ class TimelineController extends ChangeNotifier {
   void moveLayer(int delta) {
     final overlay = selectedOverlay;
     if (overlay == null || delta == 0) return;
-    final lanes = _project.overlays.map((o) => o.lane).toSet().length;
+    final lanes = _project.videoTracks.length;
     final alone = _project.overlays.every(
       (o) => o.id == overlay.id || o.lane != overlay.lane,
     );
@@ -1498,9 +1478,150 @@ class TimelineController extends ChangeNotifier {
   ({int layer, int of})? get selectedLayer {
     final overlay = selectedOverlay;
     if (overlay == null) return null;
-    final lanes = _project.overlays.map((o) => o.lane).toSet().length;
-    return (layer: overlay.lane + 1, of: lanes);
+    return (layer: overlay.lane + 1, of: _project.videoTracks.length);
   }
+
+  // ---------------------------------------------------------------------
+  // Tracks
+  // ---------------------------------------------------------------------
+
+  List<TimelineTrack> tracksOf(TrackKind kind) => switch (kind) {
+    TrackKind.video => _project.videoTracks,
+    TrackKind.audio => _project.audioTracks,
+  };
+
+  /// The track of [lane], or a default one when there is none.
+  TimelineTrack trackAt(TrackKind kind, int lane) => switch (kind) {
+    TrackKind.video => _project.videoTrack(lane),
+    TrackKind.audio => _project.audioTrack(lane),
+  };
+
+  /// Whether [id] is an overlay or sound on a locked track. Main clips are
+  /// never locked.
+  bool isLocked(String id) {
+    final overlay = overlayById(id);
+    if (overlay != null) return _project.videoTrack(overlay.lane).locked;
+    final audio = audioById(id);
+    if (audio != null) return _project.audioTrack(audio.lane).locked;
+    return false;
+  }
+
+  /// Number of items on track [lane].
+  int itemCountOn(TrackKind kind, int lane) => switch (kind) {
+    TrackKind.video => _project.overlays.where((o) => o.lane == lane).length,
+    TrackKind.audio => _project.audioClips.where((a) => a.lane == lane).length,
+  };
+
+  /// Adds an empty track that stays until it is deleted: a video track on
+  /// top of the others, an audio track below them. Returns its lane.
+  int addTrack(TrackKind kind) {
+    final track = TimelineTrack(id: _newId(), pinned: true);
+    final tracks = [...tracksOf(kind), track];
+    _commit(_withTracks(kind, tracks));
+    return tracks.length - 1;
+  }
+
+  /// Changes track [lane]. The track is pinned, so it stays when emptied.
+  void updateTrack(
+    TrackKind kind,
+    int lane,
+    TimelineTrack Function(TimelineTrack track) change,
+  ) {
+    final tracks = [...tracksOf(kind)];
+    if (lane < 0 || lane >= tracks.length) return;
+    final next = change(tracks[lane]).copyWith(pinned: true);
+    if (next == tracks[lane]) return;
+    tracks[lane] = next;
+    // Committing also drops a selection on a track that was just locked.
+    _commit(_withTracks(kind, tracks));
+  }
+
+  void toggleTrackMuted(TrackKind kind, int lane) =>
+      updateTrack(kind, lane, (t) => t.copyWith(muted: !t.muted));
+
+  void toggleTrackHidden(TrackKind kind, int lane) =>
+      updateTrack(kind, lane, (t) => t.copyWith(hidden: !t.hidden));
+
+  void toggleTrackLocked(TrackKind kind, int lane) =>
+      updateTrack(kind, lane, (t) => t.copyWith(locked: !t.locked));
+
+  void renameTrack(TrackKind kind, int lane, String name) =>
+      updateTrack(kind, lane, (t) => t.copyWith(name: name.trim()));
+
+  void setTrackVolume(TrackKind kind, int lane, double volume) => updateTrack(
+    kind,
+    lane,
+    (t) => t.copyWith(volume: volume.clamp(0.0, 1.0).toDouble()),
+  );
+
+  /// Swaps track [lane] with its neighbour [delta] places away (positive is
+  /// up for video tracks, down for audio tracks, as the lanes count), items
+  /// included. Returns false at either end.
+  bool moveTrack(TrackKind kind, int lane, int delta) {
+    final tracks = [...tracksOf(kind)];
+    final target = lane + delta.sign;
+    if (delta == 0 ||
+        lane < 0 ||
+        lane >= tracks.length ||
+        target < 0 ||
+        target >= tracks.length) {
+      return false;
+    }
+    final moved = tracks[lane];
+    tracks[lane] = tracks[target];
+    tracks[target] = moved;
+    int swap(int l) => l == lane ? target : (l == target ? lane : l);
+    var project = _withTracks(kind, tracks);
+    project = switch (kind) {
+      TrackKind.video => project.copyWith(
+        overlays: [
+          for (final o in project.overlays) o.copyWith(lane: swap(o.lane)),
+        ],
+      ),
+      TrackKind.audio => project.copyWith(
+        audioClips: [
+          for (final a in project.audioClips) a.copyWith(lane: swap(a.lane)),
+        ],
+      ),
+    };
+    _commit(project);
+    return true;
+  }
+
+  /// Deletes track [lane] with every item on it; the tracks past it move
+  /// one lane closer to the main track.
+  void deleteTrack(TrackKind kind, int lane) {
+    final tracks = [...tracksOf(kind)];
+    if (lane < 0 || lane >= tracks.length) return;
+    tracks.removeAt(lane);
+    int shift(int l) => l > lane ? l - 1 : l;
+    var project = _withTracks(kind, tracks);
+    project = switch (kind) {
+      TrackKind.video => project.copyWith(
+        overlays: [
+          for (final o in project.overlays)
+            if (o.lane != lane) o.copyWith(lane: shift(o.lane)),
+        ],
+      ),
+      TrackKind.audio => project.copyWith(
+        audioClips: [
+          for (final a in project.audioClips)
+            if (a.lane != lane) a.copyWith(lane: shift(a.lane)),
+        ],
+      ),
+    };
+    _commit(project);
+  }
+
+  TimelineProject _withTracks(TrackKind kind, List<TimelineTrack> tracks) =>
+      switch (kind) {
+        TrackKind.video => _project.copyWith(
+          videoTracks: List.unmodifiable(tracks),
+        ),
+        TrackKind.audio => _project.copyWith(
+          audioTracks: List.unmodifiable(tracks),
+        ),
+      };
 
   // ---------------------------------------------------------------------
   // Tools on the selection

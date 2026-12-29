@@ -611,6 +611,21 @@ abstract final class TimelineCompiler {
 
   static const _slideFraction = 0.08;
 
+  /// Seconds between two zoom beats of a pulse.
+  static const pulseSeconds = 1.0;
+
+  /// Seconds a push-in takes to reach its full zoom.
+  static const pushInSeconds = 0.8;
+
+  /// Seconds bubbles take to rise, and marine snow to fall, one canvas
+  /// height. Their textures repeat vertically after one canvas height, so
+  /// one layer per period scrolls them seamlessly.
+  static const bubblesPeriod = 5.0;
+  static const marineSnowPeriod = 16.0;
+  static const lightLeakScale = 1.3;
+  static const maxParticleTextureSide = 1920;
+  static const maxLightLeakTextureSide = 960;
+
   /// Most reading changes a movie shows; each one is a texture and a layer.
   static const maxReadings = 60;
 
@@ -720,6 +735,8 @@ abstract final class TimelineCompiler {
           return byStart != 0 ? byStart : a.$1.compareTo(b.$1);
         });
     for (final (_, overlay) in overlays) {
+      final track = project.videoTrack(overlay.lane);
+      if (track.hidden) continue;
       final start = math.max(0.0, overlay.start);
       final duration = math.min(overlay.duration, total - start);
       if (duration <= _epsilon) continue;
@@ -733,7 +750,8 @@ abstract final class TimelineCompiler {
       );
       if (layer == null) continue;
       layers.add(layer);
-      if (overlay.isVideo && overlay.gain > 0) {
+      final overlayGain = overlay.gain * track.gain;
+      if (overlay.isVideo && overlayGain > 0) {
         final fades = resolveFades(
           overlay.fadeIn,
           overlay.fadeOut,
@@ -749,7 +767,7 @@ abstract final class TimelineCompiler {
             sourceStart: overlay.sourceStart,
             sourceDuration: duration * overlay.playbackSpeed,
             speed: overlay.playbackSpeed,
-            volume: overlay.gain,
+            volume: overlayGain,
             fadeIn: fades.fadeIn,
             fadeOut: fades.fadeOut,
           ),
@@ -760,7 +778,9 @@ abstract final class TimelineCompiler {
     for (final item in project.audioClips) {
       final start = math.max(0.0, item.start);
       final duration = math.min(item.duration, total - start);
-      final volume = item.volume.clamp(0.0, 1.0).toDouble();
+      final volume =
+          item.volume.clamp(0.0, 1.0).toDouble() *
+          project.audioTrack(item.lane).gain;
       if (duration <= _epsilon || volume <= 0) continue;
       final fades = resolveFades(
         item.fadeIn,
@@ -856,6 +876,40 @@ abstract final class TimelineCompiler {
               scale: 1 + 0.18 * i * p,
               x: -0.04 * width * i * p,
             );
+          });
+        case EffectType.shake:
+          animated = true;
+          // Two incommensurate sines per axis read as a hand-held jitter.
+          // The zoom keeps the canvas covered at the largest offset.
+          final dx = 0.02 * width * i, dy = 0.02 * height * i;
+          parts.add(
+            (t) => TransformKey(
+              t: t,
+              scale: 1 + 0.045 * i,
+              rotation: i * 0.6 * math.sin(2 * math.pi * t * 0.9 + 1.3),
+              x:
+                  dx *
+                  (0.6 * math.sin(2 * math.pi * t * 1.7) +
+                      0.4 * math.sin(2 * math.pi * t * 3.1 + 0.5)),
+              y:
+                  dy *
+                  (0.6 * math.sin(2 * math.pi * t * 1.3 + 2.1) +
+                      0.4 * math.sin(2 * math.pi * t * 2.9 + 1.1)),
+            ),
+          );
+        case EffectType.pulse:
+          animated = true;
+          parts.add((t) {
+            final beat = 0.5 + 0.5 * math.cos(2 * math.pi * t / pulseSeconds);
+            return TransformKey(t: t, scale: 1 + 0.06 * i * beat * beat * beat);
+          });
+        case EffectType.pushIn:
+          animated = true;
+          final length = math.min(pushInSeconds, duration);
+          parts.add((t) {
+            final p = length <= 0 ? 1.0 : (t / length).clamp(0.0, 1.0);
+            final ease = 1 - math.pow(1 - p, 3).toDouble();
+            return TransformKey(t: t, scale: 1 + 0.25 * i * ease);
           });
         case EffectType.swell:
           animated = true;
@@ -1184,6 +1238,67 @@ abstract final class TimelineCompiler {
               );
             }),
           );
+        case EffectType.depthGradient:
+          yield _layer(
+            id,
+            clip.id,
+            GeneratedSource(EffectTexture(effect.type, i, width, height)),
+            entry.start,
+            duration,
+            _opacityKeys(duration, vis, (t, opacity) {
+              return LayerKey(t: t, x: 0, y: 0, w: w, h: h, opacity: opacity);
+            }),
+          );
+        case EffectType.lightLeak:
+          final rw = w * lightLeakScale, rh = h * lightLeakScale;
+          final (tw, th) = _textureSize(rw, rh, maxLightLeakTextureSide);
+          yield _layer(
+            id,
+            clip.id,
+            GeneratedSource(EffectTexture(effect.type, i, tw, th)),
+            entry.start,
+            duration,
+            _sampled(duration, (t) {
+              final breathe = 0.7 + 0.3 * math.sin(2 * math.pi * t / 4.7);
+              return LayerKey(
+                t: t,
+                x: (w - rw) / 2 + 0.1 * w * math.sin(2 * math.pi * t / 9),
+                y: (h - rh) / 2 + 0.05 * h * math.sin(2 * math.pi * t / 7 + 1),
+                w: rw,
+                h: rh,
+                opacity: breathe * _product(vis, t),
+              );
+            }),
+          );
+        case EffectType.bubbles || EffectType.marineSnow:
+          // Two periods stacked; each layer scrolls one period.
+          final rising = effect.type == EffectType.bubbles;
+          final period = rising ? bubblesPeriod : marineSnowPeriod;
+          final (tw, th) = _textureSize(w, 2 * h, maxParticleTextureSide);
+          final source = GeneratedSource(EffectTexture(effect.type, i, tw, th));
+          for (var k = 0; k * period < duration - _epsilon; k++) {
+            final from = k * period;
+            final length = math.min(period, duration - from);
+            final segmentVis = visibleFrom(entry.start + from);
+            yield _layer(
+              '$id.$k',
+              clip.id,
+              source,
+              entry.start + from,
+              length,
+              _opacityKeys(length, segmentVis, (t, opacity) {
+                final p = t / period;
+                return LayerKey(
+                  t: t,
+                  x: 0,
+                  y: rising ? -h * p : -h * (1 - p),
+                  w: w,
+                  h: 2 * h,
+                  opacity: opacity,
+                );
+              }),
+            );
+          }
         case EffectType.caustics:
           final rw = w * causticsScale, rh = h * causticsScale;
           final (tw, th) = _textureSize(rw, rh, maxCausticsTextureSide);

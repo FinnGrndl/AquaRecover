@@ -1376,6 +1376,21 @@
   "effectStrobe": "Strobe Flash",
   "effectSwell": "Swell",
   "effectDrift": "Slow Drift",
+  "effectWarm": "Warm",
+  "effectCool": "Cool",
+  "effectNoir": "Noir",
+  "effectVintage": "Vintage",
+  "effectOceanDuotone": "Ocean Duotone",
+  "effectCoralPop": "Coral Pop",
+  "effectTropical": "Tropical Water",
+  "effectNightDive": "Night Dive",
+  "effectBubbles": "Bubbles",
+  "effectMarineSnow": "Marine Snow",
+  "effectDepthGradient": "Depth Gradient",
+  "effectLightLeak": "Light Leak",
+  "effectShake": "Camera Shake",
+  "effectPulse": "Pulse",
+  "effectPushIn": "Push In",
   "aspectLandscape": "Landscape 16:9",
   "aspectPortrait": "Portrait 9:16",
   "aspectSquare": "Square 1:1",
@@ -1794,7 +1809,7 @@
   "trimStart": "Trim start",
   "trimEnd": "Trim end",
   "dragSideways": "Drag sideways",
-  "overlayLayerN": "Overlay layer {index}",
+  "overlayLayerN": "Video track {index}",
   "@overlayLayerN": {
     "placeholders": {
       "index": {
@@ -1802,10 +1817,47 @@
       }
     }
   },
-  "audioLaneN": "Audio lane {index}",
+  "audioLaneN": "Audio track {index}",
   "@audioLaneN": {
     "placeholders": {
       "index": {
+        "type": "int"
+      }
+    }
+  },
+  "addVideoTrack": "Add an empty video track",
+  "addAudioTrack": "Add an empty audio track",
+  "trackOptionsHint": "Shows the track's options",
+  "trackMute": "Mute track",
+  "trackUnmute": "Unmute track",
+  "trackHide": "Hide track",
+  "trackShow": "Show track",
+  "trackLock": "Lock track",
+  "trackUnlock": "Unlock track",
+  "trackRenameTitle": "Rename track",
+  "trackVolume": "Track volume",
+  "trackMoveUp": "Move track up",
+  "trackMoveDown": "Move track down",
+  "trackDelete": "Delete track",
+  "trackStateMuted": "muted",
+  "trackStateHidden": "hidden",
+  "trackStateLocked": "locked",
+  "trackItemCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@trackItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trackEmpty": "Empty track",
+  "trackDeleteConfirm": "Delete {name} with {count, plural, =1{its item} other{its {count} items}}?",
+  "@trackDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
         "type": "int"
       }
     }

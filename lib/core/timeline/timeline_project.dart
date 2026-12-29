@@ -8,12 +8,14 @@ import 'timeline_effects.dart';
 import 'timeline_json.dart';
 import 'timeline_overlay.dart';
 import 'timeline_timing.dart';
+import 'timeline_track.dart';
 
 export 'clip_compare.dart';
 export 'timeline_audio.dart';
 export 'timeline_effects.dart';
 export 'timeline_overlay.dart';
 export 'timeline_timing.dart';
+export 'timeline_track.dart';
 
 /// Output frame shape of a timeline.
 enum TimelineAspect {
@@ -368,12 +370,15 @@ class TimelineProject {
     this.clips = const [],
     this.overlays = const [],
     this.audioClips = const [],
+    this.videoTracks = const [],
+    this.audioTracks = const [],
     this.showReadings = true,
   });
 
   /// Version 2 added speed, volume, fades, effects, dip transitions, overlays,
-  /// and audio items; version 1 files load with their defaults.
-  static const formatVersion = 2;
+  /// and audio items; version 3 added managed tracks. Older files load with
+  /// their defaults.
+  static const formatVersion = 3;
 
   final String id;
   final String name;
@@ -388,6 +393,52 @@ class TimelineProject {
 
   /// Audio items; the compiler trims them to [duration].
   final List<TimelineAudioClip> audioClips;
+
+  /// The tracks above the main track, bottom first; an overlay's `lane` is
+  /// its index here. May be shorter than the lanes in use until
+  /// [withTracks] fills it in; a missing track acts as a default one.
+  final List<TimelineTrack> videoTracks;
+
+  /// The tracks below the main track, top first; a sound's `lane` is its
+  /// index here.
+  final List<TimelineTrack> audioTracks;
+
+  /// The track of the overlay lane [lane], or a default one.
+  TimelineTrack videoTrack(int lane) => lane >= 0 && lane < videoTracks.length
+      ? videoTracks[lane]
+      : const TimelineTrack(id: '');
+
+  /// The track of the audio lane [lane], or a default one.
+  TimelineTrack audioTrack(int lane) => lane >= 0 && lane < audioTracks.length
+      ? audioTracks[lane]
+      : const TimelineTrack(id: '');
+
+  /// The project with a track for every lane in use and without empty
+  /// tracks that are not pinned, the items' lanes renumbered to match. The
+  /// drawing order is kept. Returns this project when nothing changes.
+  TimelineProject withTracks({required String Function() newId}) {
+    final video = reconcileTracks(
+      videoTracks,
+      overlays.map((o) => o.lane),
+      newId: newId,
+    );
+    final audio = reconcileTracks(
+      audioTracks,
+      audioClips.map((a) => a.lane),
+      newId: newId,
+    );
+    if (!video.changed && !audio.changed) return this;
+    return copyWith(
+      videoTracks: video.changed ? List.unmodifiable(video.tracks) : null,
+      audioTracks: audio.changed ? List.unmodifiable(audio.tracks) : null,
+      overlays: video.changed
+          ? [for (final o in overlays) o.copyWith(lane: video.lanes[o.lane])]
+          : null,
+      audioClips: audio.changed
+          ? [for (final a in audioClips) a.copyWith(lane: audio.lanes[a.lane])]
+          : null,
+    );
+  }
 
   /// Shows the clips' [TimelineClip.readings] in the movie.
   final bool showReadings;
@@ -418,6 +469,8 @@ class TimelineProject {
     List<TimelineClip>? clips,
     List<TimelineOverlay>? overlays,
     List<TimelineAudioClip>? audioClips,
+    List<TimelineTrack>? videoTracks,
+    List<TimelineTrack>? audioTracks,
     bool? showReadings,
   }) => TimelineProject(
     id: id,
@@ -429,6 +482,8 @@ class TimelineProject {
     clips: clips ?? this.clips,
     overlays: overlays ?? this.overlays,
     audioClips: audioClips ?? this.audioClips,
+    videoTracks: videoTracks ?? this.videoTracks,
+    audioTracks: audioTracks ?? this.audioTracks,
     showReadings: showReadings ?? this.showReadings,
   );
 
@@ -476,6 +531,8 @@ class TimelineProject {
     'clips': [for (final clip in clips) clip.toJson()],
     'overlays': [for (final overlay in overlays) overlay.toJson()],
     'audio': [for (final audio in audioClips) audio.toJson()],
+    'videoTracks': [for (final track in videoTracks) track.toJson()],
+    'audioTracks': [for (final track in audioTracks) track.toJson()],
     'showReadings': showReadings,
   };
 
@@ -486,7 +543,7 @@ class TimelineProject {
         'This timeline was saved by a newer AquaRecover (format $version).',
       );
     }
-    return TimelineProject(
+    final project = TimelineProject(
       id: json['id'] as String,
       name: json['name'] as String? ?? 'Untitled dive',
       aspect: enumByName(
@@ -516,7 +573,20 @@ class TimelineProject {
         for (final audio in jsonMaps(json, 'audio'))
           TimelineAudioClip.fromJson(audio),
       ],
+      videoTracks: [
+        for (final (i, track) in jsonMaps(json, 'videoTracks').indexed)
+          TimelineTrack.fromJson(track, id: 'v$i'),
+      ],
+      audioTracks: [
+        for (final (i, track) in jsonMaps(json, 'audioTracks').indexed)
+          TimelineTrack.fromJson(track, id: 'a$i'),
+      ],
       showReadings: json['showReadings'] != false,
+    );
+    return project.withTracks(
+      newId: _TrackIds({
+        for (final t in [...project.videoTracks, ...project.audioTracks]) t.id,
+      }).next,
     );
   }
 }
@@ -598,4 +668,19 @@ class TimelineEntry {
 
   /// Source seconds of a video shown at timeline time [seconds].
   double sourceTime(double seconds) => clip.sourceTimeAt(localTime(seconds));
+}
+
+/// Ids for tracks that a loaded project lacks, unique within the project.
+class _TrackIds {
+  _TrackIds(this._taken);
+
+  final Set<String> _taken;
+  var _next = 0;
+
+  String next() {
+    while (!_taken.add('track$_next')) {
+      _next++;
+    }
+    return 'track${_next++}';
+  }
 }

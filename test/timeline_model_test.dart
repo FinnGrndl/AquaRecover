@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:aqua_recover/core/models/lut_profile.dart';
 import 'package:aqua_recover/core/models/restoration_settings.dart';
 import 'package:aqua_recover/core/timeline/timeline_project.dart';
+import 'package:aqua_recover/core/timeline/timeline_render_plan.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 TimelineClip _video(
@@ -386,9 +387,15 @@ void main() {
         audioClips: const [
           TimelineAudioClip(id: 'm', path: '/m.m4a', sourceDuration: 30),
         ],
+        videoTracks: const [
+          TimelineTrack(id: 'tv', name: 'B-roll', hidden: true, locked: true),
+        ],
+        audioTracks: const [
+          TimelineTrack(id: 'ta', muted: true, volume: 0.4, pinned: true),
+        ],
       );
       final json = _viaJson(project.toJson());
-      expect(json['version'], 2);
+      expect(json['version'], 3);
       expect(json['audio'], hasLength(1));
       expect(json['overlays'], hasLength(1));
       final restored = TimelineProject.fromJson(json);
@@ -436,15 +443,105 @@ void main() {
       expect(project.overlays, isEmpty);
       expect(project.audioClips, isEmpty);
       expect(project.aspect, TimelineAspect.portrait);
-      expect(project.toJson()['version'], 2);
+      expect(project.toJson()['version'], 3);
+      expect(project.videoTracks, isEmpty);
     });
 
-    test('rejects formats newer than 2', () {
+    test('v2 projects get one default track per lane in use', () {
+      final project = TimelineProject.fromJson(
+        _viaJson({
+          'version': 2,
+          'id': 'p',
+          'overlays': [
+            {'id': 'o1', 'kind': 'image', 'path': '/a.png', 'lane': 0},
+            {'id': 'o2', 'kind': 'image', 'path': '/b.png', 'lane': 2},
+          ],
+          'audio': [
+            {'id': 'm', 'path': '/m.m4a', 'lane': 1},
+          ],
+        }),
+      );
+      expect(project.videoTracks, hasLength(2));
+      expect(project.videoTracks.every((t) => t.isDefault), isTrue);
+      expect(project.videoTracks.map((t) => t.id).toSet(), hasLength(2));
+      expect([for (final o in project.overlays) o.lane], [0, 1]);
+      expect(project.audioTracks, hasLength(1));
+      expect(project.audioClips.single.lane, 0);
+    });
+
+    test('rejects formats newer than 3', () {
       expect(
-        () => TimelineProject.fromJson({'id': 'p', 'version': 3}),
+        () => TimelineProject.fromJson({'id': 'p', 'version': 4}),
         throwsFormatException,
       );
       expect(TimelineProject.fromJson({'id': 'p', 'version': 2}).id, 'p');
+    });
+
+    test('tracks keep pinned empty lanes and drop stray ones', () {
+      var n = 0;
+      String id() => 'n${n++}';
+      const pinned = TimelineTrack(id: 'p', pinned: true);
+      const plain = TimelineTrack(id: 'x');
+      final project = const TimelineProject(
+        id: 'p',
+        videoTracks: [plain, pinned, plain],
+        overlays: [
+          TimelineOverlay(id: 'a', kind: OverlayKind.image, lane: 2),
+          TimelineOverlay(id: 'b', kind: OverlayKind.image, lane: 1 << 20),
+          TimelineOverlay(id: 'c', kind: OverlayKind.image, lane: -1),
+        ],
+      ).withTracks(newId: id);
+      // -1 becomes a new bottom track, the unused first track goes, the
+      // pinned one stays, and the far lane becomes a new top track.
+      expect(
+        [for (final t in project.videoTracks) t.id],
+        ['n0', 'p', 'x', 'n1'],
+      );
+      expect([for (final o in project.overlays) o.lane], [2, 3, 0]);
+      expect(identical(project.withTracks(newId: id), project), isTrue);
+    });
+
+    test('hidden and muted tracks leave the export', () {
+      final project = TimelineProject(
+        id: 'p',
+        clips: [_photo('a', seconds: 10)],
+        overlays: const [
+          TimelineOverlay(
+            id: 'v',
+            kind: OverlayKind.video,
+            path: '/v.mov',
+            sourceDuration: 4,
+          ),
+          TimelineOverlay(
+            id: 'h',
+            kind: OverlayKind.image,
+            path: '/h.png',
+            lane: 1,
+          ),
+        ],
+        audioClips: const [
+          TimelineAudioClip(id: 'm', path: '/m.m4a', sourceDuration: 5),
+          TimelineAudioClip(
+            id: 'q',
+            path: '/q.m4a',
+            sourceDuration: 5,
+            lane: 1,
+          ),
+        ],
+        videoTracks: const [
+          TimelineTrack(id: 'v0', volume: 0.5),
+          TimelineTrack(id: 'v1', hidden: true),
+        ],
+        audioTracks: const [
+          TimelineTrack(id: 'a0', muted: true),
+          TimelineTrack(id: 'a1', volume: 0.25),
+        ],
+      );
+      final plan = TimelineCompiler.compile(project);
+      expect(plan.layers.map((l) => l.id), contains('v'));
+      expect(plan.layers.map((l) => l.id), isNot(contains('h')));
+      final audio = {for (final a in plan.audio) a.id: a.volume};
+      expect(audio, {'v': 0.5, 'q': 0.25});
     });
 
     test('4:5 is appended so older aspect indices stay', () {
