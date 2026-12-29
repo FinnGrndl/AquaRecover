@@ -19,6 +19,8 @@ class MagnetButton extends StatelessWidget {
       message: on ? l10n.magnetOn : l10n.magnetOff,
       child: Semantics(
         button: true,
+        enabled: onPressed != null,
+        onTap: onPressed,
         toggled: on,
         label: l10n.magnetLabel,
         hint: on ? l10n.magnetOn : l10n.magnetOff,

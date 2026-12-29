@@ -4,6 +4,9 @@ import 'package:aqua_recover/core/timeline/timeline_project.dart';
 import 'package:aqua_recover/features/timeline/timeline_editor_page.dart';
 import 'package:aqua_recover/features/timeline/widgets/timeline_viewer.dart';
 import 'package:flutter/cupertino.dart';
+import 'dart:ui' show Tristate;
+
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _photo = TimelineClip(
@@ -89,6 +92,41 @@ void main() {
         'below',
       );
       expect(_p(t).videoTracks, hasLength(4));
+      // The menu also opens on the lane itself: a tap or a long press on
+      // empty room in it, on screen.
+      for (final longPress in [false, true]) {
+        // The iPhone SE scrolls the strip to its last lane.
+        await t.ensureVisible(find.byKey(const Key('timeline_band_audio_1')));
+        await _settle(t);
+        final lane = t.getRect(find.byKey(const Key('timeline_band_audio_1')));
+        final screen = t.view.physicalSize / t.view.devicePixelRatio;
+        final at = Offset(
+          (lane.left + 60).clamp(0, screen.width - 8),
+          lane.center.dy,
+        );
+        if (longPress) {
+          await t.longPressAt(at);
+        } else {
+          await t.tapAt(at);
+        }
+        await _settle(t);
+        expect(
+          find.byKey(const Key('track_action_audio_below')),
+          findsOneWidget,
+          reason: 'menu on the lane, longPress=$longPress',
+        );
+        Navigator.of(
+          t.element(find.byKey(const Key('track_action_audio_below'))),
+        ).pop();
+        await _settle(t);
+      }
+      final semantics = t.ensureSemantics();
+      final magnet = t.getSemantics(find.bySemanticsLabel('Magnet'));
+      final data = magnet.getSemanticsData();
+      // VoiceOver reads it as an enabled button it can press.
+      expect(data.flagsCollection.isEnabled, Tristate.isTrue);
+      expect(data.hasAction(SemanticsAction.tap), isTrue);
+      semantics.dispose();
       await _hitTap(t, find.byKey(const Key('timeline_magnet')), 'magnet');
       // Long press main clip b and drag onto video track lane 1.
       final clip = t.getRect(find.byKey(const Key('timeline_clip_a')));

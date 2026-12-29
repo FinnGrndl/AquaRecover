@@ -530,13 +530,16 @@ class _TimelineStripState extends State<TimelineStrip> {
         final name = used(kind, lane) ? '' : label;
         return Positioned(
           left: half,
-          width: math.max(contentWidth, 1),
+          // On to where the strip stops scrolling, so the empty room after
+          // a short movie opens the menu too.
+          width: math.max(contentWidth + half, 1),
           top: top,
           height: h,
           child: GestureDetector(
             key: Key('timeline_band_${kind.name}_$lane'),
             behavior: HitTestBehavior.opaque,
             onTap: () => _trackMenu(kind, lane),
+            onLongPress: () => _trackMenu(kind, lane),
             onSecondaryTap: () => _trackMenu(kind, lane),
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -1233,6 +1236,8 @@ class _TimelineStripState extends State<TimelineStrip> {
           message: name,
           child: Semantics(
             button: true,
+            enabled: true,
+            onTap: () => _trackMenu(kind, index),
             label: [name, ...state].join(', '),
             hint: l10n.trackOptionsHint,
             excludeSemantics: true,
@@ -1266,6 +1271,10 @@ class _TimelineStripState extends State<TimelineStrip> {
           message: label,
           child: Semantics(
             button: true,
+            enabled: true,
+            onTap: () => kind == TrackKind.video
+                ? _chooseVideoTrack(context)
+                : _controller.addTrack(kind),
             label: label,
             excludeSemantics: true,
             child: CupertinoButton(
