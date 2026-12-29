@@ -63,7 +63,8 @@ jobs:
       - name: Compare Core Image colours with the Dart renderer
         run: |
           swiftc -suppress-warnings -o "$RUNNER_TEMP/colour_check" \
-            macos/Runner/AquaMediaPipeline.swift tool/apple_colour_check/main.swift
+            macos/Runner/AquaMediaPipeline.swift macos/Runner/WaterColourModel.swift \
+            tool/apple_colour_check/main.swift
           "$RUNNER_TEMP/colour_check"
       - run: flutter build ios --simulator --debug --no-pub
       - run: flutter build macos --debug --no-pub

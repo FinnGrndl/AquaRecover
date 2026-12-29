@@ -36,6 +36,7 @@
 		6F42FEDAA7597E5440DFB491 /* AquaTimelineRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60C8C4952501C388E96D13E1 /* AquaTimelineRenderer.swift */; };
 		3A7E2AF0069AB1349E70F213 /* MacPhotoPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5936042F51E8ABE8DD68CADE /* MacPhotoPicker.swift */; };
 		5DF53F0F4112DC59D05E7BAD /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 52CA339B73EB1A18B93CEB60 /* InfoPlist.strings */; };
+		A0AD2A14232D89D8AFFDB21D /* WaterColourModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DBD747E77D1E7C2A9628E9 /* WaterColourModel.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -97,6 +98,7 @@
 		5936042F51E8ABE8DD68CADE /* MacPhotoPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPhotoPicker.swift; sourceTree = "<group>"; };
 		E4E95DB74523A0A70F37B07E /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		866395FDF2EB9B944AA84244 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		B7DBD747E77D1E7C2A9628E9 /* WaterColourModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaterColourModel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -189,6 +191,7 @@
 				321A3B5E9102441BA6351A5E /* RawBridge.swift */,
 				FFF03E9D2A24E82F7B0E008A /* SyncFileBridge.swift */,
 				D9AEBCA254D795629077F3A1 /* AquaMediaPipeline.swift */,
+				B7DBD747E77D1E7C2A9628E9 /* WaterColourModel.swift */,
 				60C8C4952501C388E96D13E1 /* AquaTimelineRenderer.swift */,
 				1D482F9A23A73C53E07004AD /* MacMediaProcessor.swift */,
 				5936042F51E8ABE8DD68CADE /* MacPhotoPicker.swift */,
@@ -381,6 +384,7 @@
 				5F9CC096110E3C0847F3962A /* RawBridge.swift in Sources */,
 				6F8C570C963BC8498FE31092 /* SyncFileBridge.swift in Sources */,
 				DD4A4E7D7DE0A72EDE034DA3 /* AquaMediaPipeline.swift in Sources */,
+				A0AD2A14232D89D8AFFDB21D /* WaterColourModel.swift in Sources */,
 				6F42FEDAA7597E5440DFB491 /* AquaTimelineRenderer.swift in Sources */,
 				792AFCB69F87E6D98D27AD6F /* MacMediaProcessor.swift in Sources */,
 				3A7E2AF0069AB1349E70F213 /* MacPhotoPicker.swift in Sources */,

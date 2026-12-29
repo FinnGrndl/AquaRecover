@@ -159,134 +159,63 @@ The book button on the start screen opens the **Dive logbook**:
 
 ## What happens to a pixel
 
-The default processor is deterministic and inspectable. It does not use a
-trained model, invent scene content, or send an image elsewhere.
-
-### It does not cut the image into objects
-
-AquaRecover never labels a region as *diver*, *reef*, *sand*, or *water*.
-Instead, it calculates several continuous weights between `0` and `1` for every
-pixel. A pixel can look partly like open water and partly like textured
-material, and neighboring pixels can move gradually between those states. This
-avoids the hard halos that a binary mask would leave around fins, bubbles, fish,
-and coral.
+The processor is deterministic: the same photo and settings always give the
+same result. It changes colours only, cannot invent scene content, and sends
+nothing anywhere.
 
 ### 1. Build one profile for the scene
 
-The portable renderer samples the image on an adaptive grid and builds red,
-green, blue, and luminance histograms. From those samples it keeps:
+Water takes away red first, then green, and adds its own glow. How much depends
+on the water, the depth, and the distance, and a photo records none of them.
+What a photo does show is the result. The renderer samples it on an adaptive
+grid and keeps 38 numbers: seven percentiles and the mean of each channel, how
+the channels vary together, and the average colour of the pixels that lack the
+most and the least red.
 
-- the mean of each color channel;
-- the 1st and 99.5th luminance percentiles as robust black and white points;
-- the 10th luminance percentile as an estimate of scene depth and darkness;
-- red-to-green and blue-to-green ratios as indicators of red loss and water
-  color.
+### 2. Ask what each colour was before the water
 
-The channel means produce bounded gray-world gains. For example, the red gain
-may move only between `0.75` and `2.05`; green is limited to `0.82`–`1.28`, and
-blue receives a separate bound depending on whether the scene is blue- or
-green-dominant. These limits stop a single unusual color from driving the
-entire correction.
+A very small neural network turns that profile into a colour table with 17
+steps per channel. For every colour in the scene it answers one question: what
+was this before the water? It has 7,667 weights and takes 16 KB, less than an
+app icon.
 
-### 2. Calculate soft water and material weights
+There are no dives with known true colours to learn from, so they were made.
+Air photos went under water in a simulation of light absorption, with random
+water between clear ocean and green coast, depth, distance, haze, torch light,
+and camera settings. Two properties matter in practice:
 
-For each source pixel, the processor first measures how far red lies below the
-stronger of green and blue. In simplified form, the open-water weight is:
+- Open water stays blue or teal while a red fish in front of it turns red,
+  because the training goal keeps distant water as water.
+- Pictures that never went under water stay nearly as they are, and a picture
+  without any colour stays without colour.
 
-```text
-red deficit     = clamp((max(G, B) - R) / 165)
-blue dominance  = clamp((B - R) / 180)
-green dominance = clamp((G - R) / 180)
-chroma          = clamp((max(R, G, B) - min(R, G, B)) / 140)
+[`tool/water_model`](tool/water_model/README.md) contains the training, the
+simulation, and a benchmark against published methods.
 
-water = clamp(red deficit
-              × (0.58 × blue dominance + 0.42 × green dominance)
-              × chroma)
-```
+Because the answer is a colour table and not a picture, the network cannot add
+or remove anything, neighbouring colours change smoothly, and video gets the
+same treatment on every platform.
 
-Here, `clamp` means limiting a value to `0…1`, and `mix(a, b, t)` means linear
-interpolation from `a` to `b` by weight `t`. This is a color likelihood, not
-semantic recognition: a value of `0.7` feeds the later water-protection blends
-at that strength, while each rule still applies its own coefficient and limit.
+### 3. Apply your settings
 
-A second weight looks for recoverable cyan material. It combines the same red
-deficit with brightness and reduces the result as the water weight rises:
+- **Water correction** blends between the original and the restored colour. At
+  zero, red recovery and white balance have nothing to adjust.
+- **Red recovery** warms or cools the pixels that lack red.
+- **White balance** decides how much of the colour cast goes.
+- **Haze reduction** removes a little of the light that haze adds to all
+  channels alike.
+- **Contrast stretch** uses the scene's darkest and brightest percentiles after
+  the water is gone. It brightens a pixel at most twice, so a very dark scene
+  does not blow out.
 
-```text
-brightness           = clamp((luminance - 42) / 132)
-recoverable material = red deficit × brightness
-                       × clamp(1 - 0.52 × water, 0.18, 1)
-```
+Contrast, gamma, saturation, vibrance, highlights, shadows, exposure, and hue
+follow. Colours that get too bright are scaled back as a whole, because
+clipping one channel would shift their hue.
 
-That weight lets a lit subject regain neutral color while keeping flat blue or
-green backgrounds from becoming red.
+### 4. Keep hues that water can explain
 
-### 3. Measure structure at three scales
-
-After the first color and tone pass, AquaRecover creates a smaller guide image:
-its longest side is at most 420 pixels for export and 180 for a preview. Three
-blur radii, derived from roughly `1/70`, `1/36`, and `1/18` of the short side,
-describe fine, medium, and broad illumination changes.
-
-Subtracting each blurred value from local luminance produces detail residuals.
-Their magnitudes form a **structure weight**; a weighted combination of all
-three forms **local contrast**:
-
-```text
-structure      = clamp(5.5 × |fine detail| + 3.0 × |medium detail|)
-local contrast = clamp(0.12 × fine + 0.32 × medium + 0.56 × broad)
-```
-
-The guide also stores broadly blurred red, green, and blue values. Each
-full-resolution pixel reads the corresponding guide sample, so changes remain
-smooth across an area instead of reacting independently to sensor noise.
-
-### 4. Blend a correction, rather than replacing the pixel
-
-The first red lift is proportional to the missing red, remaining highlight
-headroom, the Water correction and Red recovery controls, and highlight
-protection. Its coefficient moves from `0.42` for likely material toward `0.18`
-for likely water. Open-water weight also reduces excess saturation and imposes
-a soft red ceiling.
-
-```text
-highlight headroom = 1 - highlight protection × (max(R, G, B) / 255)²
-red addition = Water correction × Red recovery
-               × mix(0.42, 0.18, water)
-               × max(0, G - R) × (1 - R / 255)
-               × highlight headroom
-```
-
-For the local pass, red deficit, structure, scene-wide red loss, and water
-suppression become a material confidence:
-
-```text
-water suppression = 1 - water × mix(0.88, 0.28, structure)
-material confidence = clamp(red deficit
-                            × (0.14 + 1.72 × structure)
-                            × water suppression
-                            × scene red-loss factor)
-```
-
-Textured areas therefore receive more local color recovery than equally cyan,
-flat areas. A Retinex-style estimate compares each channel with its broad local
-average, but keeps target red/green and blue/green ratios cool in deep-blue
-scenes. The result is mixed back into the current pixel with bounded weights:
-chroma blending cannot exceed `0.66`, and luminance blending cannot exceed
-`0.32`. It is never an unrestricted replacement.
-
-In practice, a flat saturated cyan patch tends toward high water weight and low
-structure, so it receives less red. A coral edge with the same cast has more
-structure and therefore more material confidence. Bright sand can still gain a
-small luma-preserving warm correction through a separate brightness term, while
-very dark or nearly neutral regions receive little intervention. These are
-overlapping responses, not four segmented regions.
-
-### 5. Keep hues that water can explain
-
-Water removes red first, so restoring red is guesswork where almost none is
-left. A water guard compares each corrected pixel with its source, once after
-the global pass and once after the local one:
+Restoring red is guesswork where almost none is left. A water guard compares
+each corrected pixel with its source:
 
 - a red-starved pixel may turn neutral, but not redder than green;
 - a red-starved pixel that is also bluer than the scene is open water and keeps
@@ -295,31 +224,23 @@ the global pass and once after the local one:
   warm;
 - blue-leaning light does not flip to yellow.
 
-Scene white-balance gains also fade out for pixels whose red is intact, because
-a torch-lit or very close subject did not go through the same water. The guard
-works on colour alone, so video tables contain it too. It steps back when you
-rotate the hue on purpose.
+It steps back when you rotate the hue on purpose.
 
-### 6. Rebuild tone and finish the requested edit
+### 5. Lift local contrast
 
-The 1st and 99.5th luminance percentiles drive contrast stretch, ignoring most
-isolated black or clipped pixels. The stretch brightens a pixel at most 2.4
-times, so a very dark scene does not blow out. Gamma, exposure, highlights, shadows, black
-point, brightness, hue, saturation, haze reduction, and vignette then follow
-the visible editor values. Local fusion restores separation and controlled haze
-lift; export quality adds the final clarity and sharpening pass. Crop,
-orientation, LUT, and encoding are applied by the surrounding image service.
+Haze flattens the picture. The renderer compares each pixel's brightness with a
+blurred copy and strengthens the difference, less so in open water, where there
+is no detail to lift but noise. Colours keep their hue. Export adds clarity and
+sharpening. Crop, orientation, LUT, and encoding come last.
 
 Previews use bounded dimensions and omit the most expensive final detail pass,
 so interaction stays responsive. The exported file is never an enlarged copy
 of the preview.
 
 The portable implementation lives in
-[`underwater_processor.dart`](lib/core/processing/underwater_processor.dart).
-iOS also provides a Core Image implementation that mirrors the same scene and
-per-pixel weighting strategy with GPU-friendly sampling and Gaussian blurs. It
-is intentionally not bit-identical to the portable renderer. Tests keep both
-paths measurable as the algorithm evolves.
+[`underwater_processor.dart`](lib/core/processing/underwater_processor.dart) and
+[`water_colour_model.dart`](lib/core/processing/water_colour_model.dart). iOS
+and macOS run the same steps in Core Image. A check in CI compares both.
 
 ## Platform scope
 

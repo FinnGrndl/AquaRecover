@@ -119,7 +119,7 @@ void main() {
     expect(copied['target']!.transform.normalizedQuarterTurns, 1);
     expect(copied['target']!.lutProfile.kind, LutKind.coralWarm);
     expect(copied['untouched']!.settings.contrast, .91);
-    expect(original['target']!.settings.contrast, 1.04);
+    expect(original['target']!.settings.contrast, 1.02);
   });
 
   test('None preset leaves pixels unchanged', () {
@@ -366,8 +366,8 @@ void main() {
   test('video auto filter uses conservative red lift', () {
     final filter = RestorationPreset.auto.settings.ffmpegFilter;
 
-    expect(filter, contains('colorbalance=rs=0.0585'));
-    expect(filter, contains('bs=-0.0212'));
+    expect(filter, contains('colorbalance=rs=0.0496'));
+    expect(filter, contains('bs=-0.0180'));
   });
 
   test('HEIC photos use platform decoding', () {
@@ -1523,7 +1523,7 @@ void main() {
       );
 
       expect(find.text('Water correction'), findsOneWidget);
-      expect(find.text('118%'), findsOneWidget);
+      expect(find.text('100%'), findsOneWidget);
       final wheelWidth = tester.getSize(find.byType(PrecisionWheel)).width;
       expect(wheelWidth, width);
       final wheel = tester.widget<PrecisionWheel>(find.byType(PrecisionWheel));

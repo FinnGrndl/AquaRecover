@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 
 import '../models/restoration_settings.dart';
+import 'water_colour_model.dart';
 
 enum RestorationRenderQuality { export, preview }
 
@@ -60,7 +61,7 @@ class UnderwaterProcessor {
     final out = output.data!.toUint8List();
     final plan = _CorrectionPlan.from(settings, stats, width, height);
     plan.correctRows(src.bytes, 0, out, 0, 0, height);
-    final fused = _retinexFusion(src, output, stats, settings, quality);
+    final fused = _localContrast(src, output, settings, quality);
     _applyWhiteBalance(fused.data!.toUint8List(), settings);
     return _applyDetail(fused, settings, quality);
   }
@@ -99,11 +100,10 @@ class UnderwaterProcessor {
           TransferableTypedData.fromList([
             Uint8List.sublistView(
               src.bytes,
-              math.max(0, band.$1 - 1) * rowBytes,
+              band.$1 * rowBytes,
               band.$2 * rowBytes,
             ),
           ]),
-          math.max(0, band.$1 - 1),
           band.$1,
           band.$2,
         ).then(
@@ -117,9 +117,9 @@ class UnderwaterProcessor {
         output,
         maxGuideDimension: quality.fusionGuideDimension,
       );
-      final guideX = guide.indexTable(width, guide.width);
-      final guideY = guide.indexTable(height, guide.height);
-      final fusionPlan = _FusionPlan.from(settings, stats, width);
+      final guideX = _FusionGuide.positions(width, guide.width);
+      final guideY = _FusionGuide.positions(height, guide.height);
+      final fusionPlan = _FusionPlan.from(settings, width);
       await Future.wait([
         for (final band in bands)
           _fuseBand(
@@ -185,39 +185,25 @@ class UnderwaterProcessor {
     final colourSettings = settings.copyWith(vignette: 0);
     if (colourSettings.isIdentity) return lattice;
 
-    // Each lattice colour fills a 2×2 block and is read back at the block's
-    // bottom-right pixel. Its left and upper neighbours then share its colour,
-    // so the local-structure term sees a flat region, as in smooth water.
-    final stats = _ImageStats.from(_Rgba8.of(sceneSample));
-    final width = size * 2;
-    final height = size * size * 2;
-    final source = Uint8List(width * height * 4);
-    for (var cell = 0; cell < size * size * size; cell++) {
-      final bx = (cell % size) * 2;
-      final by = (cell ~/ size) * 2;
-      for (var dy = 0; dy < 2; dy++) {
-        for (var dx = 0; dx < 2; dx++) {
-          final o = ((by + dy) * width + bx + dx) * 4;
-          source[o] = lattice[cell * 3];
-          source[o + 1] = lattice[cell * 3 + 1];
-          source[o + 2] = lattice[cell * 3 + 2];
-          source[o + 3] = 255;
-        }
-      }
+    final source = Uint8List(size * size * size * 4);
+    for (var i = 0, o = 0; i < lattice.length; i += 3, o += 4) {
+      source[o] = lattice[i];
+      source[o + 1] = lattice[i + 1];
+      source[o + 2] = lattice[i + 2];
+      source[o + 3] = 255;
     }
     final out = Uint8List(source.length);
     _CorrectionPlan.from(
       colourSettings,
-      stats,
-      width,
-      height,
-    ).correctRows(source, 0, out, 0, 0, height);
+      _ImageStats.from(_Rgba8.of(sceneSample)),
+      size,
+      size * size,
+    ).correctRows(source, 0, out, 0, 0, size * size);
     _applyWhiteBalance(out, colourSettings);
-    for (var cell = 0; cell < size * size * size; cell++) {
-      final o = (((cell ~/ size) * 2 + 1) * width + (cell % size) * 2 + 1) * 4;
-      lattice[cell * 3] = out[o];
-      lattice[cell * 3 + 1] = out[o + 1];
-      lattice[cell * 3 + 2] = out[o + 2];
+    for (var i = 0, o = 0; i < lattice.length; i += 3, o += 4) {
+      lattice[i] = out[o];
+      lattice[i + 1] = out[o + 1];
+      lattice[i + 2] = out[o + 2];
     }
     return lattice;
   }
@@ -247,24 +233,16 @@ class UnderwaterProcessor {
     var cg = g.toDouble();
     var cb = b.toDouble();
     if (!colourSettings.isIdentity) {
-      final source = Uint8List(16);
-      for (var i = 0; i < 16; i += 4) {
-        source
-          ..[i] = r
-          ..[i + 1] = g
-          ..[i + 2] = b
-          ..[i + 3] = 255;
-      }
-      final out = Uint8List(16);
+      final out = Uint8List(4);
       _CorrectionPlan.from(
         colourSettings,
         _ImageStats.from(_Rgba8.of(sceneSample)),
-        2,
-        2,
-      ).correctRows(source, 0, out, 0, 0, 2);
-      cr = out[12].toDouble();
-      cg = out[13].toDouble();
-      cb = out[14].toDouble();
+        1,
+        1,
+      ).correctRows(Uint8List.fromList([r, g, b, 255]), 0, out, 0, 0, 1);
+      cr = out[0].toDouble();
+      cg = out[1].toDouble();
+      cb = out[2].toDouble();
     }
     cr = math.max(1.0, cr);
     cg = math.max(1.0, cg);
@@ -323,14 +301,13 @@ class UnderwaterProcessor {
   static Future<Uint8List> _correctBand(
     _CorrectionPlan plan,
     TransferableTypedData input,
-    int sourceRow,
     int yStart,
     int yEnd,
   ) async {
     final result = await Isolate.run(() {
       final rows = input.materialize().asUint8List();
       final out = Uint8List((yEnd - yStart) * plan.width * 4);
-      plan.correctRows(rows, sourceRow, out, yStart, yStart, yEnd);
+      plan.correctRows(rows, yStart, out, yStart, yStart, yEnd);
       return TransferableTypedData.fromList([out]);
     }, debugName: 'AquaRecover correction band');
     return result.materialize().asUint8List();
@@ -341,8 +318,8 @@ class UnderwaterProcessor {
     TransferableTypedData source,
     TransferableTypedData corrected,
     _FusionGuide guide,
-    Int32List guideX,
-    Int32List guideY,
+    Float64List guideX,
+    Float64List guideY,
     int yStart,
     int yEnd,
   ) async {
@@ -482,73 +459,17 @@ class UnderwaterProcessor {
     ]);
   }
 
-  static double _openWaterWeight(double r, double g, double b) {
-    final blueGreen = math.max(g, b);
-    if (blueGreen <= 1) return 0;
-    final redDeficit = _clampD(((blueGreen - r) / 165.0), 0.0, 1.0);
-    final blueDominance = _clampD(((b - r) / 180.0), 0.0, 1.0);
-    final greenDominance = _clampD(((g - r) / 180.0), 0.0, 1.0);
-    final chroma = _clampD(
-      ((math.max(r, math.max(g, b)) - math.min(r, math.min(g, b))) / 140.0),
-      0.0,
-      1.0,
-    );
-    return _clampD(
-      (redDeficit * (0.58 * blueDominance + 0.42 * greenDominance) * chroma),
-      0.0,
-      1.0,
-    );
-  }
-
-  static double _recoverableCyanWeight(
-    double r,
-    double g,
-    double b,
-    double openWater,
-  ) {
-    final blueGreen = math.max(g, b);
-    if (blueGreen <= 1) return 0;
-    final luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    final redDeficit = _clampD(((blueGreen - r) / 170.0), 0.0, 1.0);
-    final brightSurface = _clampD(((luma - 42.0) / 132.0), 0.0, 1.0);
-    final notPureWater = _clampD((1.0 - openWater * 0.52), 0.18, 1.0);
-    return _clampD((redDeficit * brightSurface * notPureWater), 0.0, 1.0);
-  }
-
-  static double _localStructureWeight(
-    Uint8List source,
-    int width,
-    int x,
-    int y,
-    double r,
-    double g,
-    double b,
-  ) {
-    if (width < 2 || source.length < width * 8) return 0;
-    final luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    var diff = 0.0;
-    var samples = 0;
-    if (x > 0) {
-      diff += (luma - _bufferLuma(source, (y * width + x - 1) * 4)).abs();
-      samples++;
-    }
-    if (y > 0) {
-      diff += (luma - _bufferLuma(source, ((y - 1) * width + x) * 4)).abs();
-      samples++;
-    }
-    if (samples == 0) return 0;
-    return _clampD(((diff / samples - 4.0) / 34.0), 0.0, 1.0);
-  }
-
   static double _bufferLuma(Uint8List data, int index) =>
       0.2126 * data[index] +
       0.7152 * data[index + 1] +
       0.0722 * data[index + 2];
 
-  static img.Image _retinexFusion(
+  static double _luma(double r, double g, double b) =>
+      0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+  static img.Image _localContrast(
     _Rgba8 source,
     img.Image corrected,
-    _ImageStats stats,
     RestorationSettings settings,
     RestorationRenderQuality quality,
   ) {
@@ -564,17 +485,15 @@ class UnderwaterProcessor {
     final src = source.bytes;
     final width = corrected.width;
     final height = corrected.height;
-    final guideX = guide.indexTable(width, guide.width);
-    final guideY = guide.indexTable(height, guide.height);
-    final plan = _FusionPlan.from(settings, stats, width);
+    final guideX = _FusionGuide.positions(width, guide.width);
+    final guideY = _FusionGuide.positions(height, guide.height);
+    final plan = _FusionPlan.from(settings, width);
     plan.fuseRows(src, 0, dst, 0, guide, guideX, guideY, 0, height);
     return out;
   }
 
   static double _mix(double a, double b, double t) =>
       a + (b - a) * (t < 0.0 ? 0.0 : (t > 1.0 ? 1.0 : t));
-  static double _stretch(double v, int low, int high) =>
-      high <= low ? v : _clampD(((v - low) * 255.0 / (high - low)), 0.0, 255.0);
   static double _unit(double v) => _clampD((v / 255.0), 0.0, 1.0);
   static int _byte(double v) {
     final rounded = v.round();
@@ -592,26 +511,15 @@ double _smoothstep(double from, double to, double value) {
   return t * t * (3.0 - 2.0 * t);
 }
 
+/// The blurred brightness of a corrected picture, on a small grid.
+///
+/// Sampled with bilinear blending, so the grid never shows in the result.
 class _FusionGuide {
-  const _FusionGuide({
-    required this.width,
-    required this.height,
-    required this.luma,
-    required this.localR,
-    required this.localG,
-    required this.localB,
-    required this.localContrast,
-    required this.structure,
-  });
+  const _FusionGuide(this.width, this.height, this.surround);
 
   final int width;
   final int height;
-  final Float64List luma;
-  final Float64List localR;
-  final Float64List localG;
-  final Float64List localB;
-  final Float64List localContrast;
-  final Float64List structure;
+  final Float64List surround;
 
   factory _FusionGuide.from(
     img.Image corrected, {
@@ -621,81 +529,48 @@ class _FusionGuide {
       1.0,
       maxGuideDimension / math.max(corrected.width, corrected.height),
     );
-    final guideImage = scale < 1.0
+    final small = scale < 1.0
         ? img.copyResize(
             corrected,
-            width: math.max(1, (corrected.width * scale).round()),
-            height: math.max(1, (corrected.height * scale).round()),
-            interpolation: img.Interpolation.linear,
+            width: math.max(2, (corrected.width * scale).round()),
+            height: math.max(2, (corrected.height * scale).round()),
+            interpolation: img.Interpolation.average,
           )
         : corrected;
-    final width = guideImage.width;
-    final height = guideImage.height;
+    final width = small.width;
+    final height = small.height;
+    final bytes = small.data!.toUint8List();
     final luma = Float64List(width * height);
-    final red = Float64List(width * height);
-    final green = Float64List(width * height);
-    final blue = Float64List(width * height);
-    for (var y = 0; y < height; y++) {
-      for (var x = 0; x < width; x++) {
-        final p = guideImage.getPixel(x, y);
-        final index = y * width + x;
-        red[index] = p.r / 255.0;
-        green[index] = p.g / 255.0;
-        blue[index] = p.b / 255.0;
-        luma[index] =
-            0.2126 * red[index] + 0.7152 * green[index] + 0.0722 * blue[index];
-      }
-    }
-    final smallRadius = math.max(1, math.min(width, height) ~/ 70);
-    final mediumRadius = math.max(2, math.min(width, height) ~/ 36);
-    final largeRadius = math.max(3, math.min(width, height) ~/ 18);
-    final smallBlur = _boxBlur(luma, width, height, smallRadius);
-    final mediumBlur = _boxBlur(luma, width, height, mediumRadius);
-    final largeBlur = _boxBlur(luma, width, height, largeRadius);
-    final localR = _boxBlur(red, width, height, largeRadius);
-    final localG = _boxBlur(green, width, height, largeRadius);
-    final localB = _boxBlur(blue, width, height, largeRadius);
-    final localContrast = Float64List(width * height);
-    final structure = Float64List(width * height);
     for (var i = 0; i < luma.length; i++) {
-      final smallDetail = luma[i] - smallBlur[i];
-      final mediumDetail = luma[i] - mediumBlur[i];
-      final largeDetail = luma[i] - largeBlur[i];
-      localContrast[i] = _clampD(
-        (smallDetail * 0.12 + mediumDetail * 0.32 + largeDetail * 0.56),
-        -0.45,
-        0.45,
-      );
-      structure[i] = _clampD(
-        (smallDetail.abs() * 5.5 + mediumDetail.abs() * 3.0),
-        0.0,
-        1.0,
-      );
+      luma[i] = UnderwaterProcessor._bufferLuma(bytes, i * 4);
     }
-    return _FusionGuide(
-      width: width,
-      height: height,
-      luma: luma,
-      localR: localR,
-      localG: localG,
-      localB: localB,
-      localContrast: localContrast,
-      structure: structure,
-    );
+    // Two box blurs are close to a Gaussian and leave no visible halo edges.
+    final radius = math.max(1, math.min(width, height) ~/ 24);
+    final once = _boxBlur(luma, width, height, radius);
+    return _FusionGuide(width, height, _boxBlur(once, width, height, radius));
   }
 
-  /// Maps every source coordinate to its nearest guide coordinate once, so the
-  /// per-pixel loop avoids a division and rounding per lookup.
-  Int32List indexTable(int sourceLength, int guideLength) {
-    final table = Int32List(sourceLength);
-    if (sourceLength <= 1) return table;
-    for (var i = 0; i < sourceLength; i++) {
-      table[i] = (i * (guideLength - 1) / (sourceLength - 1)).round().clamp(
-        0,
-        guideLength - 1,
-      );
-    }
-    return table;
+  /// Positions of [length] source pixels on a guide axis.
+  static Float64List positions(int length, int guideLength) =>
+      Float64List.fromList([
+        for (var i = 0; i < length; i++)
+          _clampD(
+            (i + 0.5) * guideLength / length - 0.5,
+            0.0,
+            guideLength - 1.0,
+          ),
+      ]);
+
+  double at(double x, double y) {
+    final x0 = x.toInt(), y0 = y.toInt();
+    final x1 = x0 + 1 < width ? x0 + 1 : x0;
+    final y1 = y0 + 1 < height ? y0 + 1 : y0;
+    final fx = x - x0, fy = y - y0;
+    final top =
+        surround[y0 * width + x0] * (1 - fx) + surround[y0 * width + x1] * fx;
+    final bottom =
+        surround[y1 * width + x0] * (1 - fx) + surround[y1 * width + x1] * fx;
+    return top + (bottom - top) * fy;
   }
 
   static Float64List _boxBlur(
@@ -743,26 +618,12 @@ class _ImageStats {
     required this.meanR,
     required this.meanG,
     required this.meanB,
-    required this.lowR,
-    required this.lowG,
-    required this.lowB,
-    required this.lowLuma,
-    required this.lowMidLuma,
-    required this.highR,
-    required this.highG,
-    required this.highB,
-    required this.highLuma,
+    required this.features,
   });
   final double meanR, meanG, meanB;
-  final int lowR,
-      lowG,
-      lowB,
-      lowLuma,
-      lowMidLuma,
-      highR,
-      highG,
-      highB,
-      highLuma;
+
+  /// See [WaterSceneSamples.features].
+  final Float64List features;
 
   /// How much red the average pixel lacks relative to green or blue, 0 to 1.
   double get redStarvation =>
@@ -770,56 +631,22 @@ class _ImageStats {
 
   factory _ImageStats.from(_Rgba8 image) {
     final data = image.bytes;
-    final histR = List<int>.filled(256, 0),
-        histG = List<int>.filled(256, 0),
-        histB = List<int>.filled(256, 0),
-        histLuma = List<int>.filled(256, 0);
     final pixelCount = image.width * image.height;
     final stride = math.max(1, math.sqrt(pixelCount / 60000.0).floor());
-    var count = 0;
-    var sumR = 0.0, sumG = 0.0, sumB = 0.0;
+    final samples = WaterSceneSamples();
     for (var y = 0; y < image.height; y += stride) {
       for (var x = 0; x < image.width; x += stride) {
         final index = (y * image.width + x) * 4;
-        final r = data[index], g = data[index + 1], b = data[index + 2];
-        final luma = (0.2126 * r + 0.7152 * g + 0.0722 * b)
-            .round()
-            .clamp(0, 255)
-            .toInt();
-        histR[r]++;
-        histG[g]++;
-        histB[b]++;
-        histLuma[luma]++;
-        sumR += r;
-        sumG += g;
-        sumB += b;
-        count++;
+        samples.add(data[index], data[index + 1], data[index + 2]);
       }
     }
+    final features = samples.features();
     return _ImageStats(
-      meanR: sumR / math.max(1, count),
-      meanG: sumG / math.max(1, count),
-      meanB: sumB / math.max(1, count),
-      lowR: _percentile(histR, count, .01),
-      lowG: _percentile(histG, count, .01),
-      lowB: _percentile(histB, count, .01),
-      lowLuma: _percentile(histLuma, count, .01),
-      lowMidLuma: _percentile(histLuma, count, .10),
-      highR: _percentile(histR, count, .995),
-      highG: _percentile(histG, count, .995),
-      highB: _percentile(histB, count, .995),
-      highLuma: _percentile(histLuma, count, .995),
+      meanR: features[21] * 255.0,
+      meanG: features[22] * 255.0,
+      meanB: features[23] * 255.0,
+      features: features,
     );
-  }
-
-  static int _percentile(List<int> hist, int total, double p) {
-    final target = math.max(1, (total * p).round().clamp(0, total)).toInt();
-    var running = 0;
-    for (var i = 0; i < hist.length; i++) {
-      running += hist[i];
-      if (running >= target) return i;
-    }
-    return hist.length - 1;
   }
 }
 
@@ -892,9 +719,6 @@ class _PowerCurve {
     : min = 0,
       max = 1,
       _table = _build(exponent, 0, 1);
-
-  _PowerCurve.range(this.exponent, this.min, this.max)
-    : _table = _build(exponent, min, max);
 
   static const _segments = 4096;
   static const _exactBelow = 32 / _segments;
@@ -970,8 +794,7 @@ class _WaterGuard {
   /// See [_ImageStats.redStarvation].
   final double sceneStarvation;
 
-  /// Writes the guarded colour to [out]. [texture] is 0 in smooth regions and
-  /// 1 on detailed subjects, which may turn more neutral than open water.
+  /// Writes the guarded colour to [out].
   void apply(
     double sourceR,
     double sourceG,
@@ -979,7 +802,6 @@ class _WaterGuard {
     double r,
     double g,
     double b,
-    double texture,
     Float64List out,
   ) {
     final blueGreen = math.max(sourceG, sourceB);
@@ -993,18 +815,13 @@ class _WaterGuard {
               waterBlueStart + 0.30,
               sourceB / math.max(1.0, sourceG),
             ) *
-            _smoothstep(0.55, 0.90, starvation) *
-            (1.0 - texture * 0.55);
+            _smoothstep(0.55, 0.90, starvation);
         // Skin, coral, and other warm subjects keep more red than the scene.
         final warm = _clampD((sceneStarvation - starvation) / 0.25, 0.0, 1.0);
         final luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
         final redCeiling =
             math.max(g, 0.0) *
-                UnderwaterProcessor._mix(
-                  1.05 + texture * 0.08 + warm * 0.40,
-                  0.54,
-                  water,
-                ) +
+                UnderwaterProcessor._mix(1.05 + warm * 0.40, 0.54, water) +
             2.0;
         if (r > redCeiling) {
           r = UnderwaterProcessor._mix(r, redCeiling, starved * strength);
@@ -1035,31 +852,25 @@ class _WaterGuard {
 /// Every scene- and settings-derived constant of the global correction pass.
 ///
 /// The plan is computed once per image and is sendable to worker isolates, so
-/// independent row bands can be corrected in parallel.
+/// independent row bands can be corrected in parallel. Every step looks at one
+/// pixel only, so the same maths fits a colour table for video.
 class _CorrectionPlan {
   _CorrectionPlan({
     required this.width,
     required this.height,
-    required this.lowLuma,
-    required this.highLuma,
-    required this.grayMean,
-    required this.rGain,
-    required this.gGain,
-    required this.severeGlobalRedLoss,
-    required this.blueNotDominant,
-    required this.bGain,
-    required this.recovery,
-    required this.correctionScale,
-    required this.redRecovery,
-    required this.requestedContrastStretch,
+    required this.lattice,
+    required this.amount,
+    required this.neutralize,
+    required this.redTrim,
+    required this.low,
+    required this.stretchGain,
+    required this.contrastStretch,
     required this.sat,
     required this.vibrance,
     required this.contrast,
     required this.hazeReduction,
     required this.highlightProtection,
-    required this.invGamma,
     required this.gammaCurve,
-    required this.hueShift,
     required this.hue,
     required this.brightnessOffset,
     required this.exposureGain,
@@ -1067,18 +878,9 @@ class _CorrectionPlan {
     required this.shadowAdjust,
     required this.blackOffset,
     required this.vignette,
-    required this.redGreenRatio,
-    required this.blueGreenRatio,
-    required this.deepBlueContrast,
-    required this.contrastStretch,
-    required this.darkBlueSceneLift,
-    required this.shallowCyanHighlightLift,
-    required this.shallowCyanWaterLift,
-    required this.brightShallowCyanDim,
     required this.centerX,
     required this.centerY,
     required this.maxRadius,
-    required this.sceneStarvation,
     required this.guard,
   });
 
@@ -1088,163 +890,91 @@ class _CorrectionPlan {
     int width,
     int height,
   ) {
-    final grayMean = (stats.meanR + stats.meanG + stats.meanB) / 3.0;
-    final rGain = UnderwaterProcessor._mix(
-      1.0,
-      _clampD((grayMean / math.max(1.0, stats.meanR)), 0.75, 2.05),
-      settings.autoWhiteBalance,
-    );
-    final gGain = UnderwaterProcessor._mix(
-      1.0,
-      _clampD((grayMean / math.max(1.0, stats.meanG)), 0.82, 1.28),
-      settings.autoWhiteBalance * 0.45,
-    );
-    final severeGlobalRedLoss = stats.meanR / math.max(1.0, stats.meanG) < 0.12;
-    final blueNotDominant =
-        severeGlobalRedLoss && stats.meanB <= stats.meanG * 1.12;
-    final bGain = UnderwaterProcessor._mix(
-      1.0,
-      (grayMean / math.max(1.0, stats.meanB))
-          .clamp(blueNotDominant ? 0.90 : 0.58, 1.14)
-          .toDouble(),
-      settings.autoWhiteBalance * (blueNotDominant ? 0.26 : 0.62),
-    );
-    final recovery = _clampD(settings.recovery, 0.0, 1.5);
-    final correctionScale = _clampD((recovery / 1.18), 0.0, 1.3);
-    final redRecovery = _clampD(settings.redRecovery, 0.0, 2.5);
-    final requestedContrastStretch = _clampD(
-      settings.contrastStretch,
-      0.0,
-      1.0,
-    );
-    final sat = _clampD(settings.saturation, 0.0, 3.0);
-    final vibrance = _clampD(settings.vibrance, 0.0, 1.0);
-    final contrast = _clampD(settings.contrast, 0.1, 3.0);
-    final hazeReduction = _clampD(settings.hazeReduction, 0.0, 1.0);
-    final highlightProtection = _clampD(settings.highlightProtection, 0.0, 1.0);
-    final invGamma = 1.0 / _clampD(settings.gamma, 0.1, 3.0);
-    final gammaCurve = _PowerCurve(invGamma);
-    final hueShift = _clampD(settings.hue, -1.0, 1.0) * math.pi;
-    final hue = hueShift.abs() > 0.0001
-        ? UnderwaterProcessor._hueMatrix(hueShift)
+    final amount = _clampD(settings.recovery, 0.0, 1.5);
+    final lattice = amount > 0.0
+        ? WaterColourModel.bundled().lattice(stats.features)
         : null;
-    final brightnessOffset = _clampD(settings.brightness, -1.0, 1.0) * 70.0;
-    final exposureGain = math
-        .pow(2.0, _clampD(settings.exposure, -1.0, 1.0))
-        .toDouble();
-    final highlightAdjust = _clampD(settings.highlights, -1.0, 1.0) * 90.0;
-    final shadowAdjust = _clampD(settings.shadows, -1.0, 1.0) * 90.0;
-    final blackOffset = _clampD(settings.blackPoint, 0.0, 1.0) * 120.0;
-    final vignette = _clampD(settings.vignette, 0.0, 1.0);
-    final redGreenRatio = stats.meanR / math.max(1.0, stats.meanG);
-    final blueGreenRatio = stats.meanB / math.max(1.0, stats.meanG);
-    final deepBlueContrast = _clampD(
-      ((blueGreenRatio - 1.20) / 0.18),
-      0.0,
-      1.0,
-    );
-    final contrastStretch = UnderwaterProcessor._mix(
-      requestedContrastStretch,
-      math.min(1.0, requestedContrastStretch + 0.06),
-      deepBlueContrast,
-    );
-    final darkBlueSceneLift =
-        (_clampD(((55.0 - stats.lowMidLuma) / 30.0), 0.0, 1.0) *
-                _clampD(((blueGreenRatio - 1.25) / 0.20), 0.0, 1.0) *
-                _clampD(((0.14 - redGreenRatio) / 0.14), 0.0, 1.0) *
-                correctionScale)
-            .toDouble();
-    final shallowCyanHighlightLift = blueNotDominant
-        ? severeGlobalRedLoss && stats.lowMidLuma < 82
-        : false;
-    final shallowCyanWaterLift =
-        blueNotDominant && severeGlobalRedLoss && stats.lowMidLuma < 82
-        ? (_clampD(((82.0 - stats.lowMidLuma) / 30.0), 0.0, 1.0) *
-                  _clampD(((1.20 - blueGreenRatio) / 0.25), 0.0, 1.0) *
-                  correctionScale)
-              .toDouble()
-        : 0.0;
-    final brightShallowCyanDim = blueNotDominant && severeGlobalRedLoss
-        ? (_clampD(((stats.lowMidLuma - 76.0) / 36.0), 0.0, 1.0) *
-                  _clampD(((1.20 - blueGreenRatio) / 0.25), 0.0, 1.0) *
-                  correctionScale)
-              .toDouble()
-        : 0.0;
+    // The tonal range left after the water is gone, read off the scene's
+    // darkest and brightest percentiles.
+    double lumaAt(int feature) {
+      final r = stats.features[feature] * 255.0;
+      final g = stats.features[feature + 1] * 255.0;
+      final b = stats.features[feature + 2] * 255.0;
+      final out = Float64List.fromList([r, g, b]);
+      if (lattice != null) WaterColourModel.sample(lattice, r, g, b, out);
+      final t = math.min(1.0, amount);
+      return 0.2126 * UnderwaterProcessor._mix(r, out[0], t) +
+          0.7152 * UnderwaterProcessor._mix(g, out[1], t) +
+          0.0722 * UnderwaterProcessor._mix(b, out[2], t);
+    }
+
+    final low = lumaAt(0);
+    final high = lumaAt(18);
+    final hueShift = _clampD(settings.hue, -1.0, 1.0) * math.pi;
     final centerX = (width - 1) / 2.0;
     final centerY = (height - 1) / 2.0;
-    final maxRadius = math.max(
-      1.0,
-      math.sqrt(centerX * centerX + centerY * centerY),
-    );
-
     return _CorrectionPlan(
       width: width,
       height: height,
-      lowLuma: stats.lowLuma,
-      highLuma: stats.highLuma,
-      grayMean: grayMean,
-      rGain: rGain,
-      gGain: gGain,
-      severeGlobalRedLoss: severeGlobalRedLoss,
-      blueNotDominant: blueNotDominant,
-      bGain: bGain,
-      recovery: recovery,
-      correctionScale: correctionScale,
-      redRecovery: redRecovery,
-      requestedContrastStretch: requestedContrastStretch,
-      sat: sat,
-      vibrance: vibrance,
-      contrast: contrast,
-      hazeReduction: hazeReduction,
-      highlightProtection: highlightProtection,
-      invGamma: invGamma,
-      gammaCurve: gammaCurve,
-      hueShift: hueShift,
-      hue: hue,
-      brightnessOffset: brightnessOffset,
-      exposureGain: exposureGain,
-      highlightAdjust: highlightAdjust,
-      shadowAdjust: shadowAdjust,
-      blackOffset: blackOffset,
-      vignette: vignette,
-      redGreenRatio: redGreenRatio,
-      blueGreenRatio: blueGreenRatio,
-      deepBlueContrast: deepBlueContrast,
-      contrastStretch: contrastStretch,
-      darkBlueSceneLift: darkBlueSceneLift,
-      shallowCyanHighlightLift: shallowCyanHighlightLift,
-      shallowCyanWaterLift: shallowCyanWaterLift,
-      brightShallowCyanDim: brightShallowCyanDim,
+      lattice: lattice,
+      amount: amount,
+      neutralize: _clampD(settings.autoWhiteBalance / 0.6, 0.0, 1.0),
+      redTrim: (_clampD(settings.redRecovery, 0.0, 2.5) - 1.24) * 0.16,
+      low: low,
+      stretchGain: high > low + 1.0
+          ? math.min(255.0 / (high - low), _maxStretchGain)
+          : 1.0,
+      contrastStretch: high > low + 1.0
+          ? _clampD(settings.contrastStretch, 0.0, 1.0)
+          : 0.0,
+      sat: _clampD(settings.saturation, 0.0, 3.0),
+      vibrance: _clampD(settings.vibrance, 0.0, 1.0),
+      contrast: _clampD(settings.contrast, 0.1, 3.0),
+      hazeReduction: _clampD(settings.hazeReduction, 0.0, 1.0),
+      highlightProtection: _clampD(settings.highlightProtection, 0.0, 1.0),
+      gammaCurve: _PowerCurve(1.0 / _clampD(settings.gamma, 0.1, 3.0)),
+      hue: hueShift.abs() > 0.0001
+          ? UnderwaterProcessor._hueMatrix(hueShift)
+          : null,
+      brightnessOffset: _clampD(settings.brightness, -1.0, 1.0) * 70.0,
+      exposureGain: math
+          .pow(2.0, _clampD(settings.exposure, -1.0, 1.0))
+          .toDouble(),
+      highlightAdjust: _clampD(settings.highlights, -1.0, 1.0) * 90.0,
+      shadowAdjust: _clampD(settings.shadows, -1.0, 1.0) * 90.0,
+      blackOffset: _clampD(settings.blackPoint, 0.0, 1.0) * 120.0,
+      vignette: _clampD(settings.vignette, 0.0, 1.0),
       centerX: centerX,
       centerY: centerY,
-      maxRadius: maxRadius,
-      sceneStarvation: stats.redStarvation,
+      maxRadius: math.max(
+        1.0,
+        math.sqrt(centerX * centerX + centerY * centerY),
+      ),
       guard: _WaterGuard.from(settings, stats),
     );
   }
 
   final int width;
   final int height;
-  final int lowLuma;
-  final int highLuma;
-  final double grayMean;
-  final double rGain;
-  final double gGain;
-  final bool severeGlobalRedLoss;
-  final bool blueNotDominant;
-  final double bGain;
-  final double recovery;
-  final double correctionScale;
-  final double redRecovery;
-  final double requestedContrastStretch;
+
+  /// Colours without the water, see [WaterColourModel.lattice].
+  final Float64List? lattice;
+
+  /// Share of the restored colour; above 1 it extrapolates a little.
+  final double amount;
+
+  /// 1 takes the restored colour, 0 only its brightness.
+  final double neutralize;
+  final double redTrim;
+  final double low;
+  final double stretchGain;
+  final double contrastStretch;
   final double sat;
   final double vibrance;
   final double contrast;
   final double hazeReduction;
   final double highlightProtection;
-  final double invGamma;
   final _PowerCurve gammaCurve;
-  final double hueShift;
   final Float64List? hue;
   final double brightnessOffset;
   final double exposureGain;
@@ -1252,30 +982,17 @@ class _CorrectionPlan {
   final double shadowAdjust;
   final double blackOffset;
   final double vignette;
-  final double redGreenRatio;
-  final double blueGreenRatio;
-  final double deepBlueContrast;
-  final double contrastStretch;
-  final double darkBlueSceneLift;
-  final bool shallowCyanHighlightLift;
-  final double shallowCyanWaterLift;
-  final double brightShallowCyanDim;
   final double centerX;
   final double centerY;
   final double maxRadius;
+  final _WaterGuard guard;
 
   /// Very dark scenes have a narrow tonal range. Stretching it all the way
   /// blows out the water and multiplies sensor noise.
-  static const _maxStretchGain = 2.4;
-
-  /// See [_ImageStats.redStarvation].
-  final double sceneStarvation;
-  final _WaterGuard guard;
+  static const _maxStretchGain = 2.0;
 
   /// Corrects rows `[yStart, yEnd)`. [s] holds source rows from [sRow] on and
-  /// must include row `yStart - 1` when `yStart > 0`, because the structure
-  /// weight compares each pixel with its upper neighbour. [out] receives
-  /// rows from [outRow] on.
+  /// [out] receives rows from [outRow] on.
   void correctRows(
     Uint8List s,
     int sRow,
@@ -1285,127 +1002,97 @@ class _CorrectionPlan {
     int yEnd,
   ) {
     final hue = this.hue;
-    final guarded = Float64List(3);
+    final lattice = this.lattice;
+    final mix = math.min(1.0, amount) + math.max(0.0, amount - 1.0) * 0.35;
+    final colour = Float64List(3);
     for (var y = yStart; y < yEnd; y++) {
       for (var x = 0; x < width; x++) {
         final index = ((y - sRow) * width + x) * 4;
         final outIndex = ((y - outRow) * width + x) * 4;
-        var r = s[index].toDouble();
-        var g = s[index + 1].toDouble();
-        var b = s[index + 2].toDouble();
-        final originalR = r;
-        final originalG = g;
-        final originalB = b;
-        final a = s[index + 3];
-        final maxUnit = math.max(r, math.max(g, b)) / 255.0;
-        final highlightWeight = 1.0 - highlightProtection * maxUnit * maxUnit;
-        final openWater = UnderwaterProcessor._openWaterWeight(
-          originalR,
-          originalG,
-          originalB,
-        );
-        final redLiftScale = UnderwaterProcessor._mix(0.42, 0.18, openWater);
-        r +=
-            recovery *
-            redRecovery *
-            redLiftScale *
-            math.max(0.0, g - r) *
-            (1.0 - r / 255.0) *
-            highlightWeight;
-        b +=
-            recovery *
-            0.10 *
-            math.max(0.0, g - b) *
-            (1.0 - b / 255.0) *
-            highlightWeight;
-        if (hazeReduction > 0) {
-          final haze = math.min(g, b) * 0.08 * hazeReduction;
-          r = math.max(0.0, r - haze * 0.25);
-          g = math.max(0.0, g - haze);
-          b = math.max(0.0, b - haze * 0.75);
-        }
-        // Subjects close to the camera or lit by a torch still have their red.
-        // They did not go through the water the scene gains undo.
-        final castWeight = _castWeight(originalR, originalG, originalB);
-        r *= 1.0 + (rGain - 1.0) * castWeight;
-        g *= 1.0 + (gGain - 1.0) * castWeight;
-        b *= 1.0 + (bGain - 1.0) * castWeight;
-        if (contrastStretch > 0) {
-          final lumaBefore = math.max(
-            1.0,
-            0.2126 * r + 0.7152 * g + 0.0722 * b,
-          );
-          final lumaAfter = UnderwaterProcessor._stretch(
-            lumaBefore,
-            lowLuma,
-            highLuma,
-          );
-          final lumaScale = UnderwaterProcessor._mix(
-            1.0,
-            math.min(lumaAfter / lumaBefore, _maxStretchGain),
-            contrastStretch,
-          );
-          r *= lumaScale;
-          g *= lumaScale;
-          b *= lumaScale;
-        }
-        final cyanMaterial = UnderwaterProcessor._recoverableCyanWeight(
-          originalR,
-          originalG,
-          originalB,
-          openWater,
-        );
-        if (cyanMaterial > 0.001) {
-          final lumaNow = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-          final redDeficitNow = math.max(0.0, math.max(g, b) - r);
-          final neutralR = math.max(r, lumaNow + redDeficitNow * 0.18);
-          final neutralG = UnderwaterProcessor._mix(g, lumaNow, 0.22);
-          final neutralB = UnderwaterProcessor._mix(b, lumaNow, 0.18);
-          final neutralize = _clampD(
-            (recovery * (0.38 + redRecovery * 0.16) * cyanMaterial),
+        final sourceR = s[index].toDouble();
+        final sourceG = s[index + 1].toDouble();
+        final sourceB = s[index + 2].toDouble();
+        var r = sourceR;
+        var g = sourceG;
+        var b = sourceB;
+        if (lattice != null) {
+          WaterColourModel.sample(lattice, r, g, b, colour);
+          if (neutralize < 1.0) {
+            // Keep the source's colour cast at the restored brightness.
+            final scale =
+                UnderwaterProcessor._luma(colour[0], colour[1], colour[2]) /
+                math.max(1.0, UnderwaterProcessor._luma(r, g, b));
+            colour[0] = r * scale + (colour[0] - r * scale) * neutralize;
+            colour[1] = g * scale + (colour[1] - g * scale) * neutralize;
+            colour[2] = b * scale + (colour[2] - b * scale) * neutralize;
+          }
+          r += (colour[0] - r) * mix;
+          g += (colour[1] - g) * mix;
+          b += (colour[2] - b) * mix;
+          final starved = _clampD(
+            (math.max(sourceG, sourceB) - sourceR) / 128.0,
             0.0,
-            0.74,
+            1.0,
           );
-          r = UnderwaterProcessor._mix(r, neutralR, neutralize);
-          g = UnderwaterProcessor._mix(g, neutralG, neutralize * 0.70);
-          b = UnderwaterProcessor._mix(b, neutralB, neutralize * 0.56);
+          r *= 1.0 + redTrim * starved * math.min(1.0, amount);
+        }
+        if (hazeReduction > 0.0) {
+          // Haze adds the same light to every channel.
+          final haze = math.min(r, math.min(g, b)) * 0.16 * hazeReduction;
+          r -= haze;
+          g -= haze;
+          b -= haze;
+        }
+        if (contrastStretch > 0.0) {
+          final before = UnderwaterProcessor._luma(r, g, b);
+          if (before > 1.0) {
+            final after = math.max(0.0, before - low) * stretchGain;
+            final scale = UnderwaterProcessor._mix(
+              1.0,
+              math.min(after / before, _maxStretchGain),
+              contrastStretch,
+            );
+            r *= scale;
+            g *= scale;
+            b *= scale;
+          }
         }
         r = (r - 128.0) * contrast + 128.0;
         g = (g - 128.0) * contrast + 128.0;
         b = (b - 128.0) * contrast + 128.0;
+        // Bring bright colours back into range as a whole. Clipping each
+        // channel on its own would shift their hue.
+        final peak = math.max(r, math.max(g, b));
+        if (peak > 255.0) {
+          final scale = UnderwaterProcessor._mix(
+            1.0,
+            255.0 / peak,
+            highlightProtection,
+          );
+          r *= scale;
+          g *= scale;
+          b *= scale;
+        }
         r = 255.0 * gammaCurve.apply(UnderwaterProcessor._unit(r));
         g = 255.0 * gammaCurve.apply(UnderwaterProcessor._unit(g));
         b = 255.0 * gammaCurve.apply(UnderwaterProcessor._unit(b));
         final maxChannel = math.max(r, math.max(g, b));
-        final luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        var effectiveSat =
+        final luma = UnderwaterProcessor._luma(r, g, b);
+        final effectiveSat =
             sat *
-            (1.0 + vibrance * (1.0 - _clampD((maxChannel / 255.0), 0.0, 1.0)));
-        if (openWater > 0.01) {
-          effectiveSat = UnderwaterProcessor._mix(
-            effectiveSat,
-            math.min(effectiveSat, 0.96),
-            openWater * 0.72,
-          );
-        }
+            (1.0 + vibrance * (1.0 - UnderwaterProcessor._unit(maxChannel)));
         r = luma + (r - luma) * effectiveSat;
         g = luma + (g - luma) * effectiveSat;
         b = luma + (b - luma) * effectiveSat;
 
-        final tone = UnderwaterProcessor._unit(
-          0.2126 * r + 0.7152 * g + 0.0722 * b,
-        );
-        final shadowsLift = shadowAdjust * (1.0 - tone) * (1.0 - tone);
-        final highlightsLift = highlightAdjust * tone * tone;
-        r =
-            (r + shadowsLift + highlightsLift - blackOffset) * exposureGain +
-            brightnessOffset;
-        g =
-            (g + shadowsLift + highlightsLift - blackOffset) * exposureGain +
-            brightnessOffset;
-        b =
-            (b + shadowsLift + highlightsLift - blackOffset) * exposureGain +
-            brightnessOffset;
+        final tone = UnderwaterProcessor._unit(luma);
+        final offset =
+            shadowAdjust * (1.0 - tone) * (1.0 - tone) +
+            highlightAdjust * tone * tone -
+            blackOffset;
+        r = (r + offset) * exposureGain + brightnessOffset;
+        g = (g + offset) * exposureGain + brightnessOffset;
+        b = (b + offset) * exposureGain + brightnessOffset;
 
         if (hue != null) {
           final hr = hue[0] * r + hue[1] * g + hue[2] * b;
@@ -1414,161 +1101,10 @@ class _CorrectionPlan {
           r = hr;
           g = hg;
         }
-        if (darkBlueSceneLift > 0.001) {
-          final toneNow = UnderwaterProcessor._unit(
-            0.2126 * r + 0.7152 * g + 0.0722 * b,
-          );
-          final lift =
-              darkBlueSceneLift *
-              (18.0 + 126.0 * math.pow(toneNow, 1.42).toDouble());
-          r += lift * 1.20;
-          g += lift * 1.04;
-          b += lift * 0.88;
-        }
-        if (shallowCyanHighlightLift && correctionScale > 0.001) {
-          final toneNow = UnderwaterProcessor._unit(
-            0.2126 * r + 0.7152 * g + 0.0722 * b,
-          );
-          final lift =
-              10.0 * correctionScale * math.pow(toneNow, 2.2).toDouble();
-          r += lift * 1.04;
-          g += lift;
-          b += lift;
-        }
-        if (shallowCyanWaterLift > 0.001 && openWater > 0.01) {
-          final toneNow = UnderwaterProcessor._unit(
-            0.2126 * r + 0.7152 * g + 0.0722 * b,
-          );
-          final waterLift =
-              shallowCyanWaterLift *
-              openWater *
-              (7.0 + 28.0 * math.pow(1.0 - toneNow, 1.25).toDouble());
-          r += waterLift * 0.52;
-          g += waterLift * 0.90;
-          b += waterLift * 1.18;
-        }
-        if (brightShallowCyanDim > 0.001) {
-          final toneNow = UnderwaterProcessor._unit(
-            0.2126 * r + 0.7152 * g + 0.0722 * b,
-          );
-          final dim =
-              brightShallowCyanDim *
-              (34.0 + 58.0 * math.pow(toneNow, 1.25).toDouble());
-          r -= dim * 1.08;
-          g -= dim;
-          b -= dim * 0.86;
-        }
-        // Blue water and green-tinted surfaces are treated differently. The
-        // two blend into each other, because a hard limit leaves speckles and
-        // contour lines wherever smooth water crosses it.
-        final blueSide = _smoothstep(
-          1.02,
-          1.22,
-          originalB / math.max(1.0, originalG),
-        );
-        if (blueSide > 0.001) {
-          final structure = UnderwaterProcessor._localStructureWeight(
-            s,
-            width,
-            x,
-            y - sRow,
-            originalR,
-            originalG,
-            originalB,
-          );
-          if (structure > 0.001) {
-            final redDeficit = _clampD(
-              ((math.max(originalG, originalB) - originalR) / 175.0),
-              0.0,
-              1.0,
-            );
-            final materialWeight =
-                _clampD(
-                  (structure * redDeficit * (1.0 - openWater * 0.32)),
-                  0.0,
-                  0.55,
-                ) *
-                blueSide;
-            final warmRedTarget = math.min(g, b) * 0.82;
-            final blueTarget = g * 1.12;
-            if (r < warmRedTarget) {
-              r = UnderwaterProcessor._mix(
-                r,
-                warmRedTarget,
-                materialWeight * 0.60,
-              );
-            }
-            if (b > blueTarget) {
-              b = UnderwaterProcessor._mix(
-                b,
-                blueTarget,
-                materialWeight * 0.42,
-              );
-            }
-          }
-        }
-        if (blueSide < 0.999) {
-          final surfaceRedTarget = math.min(g, b) * 0.94;
-          if (r < surfaceRedTarget) {
-            final inputRedLoss = _clampD(
-              ((math.min(originalG, originalB) - originalR) / 130.0),
-              0.0,
-              1.0,
-            );
-            final neutralWeight =
-                _clampD(
-                  ((0.18 + inputRedLoss * 0.62) * (1.0 - openWater * 0.25)),
-                  0.0,
-                  0.82,
-                ) *
-                (1.0 - blueSide);
-            r = UnderwaterProcessor._mix(r, surfaceRedTarget, neutralWeight);
-          }
-        }
-        if (brightShallowCyanDim > 0.001) {
-          final lumaNow = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-          final chromaBoost = 1.0 + brightShallowCyanDim * 0.62;
-          r = lumaNow + (r - lumaNow) * chromaBoost;
-          g = lumaNow + (g - lumaNow) * chromaBoost;
-          b = lumaNow + (b - lumaNow) * chromaBoost;
-          final materialWarm = _clampD(
-            (brightShallowCyanDim * cyanMaterial * (1.0 - openWater * 0.55)),
-            0.0,
-            1.0,
-          );
-          if (materialWarm > 0.001) {
-            r *= 1.0 + materialWarm * 0.72;
-            g *= 1.0 + materialWarm * 0.08;
-            b *= 1.0 - materialWarm * 0.44;
-            final warmedLuma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-            if (warmedLuma > 1.0) {
-              final scale = lumaNow / warmedLuma;
-              r *= scale;
-              g *= scale;
-              b *= scale;
-            }
-          }
-        }
-        if (openWater > 0.01) {
-          final pureWaterCeiling = UnderwaterProcessor._mix(
-            1.32,
-            0.74,
-            openWater,
-          );
-          final materialCeiling = UnderwaterProcessor._mix(
-            pureWaterCeiling,
-            1.05,
-            cyanMaterial * 0.92,
-          );
-          final redCeiling = math.max(g, b) * materialCeiling + 12.0;
-          if (r > redCeiling) {
-            r = UnderwaterProcessor._mix(r, redCeiling, openWater * 0.78);
-          }
-        }
-        guard.apply(originalR, originalG, originalB, r, g, b, 0.0, guarded);
-        r = guarded[0];
-        g = guarded[1];
-        b = guarded[2];
+        guard.apply(sourceR, sourceG, sourceB, r, g, b, colour);
+        r = colour[0];
+        g = colour[1];
+        b = colour[2];
         if (vignette > 0.0001) {
           final dx = x - centerX;
           final dy = y - centerY;
@@ -1585,92 +1121,26 @@ class _CorrectionPlan {
         out[outIndex] = UnderwaterProcessor._byte(r);
         out[outIndex + 1] = UnderwaterProcessor._byte(g);
         out[outIndex + 2] = UnderwaterProcessor._byte(b);
-        out[outIndex + 3] = a;
+        out[outIndex + 3] = s[index + 3];
       }
     }
   }
-
-  /// 0 for pixels whose red is intact, 1 for pixels with the scene's cast.
-  double _castWeight(double r, double g, double b) {
-    if (sceneStarvation < 0.05) return 1.0;
-    final blueGreen = math.max(g, b);
-    if (blueGreen <= 1.0) return 1.0;
-    return _clampD(
-      (blueGreen - r) / blueGreen / (sceneStarvation * 0.5) + 0.25,
-      0.0,
-      1.0,
-    );
-  }
 }
 
-/// Scene constants of the local (Retinex-style) fusion pass; sendable to
-/// worker isolates like [_CorrectionPlan].
+/// Lifts local contrast that the water's haze flattened. Only brightness
+/// changes, so colours stay as the correction pass left them.
 class _FusionPlan {
-  _FusionPlan({
-    required this.width,
-    required this.redGreenRatio,
-    required this.blueGreenRatio,
-    required this.blueScene,
-    required this.darkBlueDepth,
-    required this.redLossScene,
-    required this.recovery,
-    required this.amount,
-    required this.retinexPower,
-    required this.redRetinex,
-    required this.greenRetinex,
-    required this.blueRetinex,
-    required this.guard,
-  });
+  const _FusionPlan(this.width, this.amount);
 
-  factory _FusionPlan.from(
-    RestorationSettings settings,
-    _ImageStats stats,
-    int width,
-  ) {
-    final redGreenRatio = stats.meanR / math.max(1.0, stats.meanG);
-    final blueGreenRatio = stats.meanB / math.max(1.0, stats.meanG);
-    final blueScene = _clampD(((blueGreenRatio - 1.08) / 0.34), 0.0, 1.0);
-    final darkBlueDepth = _clampD(((58.0 - stats.lowMidLuma) / 27.0), 0.0, 1.0);
-    final redLossScene = _clampD(((0.22 - redGreenRatio) / 0.20), 0.0, 1.0);
-    final recovery = _clampD(settings.recovery, 0.0, 1.5);
-    final amount = _clampD((0.46 + recovery * 0.28), 0.0, 0.88);
-
-    final retinexPower =
-        UnderwaterProcessor._mix(0.52, 0.72, blueScene) *
-        (0.82 + recovery * 0.12);
-    final redRetinex = _PowerCurve.range(retinexPower, 0.72, 1.52);
-    final greenRetinex = _PowerCurve.range(retinexPower * 0.82, 0.78, 1.28);
-    final blueRetinex = _PowerCurve.range(retinexPower, 0.68, 1.24);
-    return _FusionPlan(
-      width: width,
-      redGreenRatio: redGreenRatio,
-      blueGreenRatio: blueGreenRatio,
-      blueScene: blueScene,
-      darkBlueDepth: darkBlueDepth,
-      redLossScene: redLossScene,
-      recovery: recovery,
-      amount: amount,
-      retinexPower: retinexPower,
-      redRetinex: redRetinex,
-      greenRetinex: greenRetinex,
-      blueRetinex: blueRetinex,
-      guard: _WaterGuard.from(settings, stats),
-    );
-  }
+  factory _FusionPlan.from(RestorationSettings settings, int width) =>
+      _FusionPlan(
+        width,
+        _clampD(settings.recovery, 0.0, 1.5) *
+            (0.14 + 0.30 * _clampD(settings.clarity, 0.0, 1.0)),
+      );
 
   final int width;
-  final double redGreenRatio;
-  final double blueGreenRatio;
-  final double blueScene;
-  final double darkBlueDepth;
-  final double redLossScene;
-  final double recovery;
   final double amount;
-  final double retinexPower;
-  final _PowerCurve redRetinex;
-  final _PowerCurve greenRetinex;
-  final _PowerCurve blueRetinex;
-  final _WaterGuard guard;
 
   /// Fuses rows `[yStart, yEnd)` in place. [src] holds original rows from
   /// [srcRow] on and [dst] holds corrected rows from [dstRow] on.
@@ -1680,199 +1150,29 @@ class _FusionPlan {
     Uint8List dst,
     int dstRow,
     _FusionGuide guide,
-    Int32List guideX,
-    Int32List guideY,
+    Float64List guideX,
+    Float64List guideY,
     int yStart,
     int yEnd,
   ) {
-    final guarded = Float64List(3);
+    if (amount <= 0.0) return;
     for (var y = yStart; y < yEnd; y++) {
-      final guideRow = guideY[y] * guide.width;
       for (var x = 0; x < width; x++) {
-        final srcIndex = ((y - srcRow) * width + x) * 4;
+        final source = ((y - srcRow) * width + x) * 4;
         final index = ((y - dstRow) * width + x) * 4;
-        final originalR = src[srcIndex].toDouble();
-        final originalG = src[srcIndex + 1].toDouble();
-        final originalB = src[srcIndex + 2].toDouble();
-        final openWater = UnderwaterProcessor._openWaterWeight(
-          originalR,
-          originalG,
-          originalB,
-        );
-        final blueGreen = math.max(originalG, originalB);
-        final redDeficit = blueGreen <= 1
+        final luma = UnderwaterProcessor._bufferLuma(dst, index);
+        if (luma < 1.0) continue;
+        // Smooth open water has no detail to lift, only noise.
+        final blueGreen = math.max(src[source + 1], src[source + 2]);
+        final starvation = blueGreen <= 1
             ? 0.0
-            : _clampD(((blueGreen - originalR) / 165.0), 0.0, 1.0);
-        final sample = guideRow + guideX[x];
-        final texture = guide.structure[sample];
-        final waterSuppression =
-            1.0 - openWater * UnderwaterProcessor._mix(0.88, 0.28, texture);
-        final material = _clampD(
-          (redDeficit *
-              (0.14 + texture * 1.72) *
-              waterSuppression *
-              UnderwaterProcessor._mix(0.38, 1.0, redLossScene)),
-          0.0,
-          1.0,
-        );
-        final localContrast = guide.localContrast[sample];
-        if (material <= 0.002 && localContrast.abs() <= 0.01) {
-          continue;
-        }
-        final sampleLuma = guide.luma[sample];
-        final localR = guide.localR[sample];
-        final localG = guide.localG[sample];
-        final localB = guide.localB[sample];
-
-        var r = dst[index].toDouble();
-        var g = dst[index + 1].toDouble();
-        var b = dst[index + 2].toDouble();
-        final luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        final localTone =
-            localContrast * (18.0 + 42.0 * material) * (1.0 - openWater * 0.45);
-        final hazeLift =
-            material *
-            _clampD((1.0 - sampleLuma), 0.0, 1.0) *
-            UnderwaterProcessor._mix(
-              0.2,
-              13.0,
-              math.max(blueScene, redLossScene * 0.35),
-            );
-        final targetLuma = _clampD((luma + localTone + hazeLift), 0.0, 255.0);
-
-        // Deep blue scenes still need to look underwater. Keep a controlled
-        // cool separation instead of forcing textured subjects toward gray.
-        final targetRg = UnderwaterProcessor._mix(
-          1.00,
-          UnderwaterProcessor._mix(0.90, 0.84, darkBlueDepth),
-          blueScene,
-        );
-        final targetBg = UnderwaterProcessor._mix(
-          0.96,
-          UnderwaterProcessor._mix(1.08, 1.15, darkBlueDepth),
-          blueScene,
-        );
-        final targetG =
-            targetLuma /
-            math.max(0.001, 0.2126 * targetRg + 0.7152 + 0.0722 * targetBg);
-        final targetR = targetG * targetRg;
-        final targetB = targetG * targetBg;
-        final localGray = (localR + localG + localB) / 3.0;
-        var retinexR =
-            r * redRetinex.apply(localGray / math.max(0.012, localR));
-        var retinexG =
-            g * greenRetinex.apply(localGray / math.max(0.012, localG));
-        var retinexB =
-            b * blueRetinex.apply(localGray / math.max(0.012, localB));
-        final warmBias = _clampD(
-          (material *
-              (0.32 + texture * 0.68) *
-              UnderwaterProcessor._mix(0.48, 1.0, redLossScene)),
-          0.0,
-          1.0,
-        );
-        final deepWarmRed = UnderwaterProcessor._mix(
-          0.10,
-          0.085,
-          darkBlueDepth,
-        );
-        final deepWarmBlue = UnderwaterProcessor._mix(
-          0.055,
-          0.045,
-          darkBlueDepth,
-        );
-        retinexR *=
-            1.0 +
-            warmBias * UnderwaterProcessor._mix(0.08, deepWarmRed, blueScene);
-        retinexG *= 1.0 - warmBias * 0.015;
-        retinexB *=
-            1.0 -
-            warmBias * UnderwaterProcessor._mix(0.04, deepWarmBlue, blueScene);
-        final retinexLuma =
-            0.2126 * retinexR + 0.7152 * retinexG + 0.0722 * retinexB;
-        if (retinexLuma > 1.0) {
-          final retinexScale = targetLuma / retinexLuma;
-          retinexR *= retinexScale;
-          retinexG *= retinexScale;
-          retinexB *= retinexScale;
-        }
-        final fusedTargetR = UnderwaterProcessor._mix(targetR, retinexR, 0.68);
-        final fusedTargetG = UnderwaterProcessor._mix(targetG, retinexG, 0.68);
-        final fusedTargetB = UnderwaterProcessor._mix(targetB, retinexB, 0.68);
-        final chromaWeight = _clampD(
-          (material * amount * (0.56 + texture * 0.44)),
-          0.0,
-          0.66,
-        );
-        final lumaWeight = _clampD(
-          ((material * 0.24 + texture * 0.10) * (1.0 - openWater * 0.55)),
-          0.0,
-          0.32,
-        );
-
-        r = UnderwaterProcessor._mix(r, fusedTargetR, chromaWeight);
-        g = UnderwaterProcessor._mix(g, fusedTargetG, chromaWeight);
-        b = UnderwaterProcessor._mix(b, fusedTargetB, chromaWeight);
-        if (lumaWeight > 0.001) {
-          final adjustedLuma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-          final scale = adjustedLuma <= 1
-              ? 1.0
-              : UnderwaterProcessor._mix(
-                  1.0,
-                  targetLuma / adjustedLuma,
-                  lumaWeight,
-                );
-          r *= scale;
-          g *= scale;
-          b *= scale;
-        }
-        final brightSandWarm = _clampD(
-          blueScene *
-              redLossScene *
-              redDeficit *
-              (1.0 - texture * 0.28) *
-              (1.0 - openWater * 0.32) *
-              _clampD((sampleLuma - 0.42) / 0.34, 0.0, 1.0),
-          0.0,
-          1.0,
-        );
-        final blueMaterialWarm = _clampD(
-          blueScene *
-                  redLossScene *
-                  redDeficit *
-                  (0.20 + texture * 0.62) *
-                  (1.0 - openWater * 0.72) *
-                  _clampD((sampleLuma - 0.18) / 0.54, 0.0, 1.0) +
-              brightSandWarm * 0.24,
-          0.0,
-          1.0,
-        );
-        if (blueMaterialWarm > 0.001) {
-          final preserveLuma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-          r *=
-              1.0 +
-              blueMaterialWarm *
-                  UnderwaterProcessor._mix(0.36, 0.28, darkBlueDepth);
-          g *=
-              1.0 +
-              blueMaterialWarm *
-                  UnderwaterProcessor._mix(0.05, 0.04, darkBlueDepth);
-          b *=
-              1.0 -
-              blueMaterialWarm *
-                  UnderwaterProcessor._mix(0.24, 0.17, darkBlueDepth);
-          final warmedLuma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-          if (warmedLuma > 1.0) {
-            final scale = preserveLuma / warmedLuma;
-            r *= scale;
-            g *= scale;
-            b *= scale;
-          }
-        }
-        guard.apply(originalR, originalG, originalB, r, g, b, texture, guarded);
-        dst[index] = UnderwaterProcessor._byte(guarded[0]);
-        dst[index + 1] = UnderwaterProcessor._byte(guarded[1]);
-        dst[index + 2] = UnderwaterProcessor._byte(guarded[2]);
+            : (blueGreen - src[source]) / blueGreen;
+        final water = 1.0 - 0.6 * _smoothstep(0.55, 0.95, starvation);
+        final detail = _clampD(luma - guide.at(guideX[x], guideY[y]), -64, 64);
+        final scale = _clampD(1.0 + detail * amount * water / luma, 0.6, 1.5);
+        dst[index] = UnderwaterProcessor._byte(dst[index] * scale);
+        dst[index + 1] = UnderwaterProcessor._byte(dst[index + 1] * scale);
+        dst[index + 2] = UnderwaterProcessor._byte(dst[index + 2] * scale);
       }
     }
   }

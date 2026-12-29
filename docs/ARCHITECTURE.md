@@ -99,11 +99,11 @@ standard stills and supported built-in LUTs use the native Core Image channel.
 Other platforms and custom still LUTs use a Dart isolate:
 
 1. Decode and validate dimensions and pixel count.
-2. Collect robust global statistics.
-3. Recover red loss with open-water and subject weighting.
-4. Apply bounded white balance and percentile contrast stretch.
-5. Apply tone, color, and vignette values.
-6. Fuse the global result with a local illumination estimate.
+2. Collect the scene's colour statistics (`WaterSceneSamples`).
+3. Let `WaterColourModel` turn them into a table of colours without the water.
+4. Blend it in, then apply tone, colour, and vignette values pixel by pixel.
+5. Limit hues that water cannot explain (`_WaterGuard`).
+6. Lift local contrast against a blurred copy.
 7. Add export-only clarity/sharpening.
 8. Apply the selected LUT.
 9. Apply quarter-turn rotation and flips, straighten into a filled safe canvas,
@@ -193,8 +193,7 @@ Android and Windows have no AquaRecover shaders, so `VideoLutBaker` turns the
 restoration into a 33³ colour table first. It stacks the sampled frames into one
 scene sample for the statistics, and runs
 `UnderwaterProcessor.bakeColorLattice`, the same per-pixel correction the still
-renderer uses, over every lattice colour. Each colour fills a 2×2 block so the
-local-structure term sees a flat region. A creative LUT is composed on top.
+renderer uses, over every lattice colour. A creative LUT is composed on top.
 Android hands the table to Media3 Transformer, tone-mapping HDR clips to SDR
 first; Windows writes a `.cube` file next to an `ffmpeg` `lut3d` filter.
 
@@ -205,7 +204,7 @@ the blended tables, two per second and at most 480, as a raw video of 36³ Hald
 pictures and applies it with `haldclut`. The temporary file stays under 70 MB
 and is deleted after the export.
 
-A table cannot hold Retinex fusion, sharpening, or the
+A table cannot hold local contrast, sharpening, or the
 vignette, so those stay Apple and stills only. Cancelling bumps a generation
 counter that stops jobs still sampling or baking, then cancels the running
 Transformer or kills the `ffmpeg` process.

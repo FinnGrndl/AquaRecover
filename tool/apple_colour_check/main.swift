@@ -9,7 +9,8 @@ import Foundation
 // broken kernel. Run from the repository root on a Mac:
 //
 //   swiftc -suppress-warnings -o /tmp/colour_check \
-//     macos/Runner/AquaMediaPipeline.swift tool/apple_colour_check/main.swift
+//     macos/Runner/AquaMediaPipeline.swift macos/Runner/WaterColourModel.swift \
+//     tool/apple_colour_check/main.swift
 //   /tmp/colour_check
 //
 // `test/water_aware_correction_test.dart` holds the Dart renderer to the same
