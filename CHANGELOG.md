@@ -32,6 +32,14 @@ semantic versioning; the number after `+` is the platform build number.
 - Keep the header from crowding the shortcuts
 - Show Back instead of a cut-off back title
 - Give the title room on phones
+- Keep clips moved to a track inside the movie
+- Never read short clips past their end
+- Ask for the song after a tap on iOS
+- Treat a refused photo or song picker as cancelled
+- Export settings and 9:16 intro titles
+- Tidy the cut-to-music sheet and lane names
+- Keep the preview placeholder clear of the photo zoom
+- Open the track menu on a long press, magnet for VoiceOver
 - Keep audio assets alive so exported movies have sound
 ## 1.7.0 - 2026-12-29
 
