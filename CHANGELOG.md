@@ -12,10 +12,14 @@ semantic versioning; the number after `+` is the platform build number.
 - Track headers and track menu in the strip
 - Show track names on their lanes
 - Explain the movie editor and the logbook on first open
+- Video tracks, inserting tracks, moving clips between tracks, magnet
+- Track menus, scrolling tracks, drag between tracks, magnet button
+- Teal items on full-frame video tracks
 
 ### Documentation
 
 - Describe video and audio tracks
+- Video tracks and the magnet
 
 ### Fixed
 
