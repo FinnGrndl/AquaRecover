@@ -309,7 +309,7 @@ contains the Android APK, Windows installer, and signed macOS disk image. iOS
 builds are distributed through TestFlight while store preparation is in
 progress.
 
-Current source version: `1.7.0+20`.
+Current source version: `1.8.0+21`.
 
 To run from source with the same Flutter toolchain used by CI:
 

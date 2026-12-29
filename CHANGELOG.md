@@ -3,6 +3,18 @@
 Changes are generated from Conventional Commit messages. AquaRecover follows
 semantic versioning; the number after `+` is the platform build number.
 
+## 1.8.0 - 2026-12-29
+
+### Added
+
+- Add 15 effects for the movie editor
+- Manage video and audio tracks
+- Track headers and track menu in the strip
+- Show track names on their lanes
+
+### Documentation
+
+- Describe video and audio tracks
 ## 1.7.0 - 2026-12-29
 
 ### Added
