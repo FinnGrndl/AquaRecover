@@ -149,6 +149,83 @@ Future<Uint8List> rasterizeEffectTexture(
           ),
       );
       tile.dispose();
+    case EffectType.depthGradient:
+      // A little surface light on top, deep water closing in below.
+      const steps = 16;
+      canvas.drawRect(
+        full,
+        ui.Paint()
+          ..shader = ui.Gradient.linear(
+            ui.Offset.zero,
+            ui.Offset(0, h),
+            [for (var k = 0; k <= steps; k++) _depthColor(i, k / steps)],
+            [for (var k = 0; k <= steps; k++) k / steps],
+          ),
+      );
+    case EffectType.lightLeak:
+      void glow(double cx, double cy, double r, ui.Color color) =>
+          canvas.drawRect(
+            full,
+            ui.Paint()
+              ..shader = ui.Gradient.radial(
+                ui.Offset(cx * w, cy * h),
+                r * math.max(w, h),
+                [
+                  color,
+                  color.withValues(alpha: color.a * 0.35),
+                  color.withValues(alpha: 0),
+                ],
+                const [0, 0.45, 1],
+              ),
+          );
+      glow(0.18, 0.22, 0.55, ui.Color.fromRGBO(255, 150, 60, 0.7 * i));
+      glow(0.05, 0.75, 0.4, ui.Color.fromRGBO(255, 80, 120, 0.45 * i));
+      glow(0.9, 0.1, 0.3, ui.Color.fromRGBO(255, 210, 120, 0.25 * i));
+    case EffectType.bubbles || EffectType.marineSnow:
+      // Two identical periods stacked, so a layer twice the canvas height
+      // scrolling by one period loops without a seam.
+      final period = h / 2;
+      final rising = type == EffectType.bubbles;
+      final random = math.Random(rising ? 7 : 13);
+      final count = rising ? (14 + 46 * i).round() : (40 + 160 * i).round();
+      final ring = ui.Paint()
+        ..style = ui.PaintingStyle.stroke
+        ..isAntiAlias = true;
+      final dot = ui.Paint()..isAntiAlias = true;
+      for (var n = 0; n < count; n++) {
+        final x = random.nextDouble() * w;
+        final y = random.nextDouble() * period;
+        final depth = random.nextDouble();
+        if (rising) {
+          final r = w * (0.004 + 0.014 * depth * depth);
+          final alpha = (0.35 + 0.4 * depth) * (0.4 + 0.6 * i);
+          ring
+            ..strokeWidth = math.max(1, r * 0.18)
+            ..color = ui.Color.fromRGBO(255, 255, 255, alpha);
+          dot.color = ui.Color.fromRGBO(255, 255, 255, alpha * 0.9);
+          for (final dy in [0.0, period, -period]) {
+            final c = ui.Offset(x, y + dy);
+            canvas
+              ..drawCircle(c, r, ring)
+              ..drawCircle(c + ui.Offset(-r * 0.35, -r * 0.35), r * 0.22, dot);
+          }
+        } else {
+          final r = w * (0.0008 + 0.0022 * depth);
+          dot
+            ..color = ui.Color.fromRGBO(
+              240,
+              248,
+              255,
+              (0.25 + 0.5 * depth) * (0.4 + 0.6 * i),
+            )
+            ..maskFilter = depth < 0.5
+                ? ui.MaskFilter.blur(ui.BlurStyle.normal, r * 0.8)
+                : null;
+          for (final dy in [0.0, period, -period]) {
+            canvas.drawCircle(ui.Offset(x, y + dy), r, dot);
+          }
+        }
+      }
     default:
       throw ArgumentError.value(type, 'type', 'has no texture');
   }
@@ -462,6 +539,15 @@ Future<ui.Image> _pixelsToImage(Uint8List rgba, int width, int height) {
     completer.complete,
   );
   return completer.future;
+}
+
+/// The depth gradient at [y] (0 top, 1 bottom): white surface light fading
+/// out by a quarter of the height, then deep blue from the middle down.
+ui.Color _depthColor(double intensity, double y) {
+  final light = 0.18 * intensity * (1 - _smoothstep(0, 0.25, y));
+  final deep = 0.75 * intensity * _smoothstep(0.4, 1, y);
+  if (light >= deep) return ui.Color.fromRGBO(255, 255, 255, light);
+  return ui.Color.fromRGBO(2, 18, 48, deep);
 }
 
 ui.Color _black(double alpha) =>

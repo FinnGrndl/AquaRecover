@@ -2204,6 +2204,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get effectDrift => 'Slow Drift';
 
   @override
+  String get effectWarm => 'Warm';
+
+  @override
+  String get effectCool => 'Cool';
+
+  @override
+  String get effectNoir => 'Noir';
+
+  @override
+  String get effectVintage => 'Vintage';
+
+  @override
+  String get effectOceanDuotone => 'Ocean Duotone';
+
+  @override
+  String get effectCoralPop => 'Coral Pop';
+
+  @override
+  String get effectTropical => 'Tropical Water';
+
+  @override
+  String get effectNightDive => 'Night Dive';
+
+  @override
+  String get effectBubbles => 'Bubbles';
+
+  @override
+  String get effectMarineSnow => 'Marine Snow';
+
+  @override
+  String get effectDepthGradient => 'Depth Gradient';
+
+  @override
+  String get effectLightLeak => 'Light Leak';
+
+  @override
+  String get effectShake => 'Camera Shake';
+
+  @override
+  String get effectPulse => 'Pulse';
+
+  @override
+  String get effectPushIn => 'Push In';
+
+  @override
   String get aspectLandscape => 'Landscape 16:9';
 
   @override
@@ -2918,12 +2963,88 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String overlayLayerN(int index) {
-    return 'Overlay layer $index';
+    return 'Video track $index';
   }
 
   @override
   String audioLaneN(int index) {
-    return 'Audio lane $index';
+    return 'Audio track $index';
+  }
+
+  @override
+  String get addVideoTrack => 'Add an empty video track';
+
+  @override
+  String get addAudioTrack => 'Add an empty audio track';
+
+  @override
+  String get trackOptionsHint => 'Shows the track\'s options';
+
+  @override
+  String get trackMute => 'Mute track';
+
+  @override
+  String get trackUnmute => 'Unmute track';
+
+  @override
+  String get trackHide => 'Hide track';
+
+  @override
+  String get trackShow => 'Show track';
+
+  @override
+  String get trackLock => 'Lock track';
+
+  @override
+  String get trackUnlock => 'Unlock track';
+
+  @override
+  String get trackRenameTitle => 'Rename track';
+
+  @override
+  String get trackVolume => 'Track volume';
+
+  @override
+  String get trackMoveUp => 'Move track up';
+
+  @override
+  String get trackMoveDown => 'Move track down';
+
+  @override
+  String get trackDelete => 'Delete track';
+
+  @override
+  String get trackStateMuted => 'muted';
+
+  @override
+  String get trackStateHidden => 'hidden';
+
+  @override
+  String get trackStateLocked => 'locked';
+
+  @override
+  String trackItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get trackEmpty => 'Empty track';
+
+  @override
+  String trackDeleteConfirm(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'its $count items',
+      one: 'its item',
+    );
+    return 'Delete $name with $_temp0?';
   }
 
   @override

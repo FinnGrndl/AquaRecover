@@ -91,6 +91,8 @@ class _ViewerSelectionOverlayState extends State<ViewerSelectionOverlay> {
     final t = _controller.playhead;
     final start = math.max(0.0, overlay.start);
     final end = math.min(overlay.end, _controller.project.duration);
+    final track = _controller.project.videoTrack(overlay.lane);
+    if (track.hidden || track.locked) return false;
     if (overlay.kind == OverlayKind.text &&
         (overlay.title?.text.trim().isEmpty ?? true)) {
       return false;

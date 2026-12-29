@@ -3656,6 +3656,96 @@ abstract class AppLocalizations {
   /// **'Slow Drift'**
   String get effectDrift;
 
+  /// No description provided for @effectWarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm'**
+  String get effectWarm;
+
+  /// No description provided for @effectCool.
+  ///
+  /// In en, this message translates to:
+  /// **'Cool'**
+  String get effectCool;
+
+  /// No description provided for @effectNoir.
+  ///
+  /// In en, this message translates to:
+  /// **'Noir'**
+  String get effectNoir;
+
+  /// No description provided for @effectVintage.
+  ///
+  /// In en, this message translates to:
+  /// **'Vintage'**
+  String get effectVintage;
+
+  /// No description provided for @effectOceanDuotone.
+  ///
+  /// In en, this message translates to:
+  /// **'Ocean Duotone'**
+  String get effectOceanDuotone;
+
+  /// No description provided for @effectCoralPop.
+  ///
+  /// In en, this message translates to:
+  /// **'Coral Pop'**
+  String get effectCoralPop;
+
+  /// No description provided for @effectTropical.
+  ///
+  /// In en, this message translates to:
+  /// **'Tropical Water'**
+  String get effectTropical;
+
+  /// No description provided for @effectNightDive.
+  ///
+  /// In en, this message translates to:
+  /// **'Night Dive'**
+  String get effectNightDive;
+
+  /// No description provided for @effectBubbles.
+  ///
+  /// In en, this message translates to:
+  /// **'Bubbles'**
+  String get effectBubbles;
+
+  /// No description provided for @effectMarineSnow.
+  ///
+  /// In en, this message translates to:
+  /// **'Marine Snow'**
+  String get effectMarineSnow;
+
+  /// No description provided for @effectDepthGradient.
+  ///
+  /// In en, this message translates to:
+  /// **'Depth Gradient'**
+  String get effectDepthGradient;
+
+  /// No description provided for @effectLightLeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Light Leak'**
+  String get effectLightLeak;
+
+  /// No description provided for @effectShake.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera Shake'**
+  String get effectShake;
+
+  /// No description provided for @effectPulse.
+  ///
+  /// In en, this message translates to:
+  /// **'Pulse'**
+  String get effectPulse;
+
+  /// No description provided for @effectPushIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Push In'**
+  String get effectPushIn;
+
   /// No description provided for @aspectLandscape.
   ///
   /// In en, this message translates to:
@@ -4913,14 +5003,134 @@ abstract class AppLocalizations {
   /// No description provided for @overlayLayerN.
   ///
   /// In en, this message translates to:
-  /// **'Overlay layer {index}'**
+  /// **'Video track {index}'**
   String overlayLayerN(int index);
 
   /// No description provided for @audioLaneN.
   ///
   /// In en, this message translates to:
-  /// **'Audio lane {index}'**
+  /// **'Audio track {index}'**
   String audioLaneN(int index);
+
+  /// No description provided for @addVideoTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an empty video track'**
+  String get addVideoTrack;
+
+  /// No description provided for @addAudioTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an empty audio track'**
+  String get addAudioTrack;
+
+  /// No description provided for @trackOptionsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows the track\'s options'**
+  String get trackOptionsHint;
+
+  /// No description provided for @trackMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute track'**
+  String get trackMute;
+
+  /// No description provided for @trackUnmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute track'**
+  String get trackUnmute;
+
+  /// No description provided for @trackHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide track'**
+  String get trackHide;
+
+  /// No description provided for @trackShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show track'**
+  String get trackShow;
+
+  /// No description provided for @trackLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock track'**
+  String get trackLock;
+
+  /// No description provided for @trackUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock track'**
+  String get trackUnlock;
+
+  /// No description provided for @trackRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename track'**
+  String get trackRenameTitle;
+
+  /// No description provided for @trackVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Track volume'**
+  String get trackVolume;
+
+  /// No description provided for @trackMoveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move track up'**
+  String get trackMoveUp;
+
+  /// No description provided for @trackMoveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move track down'**
+  String get trackMoveDown;
+
+  /// No description provided for @trackDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete track'**
+  String get trackDelete;
+
+  /// No description provided for @trackStateMuted.
+  ///
+  /// In en, this message translates to:
+  /// **'muted'**
+  String get trackStateMuted;
+
+  /// No description provided for @trackStateHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'hidden'**
+  String get trackStateHidden;
+
+  /// No description provided for @trackStateLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'locked'**
+  String get trackStateLocked;
+
+  /// No description provided for @trackItemCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
+  String trackItemCount(int count);
+
+  /// No description provided for @trackEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty track'**
+  String get trackEmpty;
+
+  /// No description provided for @trackDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name} with {count, plural, =1{its item} other{its {count} items}}?'**
+  String trackDeleteConfirm(String name, int count);
 
   /// No description provided for @unmuteClipAudio.
   ///

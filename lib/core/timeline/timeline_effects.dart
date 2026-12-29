@@ -151,6 +151,125 @@ enum EffectType {
     EffectKind.motion,
     0.5,
     animated: true,
+  ),
+  warm(
+    'warm',
+    'Warm',
+    EffectCategory.look,
+    EffectKind.colorMatrix,
+    0.5,
+    overlayAllowed: true,
+  ),
+  cool(
+    'cool',
+    'Cool',
+    EffectCategory.look,
+    EffectKind.colorMatrix,
+    0.5,
+    overlayAllowed: true,
+  ),
+  noir(
+    'noir',
+    'Noir',
+    EffectCategory.look,
+    EffectKind.colorMatrix,
+    1.0,
+    overlayAllowed: true,
+  ),
+  vintage(
+    'vintage',
+    'Vintage',
+    EffectCategory.look,
+    EffectKind.colorMatrix,
+    0.7,
+    overlayAllowed: true,
+  ),
+  oceanDuotone(
+    'oceanDuotone',
+    'Ocean Duotone',
+    EffectCategory.look,
+    EffectKind.colorMatrix,
+    0.8,
+    overlayAllowed: true,
+  ),
+  coralPop(
+    'coralPop',
+    'Coral Pop',
+    EffectCategory.underwater,
+    EffectKind.colorMatrix,
+    0.5,
+    overlayAllowed: true,
+  ),
+  tropical(
+    'tropical',
+    'Tropical Water',
+    EffectCategory.underwater,
+    EffectKind.colorMatrix,
+    0.5,
+    overlayAllowed: true,
+  ),
+  nightDive(
+    'nightDive',
+    'Night Dive',
+    EffectCategory.underwater,
+    EffectKind.colorMatrix,
+    0.6,
+    overlayAllowed: true,
+  ),
+  bubbles(
+    'bubbles',
+    'Bubbles',
+    EffectCategory.underwater,
+    EffectKind.layer,
+    0.5,
+    animated: true,
+  ),
+  marineSnow(
+    'marineSnow',
+    'Marine Snow',
+    EffectCategory.underwater,
+    EffectKind.layer,
+    0.4,
+    animated: true,
+  ),
+  depthGradient(
+    'depthGradient',
+    'Depth Gradient',
+    EffectCategory.underwater,
+    EffectKind.layer,
+    0.5,
+  ),
+  lightLeak(
+    'lightLeak',
+    'Light Leak',
+    EffectCategory.lens,
+    EffectKind.layer,
+    0.5,
+    animated: true,
+  ),
+  shake(
+    'shake',
+    'Camera Shake',
+    EffectCategory.motion,
+    EffectKind.motion,
+    0.4,
+    animated: true,
+  ),
+  pulse(
+    'pulse',
+    'Pulse',
+    EffectCategory.motion,
+    EffectKind.motion,
+    0.4,
+    animated: true,
+  ),
+  pushIn(
+    'pushIn',
+    'Push In',
+    EffectCategory.motion,
+    EffectKind.motion,
+    0.5,
+    animated: true,
   );
 
   const EffectType(
@@ -182,7 +301,14 @@ enum EffectType {
 
   /// Effects rendered from a generated texture (see `rasterizeEffectTexture`).
   bool get usesTexture => switch (this) {
-    vignette || cinemaBars || sunRays || caustics => true,
+    vignette ||
+    cinemaBars ||
+    sunRays ||
+    caustics ||
+    bubbles ||
+    marineSnow ||
+    depthGradient ||
+    lightLeak => true,
     _ => false,
   };
 
@@ -281,6 +407,66 @@ abstract final class ColorMatrices {
     // Saturation 0.85, then contrast 0.82 around 0.5 (offset 0.09), then a
     // 0.06 lift: x' = 0.82·S(x) + 0.15.
     EffectType.faded => _scaled(saturation(0.85), 0.82, offset: 0.09 + 0.06),
+    // Red and a little green up, blue down, with a faint warm lift.
+    EffectType.warm => const [
+      1.08, 0, 0, 0, 0.02, //
+      0, 1.01, 0, 0, 0.01, //
+      0, 0, 0.88, 0, 0, //
+      0, 0, 0, 1, 0, //
+    ],
+    EffectType.cool => const [
+      0.9, 0, 0, 0, 0, //
+      0, 1.0, 0, 0, 0.01, //
+      0, 0, 1.1, 0, 0.03, //
+      0, 0, 0, 1, 0, //
+    ],
+    // Luma with contrast 1.35 around 0.5: x' = 1.35·L − 0.175.
+    EffectType.noir => _scaled(
+      _tintedLuma(const [1, 1, 1]),
+      1.35,
+      offset: -0.175,
+    ),
+    // Saturation 0.55, a warm cast with lifted blacks, then contrast 0.9.
+    EffectType.vintage => _scaled(
+      then(saturation(0.55), const [
+        1.06, 0, 0, 0, 0.05, //
+        0, 0.98, 0, 0, 0.04, //
+        0, 0, 0.82, 0, 0.06, //
+        0, 0, 0, 1, 0, //
+      ]),
+      0.9,
+      offset: 0.05,
+    ),
+    // Black maps to deep navy, white to pale aqua.
+    EffectType.oceanDuotone => _tintedLuma(
+      const [0.53, 0.87, 0.8],
+      offsets: const [0.02, 0.08, 0.2],
+    ),
+    // Gives back some of the red that water absorbs, then saturates.
+    EffectType.coralPop => then(const [
+      1.25, 0.05, 0, 0, 0, //
+      0, 1.02, 0, 0, 0, //
+      0, 0, 0.92, 0, 0, //
+      0, 0, 0, 1, 0, //
+    ], saturation(1.2)),
+    // Turquoise: green and blue up, red down, then a little saturation.
+    EffectType.tropical => then(const [
+      0.92, 0, 0, 0, 0, //
+      0.02, 1.08, 0.04, 0, 0.02, //
+      0, 0.04, 1.06, 0, 0.02, //
+      0, 0, 0, 1, 0, //
+    ], saturation(1.15)),
+    // Dark and blue with more contrast, as under a torch at night.
+    EffectType.nightDive => _scaled(
+      const [
+        0.7, 0, 0, 0, 0, //
+        0, 0.85, 0, 0, 0, //
+        0, 0, 1.0, 0, 0.02, //
+        0, 0, 0, 1, 0, //
+      ],
+      1.2,
+      offset: -0.12,
+    ),
     _ => throw ArgumentError.value(type, 'type', 'is not a colour effect'),
   };
 

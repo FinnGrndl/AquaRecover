@@ -28,6 +28,53 @@ void main() {
       ('strobe', 'Strobe Flash', 'underwater', 'layer', true, false, 0.7),
       ('swell', 'Swell', 'motion', 'motion', true, false, 0.4),
       ('drift', 'Slow Drift', 'motion', 'motion', true, false, 0.5),
+      ('warm', 'Warm', 'look', 'colorMatrix', false, true, 0.5),
+      ('cool', 'Cool', 'look', 'colorMatrix', false, true, 0.5),
+      ('noir', 'Noir', 'look', 'colorMatrix', false, true, 1.0),
+      ('vintage', 'Vintage', 'look', 'colorMatrix', false, true, 0.7),
+      (
+        'oceanDuotone',
+        'Ocean Duotone',
+        'look',
+        'colorMatrix',
+        false,
+        true,
+        0.8,
+      ),
+      ('coralPop', 'Coral Pop', 'underwater', 'colorMatrix', false, true, 0.5),
+      (
+        'tropical',
+        'Tropical Water',
+        'underwater',
+        'colorMatrix',
+        false,
+        true,
+        0.5,
+      ),
+      (
+        'nightDive',
+        'Night Dive',
+        'underwater',
+        'colorMatrix',
+        false,
+        true,
+        0.6,
+      ),
+      ('bubbles', 'Bubbles', 'underwater', 'layer', true, false, 0.5),
+      ('marineSnow', 'Marine Snow', 'underwater', 'layer', true, false, 0.4),
+      (
+        'depthGradient',
+        'Depth Gradient',
+        'underwater',
+        'layer',
+        false,
+        false,
+        0.5,
+      ),
+      ('lightLeak', 'Light Leak', 'lens', 'layer', true, false, 0.5),
+      ('shake', 'Camera Shake', 'motion', 'motion', true, false, 0.4),
+      ('pulse', 'Pulse', 'motion', 'motion', true, false, 0.4),
+      ('pushIn', 'Push In', 'motion', 'motion', true, false, 0.5),
     ];
     expect(EffectType.values, hasLength(table.length));
     for (final (id, label, category, kind, animated, overlay, value) in table) {
@@ -45,10 +92,17 @@ void main() {
       'cinemaBars',
       'sunRays',
       'caustics',
+      'bubbles',
+      'marineSnow',
+      'depthGradient',
+      'lightLeak',
     ]);
     expect(EffectType.inCategory(EffectCategory.motion), [
       EffectType.swell,
       EffectType.drift,
+      EffectType.shake,
+      EffectType.pulse,
+      EffectType.pushIn,
     ]);
   });
 
@@ -61,6 +115,46 @@ void main() {
           _closeToList(ColorMatrices.identity),
         );
       }
+    });
+
+    test('new looks keep alpha and stay in range for mid grey', () {
+      for (final type in [
+        EffectType.warm,
+        EffectType.cool,
+        EffectType.noir,
+        EffectType.vintage,
+        EffectType.oceanDuotone,
+        EffectType.coralPop,
+        EffectType.tropical,
+        EffectType.nightDive,
+      ]) {
+        final out = ColorMatrices.apply(ColorMatrices.full(type), .5, .5, .5);
+        expect(out[3], closeTo(1, 1e-12), reason: type.id);
+        for (final c in out.take(3)) {
+          expect(c, inInclusiveRange(0.0, 1.0), reason: type.id);
+        }
+      }
+    });
+
+    test('warm and coral pop add red, cool and night dive favour blue', () {
+      double redMinusBlue(EffectType type) {
+        final out = ColorMatrices.apply(ColorMatrices.full(type), .5, .5, .5);
+        return out[0] - out[2];
+      }
+
+      expect(redMinusBlue(EffectType.warm), greaterThan(0.05));
+      expect(redMinusBlue(EffectType.coralPop), greaterThan(0.05));
+      expect(redMinusBlue(EffectType.cool), lessThan(-0.05));
+      expect(redMinusBlue(EffectType.nightDive), lessThan(-0.05));
+    });
+
+    test('ocean duotone maps black to navy and white to aqua', () {
+      final m = ColorMatrices.full(EffectType.oceanDuotone);
+      expect(ColorMatrices.apply(m, 0, 0, 0), _closeToList([.02, .08, .2, 1]));
+      expect(
+        ColorMatrices.apply(m, 1, 1, 1),
+        _closeToList([.55, .95, 1.0, 1], 1e-9),
+      );
     });
 
     test('mono puts Rec.709 luma in every channel', () {

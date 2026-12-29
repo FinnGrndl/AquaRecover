@@ -2228,6 +2228,51 @@ class AppLocalizationsDe extends AppLocalizations {
   String get effectDrift => 'Langsames Treiben';
 
   @override
+  String get effectWarm => 'Warm';
+
+  @override
+  String get effectCool => 'Kühl';
+
+  @override
+  String get effectNoir => 'Noir';
+
+  @override
+  String get effectVintage => 'Vintage';
+
+  @override
+  String get effectOceanDuotone => 'Ozean-Duoton';
+
+  @override
+  String get effectCoralPop => 'Korallenrot';
+
+  @override
+  String get effectTropical => 'Tropenwasser';
+
+  @override
+  String get effectNightDive => 'Nachttauchgang';
+
+  @override
+  String get effectBubbles => 'Luftblasen';
+
+  @override
+  String get effectMarineSnow => 'Meeresschnee';
+
+  @override
+  String get effectDepthGradient => 'Tiefenverlauf';
+
+  @override
+  String get effectLightLeak => 'Lichteinfall';
+
+  @override
+  String get effectShake => 'Kamerawackeln';
+
+  @override
+  String get effectPulse => 'Puls';
+
+  @override
+  String get effectPushIn => 'Heranzoomen';
+
+  @override
   String get aspectLandscape => 'Querformat 16:9';
 
   @override
@@ -2953,12 +2998,88 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String overlayLayerN(int index) {
-    return 'Overlay-Ebene $index';
+    return 'Videospur $index';
   }
 
   @override
   String audioLaneN(int index) {
-    return 'Tonspur $index';
+    return 'Audiospur $index';
+  }
+
+  @override
+  String get addVideoTrack => 'Leere Videospur hinzufügen';
+
+  @override
+  String get addAudioTrack => 'Leere Audiospur hinzufügen';
+
+  @override
+  String get trackOptionsHint => 'Zeigt die Optionen der Spur';
+
+  @override
+  String get trackMute => 'Spur stummschalten';
+
+  @override
+  String get trackUnmute => 'Ton der Spur einschalten';
+
+  @override
+  String get trackHide => 'Spur ausblenden';
+
+  @override
+  String get trackShow => 'Spur einblenden';
+
+  @override
+  String get trackLock => 'Spur sperren';
+
+  @override
+  String get trackUnlock => 'Spur entsperren';
+
+  @override
+  String get trackRenameTitle => 'Spur umbenennen';
+
+  @override
+  String get trackVolume => 'Lautstärke der Spur';
+
+  @override
+  String get trackMoveUp => 'Spur nach oben';
+
+  @override
+  String get trackMoveDown => 'Spur nach unten';
+
+  @override
+  String get trackDelete => 'Spur löschen';
+
+  @override
+  String get trackStateMuted => 'stumm';
+
+  @override
+  String get trackStateHidden => 'ausgeblendet';
+
+  @override
+  String get trackStateLocked => 'gesperrt';
+
+  @override
+  String trackItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Elemente',
+      one: '1 Element',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get trackEmpty => 'Leere Spur';
+
+  @override
+  String trackDeleteConfirm(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'den $count Elementen darauf',
+      one: 'dem Element darauf',
+    );
+    return '$name mit $_temp0 löschen?';
   }
 
   @override
