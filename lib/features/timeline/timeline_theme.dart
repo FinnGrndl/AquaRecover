@@ -20,6 +20,10 @@ abstract final class TimelineColors {
   /// and video overlays, amber for titles, green for sound.
   static const overlayItem = Color(0xff3b3f8f);
   static const titleItem = Color(0xff8a6212);
+
+  /// Items on a video track that fills the frame: teal, like a second
+  /// main track rather than a picture in the picture.
+  static const videoTrackItem = Color(0xff1b5e78);
   static const audioItem = Color(0xff1f6b43);
 
   /// System red in dark mode.

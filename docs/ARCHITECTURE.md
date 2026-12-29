@@ -225,6 +225,9 @@ lock, and volume, which an item references by its `lane` index. The compiler
 drops hidden tracks and multiplies each sound by its track's gain, so the
 native renderers never see tracks. `TimelineProject.withTracks` gives every
 lane in use a track and drops empty ones the user did not add or change.
+A video track with `fullFrame` places new media full frame, like a second
+main track; others are overlay tracks. With `magnetic` set, the controller
+packs each track's items end to end after every edit (`TimelineProject.packed`).
 Projects are saved as versioned JSON by `TimelineProjectStore` and only
 reference media by path.
 

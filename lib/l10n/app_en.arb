@@ -1809,7 +1809,7 @@
   "trimStart": "Trim start",
   "trimEnd": "Trim end",
   "dragSideways": "Drag sideways",
-  "overlayLayerN": "Video track {index}",
+  "overlayLayerN": "Overlay track {index}",
   "@overlayLayerN": {
     "placeholders": {
       "index": {
@@ -1850,6 +1850,29 @@
       }
     }
   },
+  "videoTrackN": "Video track {index}",
+  "@videoTrackN": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "trackAddTitle": "Add a track",
+  "trackAddVideo": "Video track",
+  "trackAddOverlay": "Overlay track",
+  "trackAddMediaHere": "Add photo or video here",
+  "trackAddTitleHere": "Add text here",
+  "trackAddAudioHere": "Add audio here",
+  "trackAddVideoAbove": "Add video track above",
+  "trackAddVideoBelow": "Add video track below",
+  "trackAddOverlayAbove": "Add overlay track above",
+  "trackAddOverlayBelow": "Add overlay track below",
+  "trackAddAudioAbove": "Add audio track above",
+  "trackAddAudioBelow": "Add audio track below",
+  "magnetOn": "Magnet on: clips on each track stay end to end",
+  "magnetOff": "Magnet off: clips stay where you put them",
+  "magnetLabel": "Magnet",
   "trackEmpty": "Empty track",
   "trackDeleteConfirm": "Delete {name} with {count, plural, =1{its item} other{its {count} items}}?",
   "@trackDeleteConfirm": {

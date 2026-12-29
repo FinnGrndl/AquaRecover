@@ -4997,7 +4997,7 @@ abstract class AppLocalizations {
   /// No description provided for @overlayLayerN.
   ///
   /// In en, this message translates to:
-  /// **'Video track {index}'**
+  /// **'Overlay track {index}'**
   String overlayLayerN(int index);
 
   /// No description provided for @audioLaneN.
@@ -5113,6 +5113,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 item} other{{count} items}}'**
   String trackItemCount(int count);
+
+  /// No description provided for @videoTrackN.
+  ///
+  /// In en, this message translates to:
+  /// **'Video track {index}'**
+  String videoTrackN(int index);
+
+  /// No description provided for @trackAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a track'**
+  String get trackAddTitle;
+
+  /// No description provided for @trackAddVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video track'**
+  String get trackAddVideo;
+
+  /// No description provided for @trackAddOverlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Overlay track'**
+  String get trackAddOverlay;
+
+  /// No description provided for @trackAddMediaHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Add photo or video here'**
+  String get trackAddMediaHere;
+
+  /// No description provided for @trackAddTitleHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Add text here'**
+  String get trackAddTitleHere;
+
+  /// No description provided for @trackAddAudioHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Add audio here'**
+  String get trackAddAudioHere;
+
+  /// No description provided for @trackAddVideoAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'Add video track above'**
+  String get trackAddVideoAbove;
+
+  /// No description provided for @trackAddVideoBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'Add video track below'**
+  String get trackAddVideoBelow;
+
+  /// No description provided for @trackAddOverlayAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'Add overlay track above'**
+  String get trackAddOverlayAbove;
+
+  /// No description provided for @trackAddOverlayBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'Add overlay track below'**
+  String get trackAddOverlayBelow;
+
+  /// No description provided for @trackAddAudioAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'Add audio track above'**
+  String get trackAddAudioAbove;
+
+  /// No description provided for @trackAddAudioBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'Add audio track below'**
+  String get trackAddAudioBelow;
+
+  /// No description provided for @magnetOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Magnet on: clips on each track stay end to end'**
+  String get magnetOn;
+
+  /// No description provided for @magnetOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Magnet off: clips stay where you put them'**
+  String get magnetOff;
+
+  /// No description provided for @magnetLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Magnet'**
+  String get magnetLabel;
 
   /// No description provided for @trackEmpty.
   ///

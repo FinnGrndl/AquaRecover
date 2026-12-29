@@ -2995,7 +2995,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String overlayLayerN(int index) {
-    return 'Videospur $index';
+    return 'Overlay-Spur $index';
   }
 
   @override
@@ -3064,6 +3064,57 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String videoTrackN(int index) {
+    return 'Videospur $index';
+  }
+
+  @override
+  String get trackAddTitle => 'Spur hinzufügen';
+
+  @override
+  String get trackAddVideo => 'Videospur';
+
+  @override
+  String get trackAddOverlay => 'Overlay-Spur';
+
+  @override
+  String get trackAddMediaHere => 'Foto oder Video hier einfügen';
+
+  @override
+  String get trackAddTitleHere => 'Text hier einfügen';
+
+  @override
+  String get trackAddAudioHere => 'Audio hier einfügen';
+
+  @override
+  String get trackAddVideoAbove => 'Oben Videospur hinzufügen';
+
+  @override
+  String get trackAddVideoBelow => 'Unten Videospur hinzufügen';
+
+  @override
+  String get trackAddOverlayAbove => 'Oben Overlay-Spur hinzufügen';
+
+  @override
+  String get trackAddOverlayBelow => 'Unten Overlay-Spur hinzufügen';
+
+  @override
+  String get trackAddAudioAbove => 'Oben Audiospur hinzufügen';
+
+  @override
+  String get trackAddAudioBelow => 'Unten Audiospur hinzufügen';
+
+  @override
+  String get magnetOn =>
+      'Magnet an: Clips jeder Spur liegen lückenlos aneinander';
+
+  @override
+  String get magnetOff => 'Magnet aus: Clips bleiben, wo du sie ablegst';
+
+  @override
+  String get magnetLabel => 'Magnet';
 
   @override
   String get trackEmpty => 'Leere Spur';

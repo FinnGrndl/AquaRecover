@@ -264,6 +264,8 @@ class TimelineController extends ChangeNotifier {
 
   void _commit(TimelineProject next, {TimelineSelection? select}) {
     next = _normalizeLanes(next);
+    // Packing mid-gesture would fight the finger; the gesture's end packs.
+    if (next.magnetic && _gestureDepth == 0) next = next.packed();
     if (_gestureDepth == 0) _pushUndo(_project);
     _redo.clear();
     _project = next;
@@ -288,6 +290,7 @@ class TimelineController extends ChangeNotifier {
     if (--_gestureDepth > 0) return;
     final base = _gestureBase;
     _gestureBase = null;
+    if (_project.magnetic) _project = _project.packed();
     if (base != null && !identical(base, _project)) {
       _pushUndo(base);
       _redo.clear();
@@ -981,9 +984,16 @@ class TimelineController extends ChangeNotifier {
     double end, {
     int from = 0,
     String? exclude,
+    bool? fullFrame,
   }) {
     for (var lane = math.max(0, from); ; lane++) {
-      if (_project.videoTrack(lane).locked) continue;
+      final track = _project.videoTrack(lane);
+      if (track.locked) continue;
+      if (fullFrame != null &&
+          lane < _project.videoTracks.length &&
+          track.fullFrame != fullFrame) {
+        continue;
+      }
       final busy = _project.overlays.any(
         (o) =>
             o.id != exclude &&
@@ -1022,6 +1032,51 @@ class TimelineController extends ChangeNotifier {
     return _playhead;
   }
 
+  /// Width fraction that shows media of [aspect] whole and as large as the
+  /// canvas allows, as the main track shows it.
+  double fullFrameWidth(double aspect) {
+    final (:width, :height) = _project.outputSize;
+    final canvas = width / height;
+    return (aspect >= canvas ? 1.0 : aspect / canvas)
+        .clamp(TimelineOverlay.minWidthFraction, 1.0)
+        .toDouble();
+  }
+
+  /// Where a new item of [duration] goes. Without [lane]: at the playhead on
+  /// the first free unlocked overlay or audio track (video tracks that fill
+  /// the frame are left for media placed there on purpose). With [lane]: on
+  /// that track, at the playhead or else right after the items in the way.
+  ({double start, int lane}) _place(
+    double duration,
+    int? lane,
+    TrackKind kind, {
+    double? startFor,
+  }) {
+    final start = _insertStart(startFor ?? duration);
+    final tracks = tracksOf(kind);
+    if (lane == null || lane < 0 || lane >= tracks.length) {
+      return (
+        start: start,
+        lane: kind == TrackKind.video
+            ? _freeOverlayLane(start, start + duration, fullFrame: false)
+            : _freeAudioLane(start, start + duration),
+      );
+    }
+    final spans = [
+      if (kind == TrackKind.video)
+        for (final o in _project.overlays)
+          if (o.lane == lane) (math.max(0.0, o.start), o.end),
+      if (kind == TrackKind.audio)
+        for (final a in _project.audioClips)
+          if (a.lane == lane) (math.max(0.0, a.start), a.end),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    var s = start;
+    for (final (from, to) in spans) {
+      if (_overlaps(s, s + duration, from, to)) s = to;
+    }
+    return (start: s, lane: lane);
+  }
+
   /// Adds a photo or video overlay at the playhead on the first free lane,
   /// centred, 60 % of the canvas width (less for tall media, so it fits).
   String addOverlay({
@@ -1029,6 +1084,7 @@ class TimelineController extends ChangeNotifier {
     required OverlayKind kind,
     double mediaAspect = 16 / 9,
     double? sourceDuration,
+    int? lane,
   }) {
     assert(kind != OverlayKind.text, 'Use addTitle for titles.');
     final (:width, :height) = _project.outputSize;
@@ -1043,6 +1099,7 @@ class TimelineController extends ChangeNotifier {
         )
         .toDouble();
     final isVideo = kind == OverlayKind.video;
+    final fullFrame = lane != null && _project.videoTrack(lane).fullFrame;
     final draft = TimelineOverlay(
       id: _newId(),
       kind: kind,
@@ -1050,13 +1107,10 @@ class TimelineController extends ChangeNotifier {
       sourceDuration: isVideo ? sourceDuration : null,
       sourceEnd: isVideo ? sourceDuration : null,
       mediaAspect: aspect,
-      widthFraction: widthFraction,
+      widthFraction: fullFrame ? fullFrameWidth(aspect) : widthFraction,
     );
-    final start = _insertStart(draft.duration);
-    final overlay = draft.copyWith(
-      start: start,
-      lane: _freeOverlayLane(start, start + draft.duration),
-    );
+    final placed = _place(draft.duration, lane, TrackKind.video);
+    final overlay = draft.copyWith(start: placed.start, lane: placed.lane);
     _commit(
       _project.copyWith(overlays: [..._project.overlays, overlay]),
       select: TimelineSelection.overlay(overlay.id),
@@ -1111,6 +1165,7 @@ class TimelineController extends ChangeNotifier {
   String addTitle({
     String text = 'Title',
     TitleStyle style = TitleStyle.classic,
+    int? lane,
   }) {
     final spec = TitleSpec(text: text, style: style);
     final geometry = _titleGeometry(spec);
@@ -1122,11 +1177,8 @@ class TimelineController extends ChangeNotifier {
       widthFraction: geometry.widthFraction,
       mediaAspect: geometry.aspect,
     );
-    final start = _insertStart(draft.duration);
-    final overlay = draft.copyWith(
-      start: start,
-      lane: _freeOverlayLane(start, start + draft.duration),
-    );
+    final placed = _place(draft.duration, lane, TrackKind.video);
+    final overlay = draft.copyWith(start: placed.start, lane: placed.lane);
     _commit(
       _project.copyWith(overlays: [..._project.overlays, overlay]),
       select: TimelineSelection.overlay(overlay.id),
@@ -1174,6 +1226,7 @@ class TimelineController extends ChangeNotifier {
     String? name,
     double? sourceDuration,
     AudioRole role = AudioRole.music,
+    int? lane,
   }) {
     final draft = TimelineAudioClip(
       id: _newId(),
@@ -1183,11 +1236,13 @@ class TimelineController extends ChangeNotifier {
       sourceDuration: sourceDuration,
       sourceEnd: sourceDuration,
     );
-    final start = _insertStart(math.min(draft.duration, 3));
-    final item = draft.copyWith(
-      start: start,
-      lane: _freeAudioLane(start, start + draft.duration),
+    final placed = _place(
+      draft.duration,
+      lane,
+      TrackKind.audio,
+      startFor: math.min(draft.duration, 3),
     );
+    final item = draft.copyWith(start: placed.start, lane: placed.lane);
     _commit(
       _project.copyWith(audioClips: [..._project.audioClips, item]),
       select: TimelineSelection.audio(item.id),
@@ -1313,7 +1368,8 @@ class TimelineController extends ChangeNotifier {
     if (overlay != null) {
       final s = math.max(0.0, start ?? overlay.start);
       var l = lane ?? overlay.lane;
-      if (resolveConflicts) {
+      // With the magnet on, the item joins the row on its track instead.
+      if (resolveConflicts && !_project.magnetic) {
         l = _freeOverlayLane(s, s + overlay.duration, from: l, exclude: id);
       }
       if (s == overlay.start && l == overlay.lane) return;
@@ -1324,7 +1380,7 @@ class TimelineController extends ChangeNotifier {
     if (audio != null) {
       final s = math.max(0.0, start ?? audio.start);
       var l = lane ?? audio.lane;
-      if (resolveConflicts) {
+      if (resolveConflicts && !_project.magnetic) {
         l = _freeAudioLane(s, s + audio.duration, from: l, exclude: id);
       }
       if (s == audio.start && l == audio.lane) return;
@@ -1514,11 +1570,158 @@ class TimelineController extends ChangeNotifier {
 
   /// Adds an empty track that stays until it is deleted: a video track on
   /// top of the others, an audio track below them. Returns its lane.
-  int addTrack(TrackKind kind) {
-    final track = TimelineTrack(id: _newId(), pinned: true);
-    final tracks = [...tracksOf(kind), track];
-    _commit(_withTracks(kind, tracks));
-    return tracks.length - 1;
+  int addTrack(TrackKind kind, {bool fullFrame = false}) =>
+      insertTrack(kind, tracksOf(kind).length, fullFrame: fullFrame);
+
+  /// Inserts an empty, pinned track at lane [index]; the tracks from there
+  /// on move one lane further from the main track. Returns its lane.
+  int insertTrack(TrackKind kind, int index, {bool fullFrame = false}) {
+    final tracks = [...tracksOf(kind)];
+    final at = index.clamp(0, tracks.length);
+    tracks.insert(
+      at,
+      TimelineTrack(
+        id: _newId(),
+        pinned: true,
+        fullFrame: kind == TrackKind.video && fullFrame,
+      ),
+    );
+    int shift(int l) => l >= at ? l + 1 : l;
+    var project = _withTracks(kind, tracks);
+    project = switch (kind) {
+      TrackKind.video => project.copyWith(
+        overlays: [
+          for (final o in project.overlays) o.copyWith(lane: shift(o.lane)),
+        ],
+      ),
+      TrackKind.audio => project.copyWith(
+        audioClips: [
+          for (final a in project.audioClips) a.copyWith(lane: shift(a.lane)),
+        ],
+      ),
+    };
+    _commit(project);
+    return at;
+  }
+
+  bool get magnetic => _project.magnetic;
+
+  /// Turns the magnet on or off. Turning it on closes the gaps at once.
+  void toggleMagnet() =>
+      _commit(_project.copyWith(magnetic: !_project.magnetic));
+
+  /// Whether main clip [clipId] can leave the main track: never its last
+  /// clip, which would leave the movie empty.
+  bool canMoveClipToTrack(String clipId) =>
+      _project.clips.length > 1 && clipById(clipId) != null;
+
+  /// Moves main clip [clipId] onto video track [lane] at timeline time
+  /// [start]. A lane past the last track makes a new video track that
+  /// fills the frame. The clip keeps its media, trim, speed, sound, grade,
+  /// look, effects, and fades; its transition, motion, readings, and
+  /// before/after comparison stay with the main track.
+  String? moveClipToTrack(
+    String clipId,
+    int lane,
+    double start, {
+    double mediaAspect = 16 / 9,
+  }) {
+    final clip = clipById(clipId);
+    if (clip == null || !canMoveClipToTrack(clipId)) return null;
+    var project = _project;
+    if (lane < 0 || lane >= project.videoTracks.length) {
+      lane = project.videoTracks.length;
+      project = project.copyWith(
+        videoTracks: [
+          ...project.videoTracks,
+          TimelineTrack(id: _newId(), pinned: true, fullFrame: true),
+        ],
+      );
+    }
+    final aspect = mediaAspect.isFinite && mediaAspect > 0
+        ? mediaAspect
+        : 16 / 9;
+    final fullFrame = project.videoTrack(lane).fullFrame;
+    final overlay = TimelineOverlay(
+      id: clip.id,
+      kind: clip.isVideo ? OverlayKind.video : OverlayKind.image,
+      lane: lane,
+      start: math.max(0, start),
+      path: clip.path,
+      sourceStart: clip.sourceStart,
+      sourceEnd: clip.sourceEnd,
+      sourceDuration: clip.sourceDuration,
+      stillSeconds: clip.stillSeconds,
+      speed: clip.speed,
+      volume: clip.volume,
+      muted: clip.muted,
+      grade: clip.grade,
+      look: clip.look,
+      effects: [
+        for (final e in clip.effects)
+          if (e.type.overlayAllowed) e,
+      ],
+      fadeIn: clip.fadeIn,
+      fadeOut: clip.fadeOut,
+      mediaAspect: aspect,
+      widthFraction: fullFrame ? fullFrameWidth(aspect) : 0.5,
+    );
+    final clips = [
+      for (final c in project.clips)
+        if (c.id != clipId) c,
+    ];
+    clips[0] = clips[0].copyWith(transition: ClipTransition.cut);
+    _commit(
+      project.copyWith(clips: clips, overlays: [...project.overlays, overlay]),
+      select: TimelineSelection.overlay(overlay.id),
+    );
+    return overlay.id;
+  }
+
+  /// Whether overlay [id] can join the main track: photos and videos can,
+  /// titles cannot.
+  bool canMoveToMain(String id) {
+    final overlay = overlayById(id);
+    return overlay != null &&
+        overlay.kind != OverlayKind.text &&
+        overlay.path != null;
+  }
+
+  /// Moves overlay [id] onto the main track at place [index]. Its position
+  /// and size on the canvas are dropped: main clips always fill the frame.
+  void moveOverlayToMain(String id, int index) {
+    final overlay = overlayById(id);
+    if (overlay == null || !canMoveToMain(id)) return;
+    final clip = TimelineClip(
+      id: overlay.id,
+      path: overlay.path!,
+      kind: overlay.isVideo ? TimelineClipKind.video : TimelineClipKind.image,
+      sourceStart: overlay.sourceStart,
+      sourceEnd: overlay.sourceEnd,
+      sourceDuration: overlay.sourceDuration,
+      stillSeconds: overlay.stillSeconds,
+      grade: overlay.grade ?? const RestorationSettings(),
+      look: overlay.look,
+      muted: overlay.muted,
+      speed: overlay.speed,
+      volume: overlay.volume,
+      fadeIn: overlay.fadeIn,
+      fadeOut: overlay.fadeOut,
+      effects: overlay.effects,
+    );
+    final clips = [..._project.clips]
+      ..insert(index.clamp(0, _project.clips.length), clip);
+    clips[0] = clips[0].copyWith(transition: ClipTransition.cut);
+    _commit(
+      _project.copyWith(
+        clips: clips,
+        overlays: [
+          for (final o in _project.overlays)
+            if (o.id != id) o,
+        ],
+      ),
+      select: TimelineSelection.clip(clip.id),
+    );
   }
 
   /// Changes track [lane]. The track is pinned, so it stays when emptied.

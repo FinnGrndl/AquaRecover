@@ -373,6 +373,7 @@ class TimelineProject {
     this.videoTracks = const [],
     this.audioTracks = const [],
     this.showReadings = true,
+    this.magnetic = false,
   });
 
   /// Version 2 added speed, volume, fades, effects, dip transitions, overlays,
@@ -402,6 +403,63 @@ class TimelineProject {
   /// The tracks below the main track, top first; a sound's `lane` is its
   /// index here.
   final List<TimelineTrack> audioTracks;
+
+  /// Keeps the items on each video and audio track end to end: the first
+  /// keeps its start, every later one starts where the one before ends.
+  final bool magnetic;
+
+  /// The project with every track's items packed end to end, as [magnetic]
+  /// asks; this project when nothing moves.
+  TimelineProject packed() {
+    List<T> pack<T>(
+      List<T> items,
+      int Function(T) lane,
+      double Function(T) start,
+      double Function(T) duration,
+      T Function(T, double) at,
+    ) {
+      final byLane = <int, List<int>>{};
+      for (var i = 0; i < items.length; i++) {
+        byLane.putIfAbsent(lane(items[i]), () => []).add(i);
+      }
+      final out = [...items];
+      var moved = false;
+      for (final indices in byLane.values) {
+        indices.sort((a, b) {
+          final byStart = start(items[a]).compareTo(start(items[b]));
+          return byStart != 0 ? byStart : a.compareTo(b);
+        });
+        double? end;
+        for (final i in indices) {
+          final s = math.max(0.0, start(items[i]));
+          final target = end ?? s;
+          if ((target - start(items[i])).abs() > 1e-9) {
+            out[i] = at(items[i], target);
+            moved = true;
+          }
+          end = target + duration(items[i]);
+        }
+      }
+      return moved ? out : items;
+    }
+
+    final o = pack<TimelineOverlay>(
+      overlays,
+      (x) => x.lane,
+      (x) => x.start,
+      (x) => x.duration,
+      (x, s) => x.copyWith(start: s),
+    );
+    final a = pack<TimelineAudioClip>(
+      audioClips,
+      (x) => x.lane,
+      (x) => x.start,
+      (x) => x.duration,
+      (x, s) => x.copyWith(start: s),
+    );
+    if (identical(o, overlays) && identical(a, audioClips)) return this;
+    return copyWith(overlays: o, audioClips: a);
+  }
 
   /// The track of the overlay lane [lane], or a default one.
   TimelineTrack videoTrack(int lane) => lane >= 0 && lane < videoTracks.length
@@ -472,6 +530,7 @@ class TimelineProject {
     List<TimelineTrack>? videoTracks,
     List<TimelineTrack>? audioTracks,
     bool? showReadings,
+    bool? magnetic,
   }) => TimelineProject(
     id: id,
     name: name ?? this.name,
@@ -485,6 +544,7 @@ class TimelineProject {
     videoTracks: videoTracks ?? this.videoTracks,
     audioTracks: audioTracks ?? this.audioTracks,
     showReadings: showReadings ?? this.showReadings,
+    magnetic: magnetic ?? this.magnetic,
   );
 
   /// Every file the project needs: photos, videos, sounds, and `.cube` looks.
@@ -534,6 +594,7 @@ class TimelineProject {
     'videoTracks': [for (final track in videoTracks) track.toJson()],
     'audioTracks': [for (final track in audioTracks) track.toJson()],
     'showReadings': showReadings,
+    'magnetic': magnetic,
   };
 
   factory TimelineProject.fromJson(Map<String, Object?> json) {
@@ -582,6 +643,7 @@ class TimelineProject {
           TimelineTrack.fromJson(track, id: 'a$i'),
       ],
       showReadings: json['showReadings'] != false,
+      magnetic: json['magnetic'] == true,
     );
     return project.withTracks(
       newId: _TrackIds({
