@@ -23,6 +23,7 @@ import 'logbook_sync.dart';
 import 'logbook_sync_page.dart';
 import 'logbook_widgets.dart';
 import '../../shared/widgets/app_dialog.dart';
+import '../onboarding/feature_intro.dart';
 
 /// The dive logbook: every dive as a list or its sites on a map. It lives
 /// only on the device.
@@ -92,6 +93,7 @@ class _LogbookPageState extends State<LogbookPage> {
   void initState() {
     super.initState();
     _controller.load().then((_) => _sync.start()).catchError((Object _) {});
+    showFeatureIntroOnce(this, FeatureIntro.logbook);
   }
 
   @override
