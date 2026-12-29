@@ -3169,6 +3169,95 @@ class AppLocalizationsDe extends AppLocalizations {
       'Reihe Fotos und Clips aneinander, gib jedem die passende Farbe und exportiere einen Film, ohne dieses Gerät zu verlassen.';
 
   @override
+  String get autoEditMovie => 'Zur Musik schneiden';
+
+  @override
+  String get autoEditMovieBody =>
+      'Wähle Fotos, Clips und einen Song. AquaRecover schneidet sie im Takt, setzt ein kurzes Intro davor und öffnet den Film zum Weiterbearbeiten.';
+
+  @override
+  String get autoEditTitle => 'Film im Takt';
+
+  @override
+  String autoEditMediaCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Fotos und Clips',
+      one: '1 Foto oder Clip',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autoEditIntroTitle => 'Intro-Titel';
+
+  @override
+  String get autoEditIntroSubtitle => 'Zweite Zeile';
+
+  @override
+  String get autoEditPace => 'Schnitte';
+
+  @override
+  String get autoEditPaceCalm => 'Ruhig';
+
+  @override
+  String get autoEditPaceBalanced => 'Mittel';
+
+  @override
+  String get autoEditPaceFast => 'Schnell';
+
+  @override
+  String get autoEditLength => 'Länge';
+
+  @override
+  String get autoEditLengthMedia => 'Alle Medien';
+
+  @override
+  String autoEditLengthSeconds(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get autoEditLengthSong => 'Ganzer Song';
+
+  @override
+  String get autoEditCreate => 'Film erstellen';
+
+  @override
+  String get autoEditAnalysing => 'Takt wird gesucht …';
+
+  @override
+  String get autoEditNoBeat => 'Kein Takt erkannt';
+
+  @override
+  String get autoEditNoBeatBody =>
+      'Der Song ließ sich auf diesem Gerät nicht lesen. Die Schnitte folgen deshalb einem festen Takt mit 120 BPM. Im Editor kannst du sie verschieben.';
+
+  @override
+  String get autoEditSkipped => 'Nicht alles passt hinein';
+
+  @override
+  String autoEditSkippedBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Der Song ist für $count Fotos und Clips zu kurz. Wähle „Ganzer Song“ oder einen längeren Song, um alles zu verwenden.',
+      one:
+          'Der Song ist für 1 Foto oder Clip zu kurz. Wähle „Ganzer Song“ oder einen längeren Song, um alles zu verwenden.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autoEditFailed => 'Film konnte nicht erstellt werden';
+
+  @override
+  String get autoEditNoMedia =>
+      'Keine der gewählten Dateien kann in einen Film.';
+
+  @override
   String get recent => 'Zuletzt';
 
   @override

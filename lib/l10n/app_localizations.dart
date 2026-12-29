@@ -5239,6 +5239,138 @@ abstract class AppLocalizations {
   /// **'Line up photos and clips, give each the color it needs, and export a movie without leaving this device.'**
   String get turnDiveIntoMovieBody;
 
+  /// No description provided for @autoEditMovie.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut to music'**
+  String get autoEditMovie;
+
+  /// No description provided for @autoEditMovieBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick photos, clips, and a song. AquaRecover cuts them to the beat, adds a short intro, and opens the movie for editing.'**
+  String get autoEditMovieBody;
+
+  /// No description provided for @autoEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Movie to the beat'**
+  String get autoEditTitle;
+
+  /// No description provided for @autoEditMediaCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 photo or clip} other{{count} photos and clips}}'**
+  String autoEditMediaCount(int count);
+
+  /// No description provided for @autoEditIntroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Intro title'**
+  String get autoEditIntroTitle;
+
+  /// No description provided for @autoEditIntroSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Second line'**
+  String get autoEditIntroSubtitle;
+
+  /// No description provided for @autoEditPace.
+  ///
+  /// In en, this message translates to:
+  /// **'Cuts'**
+  String get autoEditPace;
+
+  /// No description provided for @autoEditPaceCalm.
+  ///
+  /// In en, this message translates to:
+  /// **'Calm'**
+  String get autoEditPaceCalm;
+
+  /// No description provided for @autoEditPaceBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get autoEditPaceBalanced;
+
+  /// No description provided for @autoEditPaceFast.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast'**
+  String get autoEditPaceFast;
+
+  /// No description provided for @autoEditLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Length'**
+  String get autoEditLength;
+
+  /// No description provided for @autoEditLengthMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'All media'**
+  String get autoEditLengthMedia;
+
+  /// No description provided for @autoEditLengthSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String autoEditLengthSeconds(int seconds);
+
+  /// No description provided for @autoEditLengthSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole song'**
+  String get autoEditLengthSong;
+
+  /// No description provided for @autoEditCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create movie'**
+  String get autoEditCreate;
+
+  /// No description provided for @autoEditAnalysing.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding the beat…'**
+  String get autoEditAnalysing;
+
+  /// No description provided for @autoEditNoBeat.
+  ///
+  /// In en, this message translates to:
+  /// **'No beat found'**
+  String get autoEditNoBeat;
+
+  /// No description provided for @autoEditNoBeatBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The song could not be read on this device, so the cuts follow a steady 120 BPM. You can move them in the editor.'**
+  String get autoEditNoBeatBody;
+
+  /// No description provided for @autoEditSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Not everything fits'**
+  String get autoEditSkipped;
+
+  /// No description provided for @autoEditSkippedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{The song is too short for 1 photo or clip. Choose Whole song or a longer song to use everything.} other{The song is too short for {count} photos and clips. Choose Whole song or a longer song to use everything.}}'**
+  String autoEditSkippedBody(int count);
+
+  /// No description provided for @autoEditFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not make the movie'**
+  String get autoEditFailed;
+
+  /// No description provided for @autoEditNoMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'None of the chosen files can go in a movie.'**
+  String get autoEditNoMedia;
+
   /// No description provided for @recent.
   ///
   /// In en, this message translates to:

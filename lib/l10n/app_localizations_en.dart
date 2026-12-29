@@ -3134,6 +3134,94 @@ class AppLocalizationsEn extends AppLocalizations {
       'Line up photos and clips, give each the color it needs, and export a movie without leaving this device.';
 
   @override
+  String get autoEditMovie => 'Cut to music';
+
+  @override
+  String get autoEditMovieBody =>
+      'Pick photos, clips, and a song. AquaRecover cuts them to the beat, adds a short intro, and opens the movie for editing.';
+
+  @override
+  String get autoEditTitle => 'Movie to the beat';
+
+  @override
+  String autoEditMediaCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos and clips',
+      one: '1 photo or clip',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autoEditIntroTitle => 'Intro title';
+
+  @override
+  String get autoEditIntroSubtitle => 'Second line';
+
+  @override
+  String get autoEditPace => 'Cuts';
+
+  @override
+  String get autoEditPaceCalm => 'Calm';
+
+  @override
+  String get autoEditPaceBalanced => 'Medium';
+
+  @override
+  String get autoEditPaceFast => 'Fast';
+
+  @override
+  String get autoEditLength => 'Length';
+
+  @override
+  String get autoEditLengthMedia => 'All media';
+
+  @override
+  String autoEditLengthSeconds(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get autoEditLengthSong => 'Whole song';
+
+  @override
+  String get autoEditCreate => 'Create movie';
+
+  @override
+  String get autoEditAnalysing => 'Finding the beat…';
+
+  @override
+  String get autoEditNoBeat => 'No beat found';
+
+  @override
+  String get autoEditNoBeatBody =>
+      'The song could not be read on this device, so the cuts follow a steady 120 BPM. You can move them in the editor.';
+
+  @override
+  String get autoEditSkipped => 'Not everything fits';
+
+  @override
+  String autoEditSkippedBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'The song is too short for $count photos and clips. Choose Whole song or a longer song to use everything.',
+      one:
+          'The song is too short for 1 photo or clip. Choose Whole song or a longer song to use everything.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autoEditFailed => 'Could not make the movie';
+
+  @override
+  String get autoEditNoMedia => 'None of the chosen files can go in a movie.';
+
+  @override
   String get recent => 'Recent';
 
   @override

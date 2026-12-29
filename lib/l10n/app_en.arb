@@ -1946,6 +1946,49 @@
   "newMovie": "New movie",
   "turnDiveIntoMovie": "Turn a dive into a movie",
   "turnDiveIntoMovieBody": "Line up photos and clips, give each the color it needs, and export a movie without leaving this device.",
+  "autoEditMovie": "Cut to music",
+  "autoEditMovieBody": "Pick photos, clips, and a song. AquaRecover cuts them to the beat, adds a short intro, and opens the movie for editing.",
+  "autoEditTitle": "Movie to the beat",
+  "autoEditMediaCount": "{count, plural, one{1 photo or clip} other{{count} photos and clips}}",
+  "@autoEditMediaCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "autoEditIntroTitle": "Intro title",
+  "autoEditIntroSubtitle": "Second line",
+  "autoEditPace": "Cuts",
+  "autoEditPaceCalm": "Calm",
+  "autoEditPaceBalanced": "Medium",
+  "autoEditPaceFast": "Fast",
+  "autoEditLength": "Length",
+  "autoEditLengthMedia": "All media",
+  "autoEditLengthSeconds": "{seconds} s",
+  "@autoEditLengthSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "autoEditLengthSong": "Whole song",
+  "autoEditCreate": "Create movie",
+  "autoEditAnalysing": "Finding the beat…",
+  "autoEditNoBeat": "No beat found",
+  "autoEditNoBeatBody": "The song could not be read on this device, so the cuts follow a steady 120 BPM. You can move them in the editor.",
+  "autoEditSkipped": "Not everything fits",
+  "autoEditSkippedBody": "{count, plural, one{The song is too short for 1 photo or clip. Choose Whole song or a longer song to use everything.} other{The song is too short for {count} photos and clips. Choose Whole song or a longer song to use everything.}}",
+  "@autoEditSkippedBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "autoEditFailed": "Could not make the movie",
+  "autoEditNoMedia": "None of the chosen files can go in a movie.",
   "recent": "Recent",
   "swipeToDeleteMovie": "Swipe left or touch and hold a movie to delete it.",
   "open": "Open",
